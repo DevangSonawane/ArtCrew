@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:provider/provider.dart';
+
+import '../../state/app_state.dart';
+import '../../widgets/nav_bar.dart';
+import '../shared/chat_list_screen.dart';
+import '../shared/profile_screen.dart';
+import 'calendar_screen.dart';
+import 'dashboard_screen.dart';
+
+class VendorShell extends StatefulWidget {
+  const VendorShell({super.key});
+
+  @override
+  State<VendorShell> createState() => _VendorShellState();
+}
+
+class _VendorShellState extends State<VendorShell> {
+  int _index = 0;
+  bool _compact = false;
+
+  /// There are no push notifications yet, so catch up when the app comes back.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => context.read<AppState>().loadBookings());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Shrink the floating bar while scrolling down, restore it on scroll up.
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final compact = switch (n.direction) {
+      ScrollDirection.reverse => true,
+      ScrollDirection.forward => false,
+      _ => _compact,
+    };
+    if (compact != _compact) setState(() => _compact = compact);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return Scaffold(
+      extendBody: true,
+      body: NotificationListener<UserScrollNotification>(
+        onNotification: _onScroll,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: KeyedSubtree(
+            key: ValueKey(_index),
+            child: [
+              DashboardScreen(onOpenCalendar: () => setState(() => _index = 1)),
+              const CalendarScreen(),
+              const ChatListScreen(),
+              const ProfileScreen(),
+            ][_index],
+          ),
+        ),
+      ),
+      bottomNavigationBar: FloatingNavBar(
+        index: _index,
+        compact: _compact,
+        onTap: (i) => setState(() {
+          _index = i;
+          _compact = false;
+        }),
+        items: [
+          NavItem(
+            Icons.space_dashboard_outlined,
+            Icons.space_dashboard_rounded,
+            'Home',
+            badge: state.requests.length,
+          ),
+          const NavItem(
+            Icons.calendar_month_outlined,
+            Icons.calendar_month_rounded,
+            'Calendar',
+          ),
+          NavItem(
+            Icons.chat_bubble_outline_rounded,
+            Icons.chat_bubble_rounded,
+            'Inbox',
+            badge: state.unreadChats,
+          ),
+          const NavItem(
+            Icons.person_outline_rounded,
+            Icons.person_rounded,
+            'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+}

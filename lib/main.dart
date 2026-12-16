@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import 'core/theme.dart';
+import 'data/api/api_client.dart';
+import 'screens/auth/auth_screen.dart';
+import 'screens/customer/customer_shell.dart';
+import 'screens/vendor/vendor_shell.dart';
+import 'state/app_state.dart';
+import 'widgets/auth_widgets.dart';
+import 'widgets/banner_host.dart';
+import 'widgets/common.dart';
+
+final navKey = GlobalKey<NavigatorState>();
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  final state = AppState();
+  applySystemBars();
+  runApp(ChangeNotifierProvider.value(value: state, child: const ArtCrewApp()));
+}
+
+class ArtCrewApp extends StatefulWidget {
+  const ArtCrewApp({super.key});
+
+  @override
+  State<ArtCrewApp> createState() => _ArtCrewAppState();
+}
+
+class _ArtCrewAppState extends State<ArtCrewApp> {
+  bool? _dark;
+
+  @override
+  void initState() {
+    super.initState();
+    // Refresh token rejected (expired, reused, or signed out elsewhere).
+    context.read<AppState>().sessionExpired.addListener(_onSessionExpired);
+  }
+
+  void _onSessionExpired() {
+    final nav = navKey.currentState;
+    if (nav == null) return;
+    nav.pushAndRemoveUntil(fadeRoute(const AuthScreen()), (_) => false);
+    final ctx = navKey.currentContext;
+    if (ctx != null) showToast(ctx, 'Your session ended. Please log in again.', icon: Icons.lock_outline_rounded);
+  }
+
+  /// Colours are read from static tokens, so on a theme flip every element is
+  /// rebuilt in place (navigation stack and form state are kept).
+  void _rebuildAll() {
+    void visit(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(visit);
+    }
+
+    (context as Element).visitChildren(visit);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.select<AppState, bool>((s) => s.dark);
+    if (_dark != null && _dark != dark) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _rebuildAll());
+    }
+    _dark = dark;
+    return MaterialApp(
+      title: 'Art Crew',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: navKey,
+      theme: buildTheme(),
+      themeAnimationDuration: Duration.zero,
+      home: const StartGate(),
+      builder: (context, child) => Stack(children: [child!, const BannerHost()]),
+    );
+  }
+}
+
+/// Restores the saved session, then opens the right side of the app.
+class StartGate extends StatefulWidget {
+  const StartGate({super.key});
+
+  @override
+  State<StartGate> createState() => _StartGateState();
+}
+
+class _StartGateState extends State<StartGate> {
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    setState(() => _error = null);
+    try {
+      final landing = await context.read<AppState>().bootstrap();
+      if (!mounted) return;
+      final page = switch (landing) {
+        Landing.customer => const CustomerShell(),
+        Landing.partner => const VendorShell(),
+        Landing.auth => const AuthScreen(),
+      };
+      Navigator.of(context).pushReplacement(fadeRoute(page));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.userMessage);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const ArtCrewWordmark(size: 36),
+            const SizedBox(height: 28),
+            if (_error == null)
+              SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.text))
+            else
+              ErrorRetry(message: _error!, onRetry: _start),
+          ]),
+        ),
+      );
+}

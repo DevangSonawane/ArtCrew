@@ -1,0 +1,538 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import '../models.dart';
+import 'api_client.dart';
+import 'mappers.dart';
+
+/// Result of register / login: the user, the partner summary and tokens (stored).
+class AuthResult {
+  final AppUser user;
+
+  /// `{id, type, status}` for partner owners, otherwise null.
+  final String? partnerId;
+  final VendorType? partnerType;
+  final PartnerStatus? partnerStatus;
+  const AuthResult(this.user, this.partnerId, this.partnerType, this.partnerStatus);
+}
+
+/// A search hit for one package (or one event inside it, e.g. Haldi).
+class ApiPackageHit {
+  final Vendor vendor;
+  final Package package;
+  final SubPackage? part;
+  final int? displayPrice;
+  const ApiPackageHit(this.vendor, this.package, this.part, this.displayPrice);
+}
+
+class ApiSearchResult {
+  final List<ApiPackageHit> packages;
+  final Map<VendorType, List<Vendor>> byType;
+
+  /// Where the packages group sits among the partner groups (0 = first).
+  final int packagesIndex;
+  const ApiSearchResult(this.packages, this.byType, this.packagesIndex);
+}
+
+/// Every Phase 1–3 endpoint the apps use, one method each.
+/// Paths are relative to `/api/v1`.
+class ArtCrewApi {
+  static ApiClient get _c => ApiClient.instance;
+
+  static const _platform = 'android';
+
+  // ───────────────────────── Auth ─────────────────────────
+
+  /// Which sign-up options are on. Falls back to "password only, no OTP" when
+  /// the server doesn't have the endpoint yet.
+  static Future<AuthConfig> authConfig() async {
+    try {
+      final r = await _c.get('/auth/config', auth: false);
+      return authConfigFromJson(r.map);
+    } on ApiException catch (e) {
+      if (e.isNotFound) return const AuthConfig();
+      rethrow;
+    }
+  }
+
+  static Future<AuthResult> _auth(ApiResponse r) async {
+    final data = r.map;
+    final tokens = data['tokens'];
+    if (tokens is Map<String, dynamic>) await _c.tokens.save(tokens);
+    final partner = data['partner'];
+    return AuthResult(
+      userFromJson(data['user'] as Map<String, dynamic>? ?? const {}),
+      partner is Map ? '${partner['id']}' : null,
+      partner is Map ? partnerTypeFromApi(partner['type'] as String?) : null,
+      partner is Map ? PartnerStatusX.parse(partner['status'] as String?) : null,
+    );
+  }
+
+  static Future<AuthResult> login(String identifier, String password) async {
+    final r = await _c.post('/auth/login', auth: false, body: {
+      'identifier': identifier,
+      'password': password,
+      'platform': _platform,
+      'device_name': _deviceName,
+    });
+    return _auth(r);
+  }
+
+  static Future<AuthResult> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    VendorType? partnerType,
+    String? verificationToken,
+  }) async {
+    final r = await _c.post('/auth/register', auth: false, body: {
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'password': password,
+      'confirm_password': password,
+      'role': partnerType == null ? 'customer' : 'partner',
+      if (partnerType != null) 'partner_type': partnerTypeToApi(partnerType),
+      'verification_token': ?verificationToken,
+      'platform': _platform,
+      'device_name': _deviceName,
+    });
+    return _auth(r);
+  }
+
+  /// Sends a 6-digit SMS code. 409 PHONE_TAKEN → send the user to login;
+  /// 503 SMS_NOT_CONFIGURED → OTP isn't available yet.
+  /// Returns seconds until resend, and the code itself on a dev server.
+  static Future<({int resendAfter, String? devOtp})> sendOtp(String phone) async {
+    // Signed-in callers send their token so re-verifying their own number is allowed.
+    final r = await _c.post('/auth/otp/send', auth: _c.tokens.access != null, body: {'phone': phone});
+    return (resendAfter: (r.map['resend_after'] as num?)?.toInt() ?? 30, devOtp: r.map['dev_otp'] as String?);
+  }
+
+  /// Checks the code → `verification_token` (15 min) for register or /me/phone.
+  /// Errors: OTP_INVALID (attempts_left), OTP_EXPIRED, OTP_TOO_MANY_ATTEMPTS.
+  static Future<String> verifyOtp(String phone, String code) async {
+    final r = await _c.post('/auth/otp/verify', auth: false, body: {'phone': phone, 'code': code});
+    return '${r.map['verification_token'] ?? ''}';
+  }
+
+  /// Continue with Google: [idToken] from the Google Sign-In SDK.
+  /// New accounts are customers unless [partnerType] is given.
+  /// 501 GOOGLE_NOT_CONFIGURED until the server has client IDs.
+  static Future<(AuthResult, bool isNew)> google(String idToken, {VendorType? partnerType}) async {
+    final r = await _c.post('/auth/google', auth: false, body: {
+      'id_token': idToken,
+      if (partnerType != null) 'role': 'partner',
+      if (partnerType != null) 'partner_type': partnerTypeToApi(partnerType),
+      'platform': _platform,
+      'device_name': _deviceName,
+    });
+    return (await _auth(r), r.map['is_new_user'] == true);
+  }
+
+  static Future<void> logout({bool allDevices = false}) async {
+    try {
+      await _c.post('/auth/logout', body: {'all_devices': allDevices});
+    } finally {
+      await _c.tokens.clear();
+    }
+  }
+
+  /// Returns the dev-mode code when the server is in development, otherwise null.
+  static Future<String?> forgotPassword(String identifier) async {
+    final r = await _c.post('/auth/password/forgot', auth: false, body: {'identifier': identifier});
+    return r.map['dev_reset_code'] as String?;
+  }
+
+  static Future<void> resetPassword(String identifier, String code, String password) =>
+      _c.post('/auth/password/reset', auth: false, body: {
+        'identifier': identifier,
+        'code': code,
+        'new_password': password,
+        'confirm_password': password,
+      });
+
+  // ───────────────────────── Me ─────────────────────────
+
+  static Future<AuthResult> me() async {
+    final r = await _c.get('/me');
+    final partner = r.map['partner'];
+    return AuthResult(
+      userFromJson(r.map),
+      partner is Map ? '${partner['id']}' : null,
+      partner is Map ? partnerTypeFromApi(partner['type'] as String?) : null,
+      partner is Map ? PartnerStatusX.parse(partner['status'] as String?) : null,
+    );
+  }
+
+  static Future<AppUser> updateMe({String? name, String? email, String? area, String? profileImage, bool clearImage = false, String? language}) async {
+    final r = await _c.patch('/me', body: {
+      'name': ?name,
+      'email': ?email,
+      'area': ?area,
+      if (profileImage != null || clearImage) 'profile_image': profileImage,
+      'language': ?language,
+    });
+    return userFromJson(r.map);
+  }
+
+  static Future<void> deleteAccount({String? reason}) async {
+    await _c.delete('/me', body: {'reason': ?reason});
+    await _c.tokens.clear();
+  }
+
+  static Future<void> changePassword(String current, String next) => _c.post('/me/password', body: {
+        'current_password': current,
+        'new_password': next,
+        'confirm_password': next,
+      });
+
+  /// Adds or changes the phone after an OTP check (needs SMS on the server).
+  static Future<AppUser> setPhone(String phone, String verificationToken) async {
+    final r = await _c.post('/me/phone', body: {'phone': phone, 'verification_token': verificationToken});
+    return userFromJson(r.map);
+  }
+
+  static Future<List<DeviceSession>> sessions() async {
+    final r = await _c.get('/me/sessions');
+    return [for (final s in r.list) if (s is Map<String, dynamic>) sessionFromJson(s)];
+  }
+
+  static Future<List<Address>> addresses() async {
+    final r = await _c.get('/me/addresses');
+    return [for (final a in r.list) if (a is Map<String, dynamic>) addressFromJson(a)];
+  }
+
+  static Future<Address> addAddress(Address a) async =>
+      addressFromJson((await _c.post('/me/addresses', body: addressToJson(a))).map);
+
+  static Future<Address> updateAddress(Address a) async =>
+      addressFromJson((await _c.patch('/me/addresses/${a.id}', body: addressToJson(a))).map);
+
+  static Future<void> deleteAddress(String id) => _c.delete('/me/addresses/$id');
+
+  static Future<Preferences> preferences() async => preferencesFromJson((await _c.get('/me/preferences')).map);
+
+  static Future<Preferences> updatePreferences({
+    List<String>? categories,
+    List<String>? styles,
+    int? budgetMin,
+    int? budgetMax,
+    Map<String, bool>? channels,
+  }) async {
+    final r = await _c.patch('/me/preferences', body: {
+      'categories': ?categories,
+      'styles': ?styles,
+      'budget_min': ?budgetMin,
+      'budget_max': ?budgetMax,
+      'notification_settings': ?channels,
+    });
+    return preferencesFromJson(r.map);
+  }
+
+  static Future<void> registerDevice(String fcmToken) =>
+      _c.post('/me/devices', body: {'fcm_token': fcmToken, 'platform': _platform, 'device_name': _deviceName});
+
+  static Future<void> removeDevice(String fcmToken) => _c.delete('/me/devices', body: {'fcm_token': fcmToken});
+
+  // ───────────────────────── Uploads ─────────────────────────
+
+  /// Pre-signed upload → PUT the bytes → the public `file_url`.
+  /// [kind] is `portfolio`, `cover`, `avatar` or `profile`.
+  static Future<String> uploadImage(File file, {required String kind}) async {
+    final bytes = await file.readAsBytes();
+    final type = imageTypeOf(bytes);
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw const ApiException(status: 413, code: 'FILE_TOO_LARGE', message: 'Pick a photo under 10 MB.');
+    }
+    final r = await _c.post('/uploads', body: {'kind': kind, 'content_type': type, 'size_bytes': bytes.length});
+    final m = r.map;
+    final headers = <String, String>{
+      for (final e in (m['headers'] as Map? ?? const {}).entries) '${e.key}': '${e.value}',
+    };
+    await _c.putBytes('${m['upload_url']}', bytes, '${m['content_type'] ?? type}', headers: headers);
+    return '${m['file_url']}';
+  }
+
+  // ───────────────────────── Partner (own profile) ─────────────────────────
+
+  /// Throws ApiException 404 PARTNER_NOT_FOUND when there is no profile yet.
+  static Future<(Vendor, List<Package>, List<AddOn>)> myPartner() async {
+    final r = await _c.get('/partners/me');
+    final m = _unwrapPartner(r.map);
+    return (vendorFromJson(m), packagesIn(m), addOnsIn(m));
+  }
+
+  /// Creates a partner profile when none exists (e.g. after Google sign-up).
+  static Future<Vendor> createPartner(VendorType type, Map<String, dynamic> fields) async {
+    final r = await _c.post('/partners', body: {'type': partnerTypeToApi(type), ...fields});
+    return vendorFromJson(_unwrapPartner(r.map));
+  }
+
+  /// Saves any subset of profile fields (each sign-up step calls this).
+  static Future<Vendor> updatePartner(Map<String, dynamic> fields) async {
+    final r = await _c.patch('/partners/me', body: fields);
+    return vendorFromJson(_unwrapPartner(r.map));
+  }
+
+  /// Review → Submit. Creators go live; freelancers and studios wait for approval.
+  static Future<PartnerStatus> submitPartner() async {
+    final r = await _c.post('/partners/me/submit');
+    final m = _unwrapPartner(r.map);
+    return PartnerStatusX.parse(m['status'] as String?);
+  }
+
+  static Future<void> saveSchedule(Set<int> days, int open, int close) => _c.put('/partners/me/schedule', body: {
+        'work_days': (days.toList()..sort()),
+        'open_hour': open,
+        'close_hour': close,
+      });
+
+  /// Days off from today to a year ahead: date → reason.
+  static Future<Map<DateTime, String?>> blocks() async {
+    final r = await _c.get('/partners/me/blocks');
+    final out = <DateTime, String?>{};
+    for (final b in r.list) {
+      if (b is! Map) continue;
+      final d = DateTime.tryParse('${b['date']}');
+      if (d != null) out[DateTime(d.year, d.month, d.day)] = b['reason'] as String?;
+    }
+    return out;
+  }
+
+  /// Blocks up to 60 days per call. Past dates are rejected.
+  static Future<void> addBlocks(List<DateTime> days, {String? reason}) =>
+      _c.post('/partners/me/blocks', body: {'dates': [for (final d in days) apiDate(d)], 'reason': ?reason});
+
+  static Future<void> removeBlock(DateTime day) => _c.delete('/partners/me/blocks/${apiDate(day)}');
+
+  static Future<List<Package>> myPackages() async {
+    final r = await _c.get('/partners/me/packages');
+    return [for (final p in r.list) if (p is Map<String, dynamic>) packageFromJson(p)];
+  }
+
+  static Future<Package> createPackage(Package p) async =>
+      packageFromJson((await _c.post('/partners/me/packages', body: packageToJson(p))).map);
+
+  static Future<Package> updatePackage(Package p) async =>
+      packageFromJson((await _c.patch('/partners/me/packages/${p.id}', body: packageToJson(p))).map);
+
+  static Future<void> deletePackage(String id) => _c.delete('/partners/me/packages/$id');
+
+  static Future<List<AddOn>> myAddOns() async {
+    final r = await _c.get('/partners/me/addons');
+    return [for (final a in r.list) if (a is Map<String, dynamic>) addOnFromJson(a)];
+  }
+
+  static Future<AddOn> createAddOn(AddOn a) async =>
+      addOnFromJson((await _c.post('/partners/me/addons', body: addOnToJson(a))).map);
+
+  static Future<AddOn> updateAddOn(AddOn a) async =>
+      addOnFromJson((await _c.patch('/partners/me/addons/${a.id}', body: addOnToJson(a))).map);
+
+  static Future<void> deleteAddOn(String id) => _c.delete('/partners/me/addons/$id');
+
+  // ───────────────────────── Discovery (public) ─────────────────────────
+
+  /// Every live partner, all pages. Optional server-side filters.
+  static Future<List<Vendor>> partners({VendorType? type, String? area, String? category, String sort = 'rating'}) async {
+    final out = <Vendor>[];
+    var page = 1;
+    var pages = 1;
+    do {
+      final r = await _c.get('/partners', auth: false, query: {
+        'type': type == null ? null : partnerTypeToApi(type),
+        'area': area,
+        'category': category,
+        'sort': sort,
+        'page': page,
+        'limit': 100,
+      });
+      out.addAll([for (final v in r.list) if (v is Map<String, dynamic>) vendorFromJson(v)]);
+      pages = r.totalPages;
+      page++;
+    } while (page <= pages && page <= 20);
+    return out;
+  }
+
+  static Future<(Vendor, List<Package>, List<AddOn>)> partner(String id) async {
+    final r = await _c.get('/partners/$id', auth: false);
+    final m = _unwrapPartner(r.map);
+    return (vendorFromJson(m), packagesIn(m), addOnsIn(m));
+  }
+
+  /// Bookable days (and free hours for studios), up to 92 days.
+  static Future<List<DayAvailability>> availability(String id, DateTime from, DateTime to) async {
+    final r = await _c.get('/partners/$id/availability', auth: false, query: {'from': apiDate(from), 'to': apiDate(to)});
+    final raw = r.map['days'] as List? ?? const [];
+    return [for (final d in raw) ?dayAvailabilityFromJson(d)];
+  }
+
+  static Future<ApiSearchResult> search(String q, {String? area}) async {
+    final r = await _c.get('/search', auth: false, query: {'q': q, 'area': area});
+    final m = r.map;
+
+    List<Vendor> group(List<String> keys) {
+      for (final k in keys) {
+        final v = m[k];
+        if (v is List) return [for (final e in v) if (e is Map<String, dynamic>) vendorFromJson(e)];
+      }
+      return const [];
+    }
+
+    final byKey = {
+      'studios': (VendorType.studio, group(const ['studios'])),
+      'freelancers': (VendorType.photographer, group(const ['freelancers', 'photographers'])),
+      'creators': (VendorType.creator, group(const ['creators'])),
+    };
+    final groupOrder = [for (final g in (m['group_order'] as List? ?? const [])) '$g'];
+    final order = <String>[for (final g in groupOrder) if (byKey.containsKey(g)) g];
+    for (final k in byKey.keys) {
+      if (!order.contains(k)) order.add(k);
+    }
+    final pIndex = groupOrder.where((g) => g == 'packages' || byKey.containsKey(g)).toList().indexOf('packages');
+
+    final hits = <ApiPackageHit>[];
+    for (final h in (m['packages'] as List? ?? const [])) {
+      if (h is! Map<String, dynamic>) continue;
+      final pkgJson = h;
+      final partnerJson = h['partner'] as Map<String, dynamic>? ?? const {};
+      final part = h['matched_part'];
+      hits.add(ApiPackageHit(
+        vendorFromJson(partnerJson),
+        packageFromJson(pkgJson),
+        part is Map<String, dynamic> ? subPackageFromJson(part) : null,
+        (h['display_price'] as num?)?.toInt(),
+      ));
+    }
+    return ApiSearchResult(hits, {for (final k in order) byKey[k]!.$1: byKey[k]!.$2}, pIndex < 0 ? 0 : pIndex);
+  }
+
+  /// Saved partner ids (customers).
+  static Future<List<Vendor>> favourites() async {
+    final r = await _c.get('/me/favourites');
+    return [
+      for (final f in r.list)
+        if (f is Map<String, dynamic>) vendorFromJson(f['partner'] is Map<String, dynamic> ? f['partner'] as Map<String, dynamic> : f),
+    ];
+  }
+
+  static Future<void> addFavourite(String partnerId) => _c.put('/me/favourites/$partnerId');
+  static Future<void> removeFavourite(String partnerId) => _c.delete('/me/favourites/$partnerId');
+
+  // ───────────────────────── Bookings & payments ─────────────────────────
+
+  /// Price and availability check. Nothing is held.
+  static Future<BookingQuote> quote(BookingRequest r) async =>
+      quoteFromJson((await _c.post('/bookings/quote', auth: false, body: bookingRequestToJson(r))).map);
+
+  /// Holds the time for 10 minutes and returns the order to pay.
+  static Future<(Booking, PaymentOrder)> createBooking(BookingRequest r) async {
+    final m = (await _c.post('/bookings', body: bookingRequestToJson(r, details: true))).map;
+    return (
+      bookingFromJson(m['booking'] as Map<String, dynamic>? ?? const {}),
+      paymentOrderFromJson(m['payment'] as Map<String, dynamic>? ?? const {}),
+    );
+  }
+
+  /// After Razorpay Checkout succeeds. Safe to call more than once.
+  static Future<Booking> verifyPayment({required String orderId, required String paymentId, required String signature}) =>
+      _booking(_c.post('/payments/verify', body: {
+        'razorpay_order_id': orderId,
+        'razorpay_payment_id': paymentId,
+        'razorpay_signature': signature,
+      }));
+
+  /// Only when the server runs in mock payment mode.
+  static Future<Booking> mockPay(String orderId, {required bool success}) =>
+      _booking(_c.post('/payments/mock/pay', body: {'order_id': orderId, 'outcome': success ? 'success' : 'failure'}));
+
+  /// Every booking of the signed-in client or partner, all pages.
+  static Future<List<Booking>> bookings({String scope = 'all'}) async {
+    final out = <String, Booking>{};
+    var page = 1;
+    var pages = 1;
+    do {
+      final r = await _c.get('/bookings', query: {'scope': scope, 'page': page, 'limit': 50});
+      for (final b in r.list) {
+        if (b is! Map<String, dynamic>) continue;
+        final x = bookingFromJson(b);
+        out[x.id] = x;
+      }
+      pages = r.totalPages;
+      page++;
+    } while (page <= pages && page <= 20);
+    return out.values.toList();
+  }
+
+  static Future<Booking> booking(String id) => _booking(_c.get('/bookings/$id'));
+  static Future<Booking> acceptBooking(String id) => _booking(_c.post('/bookings/$id/accept'));
+  static Future<Booking> completeBooking(String id) => _booking(_c.post('/bookings/$id/complete'));
+  static Future<Booking> declineBooking(String id, {String? reason}) =>
+      _booking(_c.post('/bookings/$id/decline', body: {'reason': ?reason}));
+  static Future<Booking> cancelBooking(String id, {String? reason}) =>
+      _booking(_c.post('/bookings/$id/cancel', body: {'reason': ?reason}));
+  static Future<Booking> rescheduleBooking(String id, List<DateTime> dates, {int? startHour}) =>
+      _booking(_c.post('/bookings/$id/reschedule', body: {'dates': [for (final d in dates) apiDate(d)], 'start_hour': ?startHour}));
+  static Future<Booking> reviewBooking(String id, {required int rating, required String text}) =>
+      _booking(_c.post('/bookings/$id/review', body: {'rating': rating, if (text.isNotEmpty) 'text': text}));
+
+  static Future<Uint8List> invoice(String id) => _c.getBytes('/bookings/$id/invoice');
+
+  static Future<MonthEarnings> earnings(DateTime month) async {
+    final r = await _c.get('/partners/me/earnings', query: {'month': apiDate(month).substring(0, 7)});
+    return monthEarningsFromJson(r.map);
+  }
+
+  /// One page of a partner's reviews, newest first, and whether more follow.
+  static Future<(List<Review>, bool more)> partnerReviews(String partnerId, {int page = 1}) async {
+    final r = await _c.get('/partners/$partnerId/reviews', auth: false, query: {'page': page, 'limit': 20});
+    return ([for (final x in r.list) if (x is Map<String, dynamic>) reviewFromJson(x)], page < r.totalPages);
+  }
+
+  static Future<Booking> _booking(Future<ApiResponse> call) async {
+    final m = (await call).map;
+    final b = m['booking'];
+    return bookingFromJson(b is Map<String, dynamic> ? b : m);
+  }
+
+  // ───────────────────────── helpers ─────────────────────────
+
+  /// Some endpoints return `{partner: {...}, packages, addons}`; others the partner itself.
+  static Map<String, dynamic> _unwrapPartner(Map<String, dynamic> m) {
+    final p = m['partner'];
+    if (p is Map<String, dynamic>) {
+      return {...p, if (m['packages'] != null) 'packages': m['packages'], if (m['addons'] != null) 'addons': m['addons'], if (m['checklist'] != null) 'checklist': m['checklist']};
+    }
+    return m;
+  }
+
+  static String get _deviceName {
+    try {
+      // localHostname is "localhost" on Android, so name the platform instead.
+      return Platform.isIOS ? 'iPhone' : 'Android phone';
+    } catch (_) {
+      return 'Android phone';
+    }
+  }
+}
+
+/// The image type from the file's first bytes. The picker re-encodes resized
+/// photos as JPEG but keeps the original name (e.g. "scaled_1.png"), so the
+/// extension can't be trusted; the server checks the real bytes. The same type
+/// goes to POST /uploads and to the PUT's Content-Type.
+String imageTypeOf(List<int> b) {
+  bool at(int i, List<int> sig) => b.length >= i + sig.length && [for (var k = 0; k < sig.length; k++) b[i + k] == sig[k]].every((x) => x);
+  if (at(0, const [0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+  if (at(0, const [0x89, 0x50, 0x4E, 0x47])) return 'image/png';
+  if (at(0, const [0x52, 0x49, 0x46, 0x46]) && at(8, const [0x57, 0x45, 0x42, 0x50])) return 'image/webp';
+  if (at(4, const [0x66, 0x74, 0x79, 0x70])) return 'image/heic';
+  // Not one of the four types the server accepts (e.g. GIF, BMP): say so
+  // here instead of sending a guess the server will reject.
+  throw const ApiException(
+    status: 422,
+    code: 'INVALID_IMAGE',
+    message: 'Please choose a JPEG, PNG, WebP or HEIC photo.',
+  );
+}

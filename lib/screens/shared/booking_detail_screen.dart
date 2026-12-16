@@ -1,0 +1,445 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../data/api/api_client.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../../widgets/common.dart';
+import '../customer/booking_success_screen.dart';
+import 'booking_sheets.dart';
+import 'invoice.dart';
+import 'pay_booking.dart';
+
+/// One booking, for the client or the partner. Buttons come from the server's
+/// `actions`, so the rules live in one place.
+class BookingDetailScreen extends StatefulWidget {
+  final String bookingId;
+  const BookingDetailScreen({super.key, required this.bookingId});
+
+  @override
+  State<BookingDetailScreen> createState() => _BookingDetailScreenState();
+}
+
+class _BookingDetailScreenState extends State<BookingDetailScreen> {
+  String? _error;
+
+  /// The action in progress, so only its button spins.
+  String? _busy;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      await context.read<AppState>().refreshBooking(widget.bookingId);
+      if (mounted) setState(() => _error = null);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.userMessage);
+    }
+  }
+
+  Future<void> _run(String name, Future<void> Function() action, {String? done}) async {
+    if (_busy != null) return;
+    setState(() => _busy = name);
+    await runAction(context, action, done: done);
+    // Fetch the full detail (payments, refunds), and on failure the true status.
+    if (mounted) await _load();
+    if (mounted) setState(() => _busy = null);
+  }
+
+  Future<void> _pay(Booking b) async {
+    if (_busy != null) return;
+    setState(() => _busy = 'pay');
+    final r = await payForBooking(context, b);
+    if (!mounted) return;
+    setState(() => _busy = null);
+    if (r is PaySettled && r.booking.status == BookingStatus.pending) {
+      unawaited(Navigator.of(context).pushReplacement(fadeRoute(BookingSuccessScreen(booking: r.booking))));
+    }
+  }
+
+  Future<void> _cancel(Booking b, bool partner) async {
+    final state = context.read<AppState>();
+    final held = b.status == BookingStatus.held;
+    final refund = b.cancelPreview;
+    final reason = await askReason(
+      context,
+      title: held ? 'Release this time?' : 'Cancel this booking?',
+      body: held
+          ? 'Nothing has been paid. Others will be able to book it.'
+          : partner
+              ? '${b.clientName} gets the full ${money(b.advance)} advance back.'
+              : refund == null
+                  ? 'Your refund depends on how close the shoot is.'
+                  : refund.amount == 0
+                      ? 'It\'s too close to the shoot, so the ${money(b.advance)} advance isn\'t refunded.'
+                      : 'You\'ll get ${money(refund.amount)} back (${refund.percent}% of the advance).',
+      confirm: held ? 'Release time' : 'Cancel booking',
+      withReason: !held,
+    );
+    if (reason == null || !mounted) return;
+    await _run('cancel', () => state.cancelBooking(b, reason: reason.isEmpty ? null : reason), done: held ? 'Time released' : 'Booking cancelled');
+  }
+
+  Future<void> _decline(Booking b) async {
+    final state = context.read<AppState>();
+    final reason = await askReason(
+      context,
+      title: 'Decline this request?',
+      body: '${b.clientName} gets the full ${money(b.advance)} advance back.',
+      confirm: 'Decline',
+    );
+    if (reason == null || !mounted) return;
+    await _run('decline', () => state.declineBooking(b, reason: reason.isEmpty ? null : reason), done: 'Declined. The client will be refunded.');
+  }
+
+  Future<void> _sheet(Future<bool?> sheet, String done) async {
+    final ok = await sheet;
+    if (ok != true || !mounted) return;
+    showToast(context, done);
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final b = state.bookingById(widget.bookingId);
+    if (b == null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Column(children: [
+            const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.fromLTRB(8, 4, 0, 0), child: BackBtn())),
+            Expanded(
+              child: Center(
+                child: _error == null ? CircularProgressIndicator(strokeWidth: 2, color: AppColors.text) : ErrorRetry(message: _error!, onRetry: _load),
+              ),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    final partner = state.role == Role.vendor;
+    final name = partner ? b.clientName : b.partnerName;
+    final a = b.actions;
+    final note = _note(b, partner);
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 20, 0),
+              child: Row(
+                children: [
+                  const BackBtn(),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text('Booking ${b.code}', style: Txt.h3)),
+                  StatusChip(b.status),
+                ],
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.text,
+                onRefresh: _load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  children: [
+                    Row(
+                      children: [
+                        Avatar(url: partner ? b.clientAvatar : b.partnerAvatar, name: name, size: 44),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name, style: Txt.h2),
+                              Text(
+                                [if (b.shootType.isNotEmpty) b.shootType, partner ? 'Client' : b.partnerType.label].join(' · '),
+                                style: Txt.small,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ).animate().fadeIn(duration: 300.ms),
+                    if (b.status == BookingStatus.held && b.holdExpiresAt != null) ...[
+                      const SizedBox(height: 14),
+                      HoldCountdown(b.holdExpiresAt!, onDone: _load),
+                    ] else if (note != null) ...[
+                      const SizedBox(height: 14),
+                      Text(note, style: Txt.bodyMuted),
+                    ],
+                    const SizedBox(height: 18),
+                    _Section(
+                      rows: [
+                        (b.dates.length > 1 ? 'Dates' : 'Date', b.dates.map(dateLabel).join(', ')),
+                        (b.packageName != null ? 'Package' : 'Time', b.isHourly ? '${b.slotLabel} · ${b.hours} hr${b.hours == 1 ? '' : 's'}' : b.slotLabel),
+                        if (b.location.isNotEmpty) ('Location', b.location),
+                        if (b.notes.isNotEmpty) ('Notes', b.notes),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _Section(
+                      title: 'Payment',
+                      rows: [
+                        for (final i in b.items)
+                          if (i.amount > 0) (i.label, money(i.amount)),
+                        ('Total', money(b.total)),
+                        (b.paidAt == null ? 'Advance' : (partner ? 'Advance received' : 'Advance paid'), money(b.advance)),
+                        if (b.isActive || b.status == BookingStatus.completed)
+                          (partner ? 'Client pays you directly' : 'Pay partner directly', money(b.balance)),
+                        for (final p in b.payments)
+                          if (p.isRefund)
+                            (
+                              'Refund',
+                              '${money(p.amount)} · ${switch (p.status) {
+                                'processed' => 'sent',
+                                'failed' => 'delayed, our team is on it',
+                                _ => 'on its way',
+                              }}',
+                            ),
+                        if (b.refundAmount > 0 && !b.payments.any((p) => p.isRefund)) ('Refund', money(b.refundAmount)),
+                      ],
+                    ),
+                    if (partner && b.earnings != null && b.status != BookingStatus.cancelled) ...[
+                      const SizedBox(height: 16),
+                      _Section(
+                        title: 'Your earnings',
+                        rows: [
+                          ('Art Crew fee (${b.earnings!.commissionPercent}%)', money(b.earnings!.commission)),
+                          ('Paid out by Art Crew', money(b.earnings!.payoutFromPlatform)),
+                          ('Collect from client', money(b.earnings!.balanceToCollect)),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    if (a.reschedule)
+                      _LinkRow(Icons.event_repeat_rounded, 'Move to another date', onTap: () => _sheet(showRescheduleSheet(context, b), 'Booking moved')),
+                    if (a.invoice)
+                      _LinkRow(Icons.receipt_long_outlined, 'Invoice', busy: _busy == 'invoice', onTap: () async {
+                        if (_busy != null) return;
+                        setState(() => _busy = 'invoice');
+                        await openInvoice(context, b);
+                        if (mounted) setState(() => _busy = null);
+                      }),
+                    if (a.cancel)
+                      _LinkRow(
+                        Icons.close_rounded,
+                        b.status == BookingStatus.held ? 'Release this time' : 'Cancel booking',
+                        color: AppColors.danger,
+                        busy: _busy == 'cancel',
+                        onTap: () => _cancel(b, partner),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (a.pay || a.accept || a.decline || a.complete || a.review)
+              Container(
+                padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    if (a.decline) ...[
+                      Expanded(child: OutlineBtn(label: 'Decline', height: 50, onTap: _busy != null ? null : () => _decline(b))),
+                      const SizedBox(width: 10),
+                    ],
+                    if (a.accept)
+                      Expanded(
+                        child: GradientButton(
+                          label: 'Accept',
+                          loading: _busy == 'accept',
+                          onTap: () => _run('accept', () => state.acceptBooking(b), done: 'Accepted. It\'s on your calendar.'),
+                        ),
+                      ),
+                    if (a.complete)
+                      Expanded(
+                        child: GradientButton(
+                          label: 'Mark shoot as done',
+                          loading: _busy == 'complete',
+                          onTap: () => _run('complete', () => state.completeBooking(b), done: 'Marked as done'),
+                        ),
+                      ),
+                    if (a.pay)
+                      Expanded(
+                        child: GradientButton(
+                          label: 'Pay ${money(b.advance)}',
+                          icon: Icons.lock_rounded,
+                          loading: _busy == 'pay',
+                          onTap: () => _pay(b),
+                        ),
+                      ),
+                    if (a.review)
+                      Expanded(
+                        child: GradientButton(label: 'Leave a review', onTap: () => _sheet(showReviewSheet(context, b), 'Thanks for your review')),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One line on where the booking stands.
+  String? _note(Booking b, bool partner) {
+    final by = b.respondBy == null ? 'within 24 hours' : 'by ${timeLabel(b.respondBy!)}, ${relativeDay(b.respondBy!).toLowerCase()}';
+    switch (b.status) {
+      case BookingStatus.pending:
+        return partner ? 'Answer $by, or the client is refunded automatically.' : '${b.partnerName} will answer $by. If they can\'t, you get a full refund.';
+      case BookingStatus.completed:
+        return b.reviewed && !partner ? 'You reviewed this shoot. Thank you.' : null;
+      case BookingStatus.cancelled:
+        final who = switch (b.cancelledBy) {
+          'client' => partner ? 'Cancelled by the client' : 'You cancelled this booking',
+          'partner' => partner ? 'You cancelled this booking' : 'Cancelled by ${b.partnerName}',
+          'system' => 'Cancelled automatically',
+          'admin' => 'Cancelled by Art Crew',
+          _ => 'Cancelled',
+        };
+        return b.cancelReason == null ? '$who.' : '$who: ${b.cancelReason}';
+      case BookingStatus.expired:
+        return 'This hold ran out before it was paid. Nothing was charged.';
+      case BookingStatus.held || BookingStatus.confirmed:
+        return null;
+    }
+  }
+}
+
+/// "9:41 left to pay". Calls [onDone] once when the hold runs out.
+class HoldCountdown extends StatefulWidget {
+  final DateTime until;
+  final VoidCallback onDone;
+  const HoldCountdown(this.until, {super.key, required this.onDone});
+
+  @override
+  State<HoldCountdown> createState() => _HoldCountdownState();
+}
+
+class _HoldCountdownState extends State<HoldCountdown> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_left > Duration.zero) _timer = Timer.periodic(const Duration(seconds: 1), _tick);
+  }
+
+  Duration get _left => widget.until.difference(DateTime.now());
+
+  void _tick(Timer t) {
+    if (_left <= Duration.zero) {
+      t.cancel();
+      widget.onDone();
+    }
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = _left;
+    return Text(
+      left <= Duration.zero
+          ? 'This hold has run out.'
+          : 'Held for you. ${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')} left to pay.',
+      style: Txt.bodyMuted,
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color? color;
+  final bool busy;
+  final VoidCallback onTap;
+  const _LinkRow(this.icon, this.label, {this.color, this.busy = false, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          onTap: busy ? null : onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+            child: Row(children: [
+              Icon(icon, size: 19, color: color ?? AppColors.text),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: Txt.body.copyWith(color: color, fontWeight: FontWeight.w500))),
+              if (busy) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.muted)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// A quiet key/value list inside one card.
+class _Section extends StatelessWidget {
+  final String? title;
+  final List<(String, String)> rows;
+  const _Section({this.title, required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title != null) ...[
+          Text(title!, style: Txt.h3),
+          const SizedBox(height: 8),
+        ],
+        Card2(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: AppColors.border),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 2, child: Text(rows[i].$1, style: Txt.small)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          rows[i].$2,
+                          textAlign: TextAlign.right,
+                          style: Txt.body.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,772 @@
+import 'package:flutter/material.dart';
+
+import '../core/format.dart';
+import '../core/theme.dart';
+
+enum Role { customer, vendor }
+
+enum VendorType { photographer, studio, creator }
+
+extension VendorTypeX on VendorType {
+  String get label => switch (this) {
+        VendorType.photographer => 'Freelancer',
+        VendorType.studio => 'Studio',
+        VendorType.creator => 'Content creator',
+      };
+  String get plural => switch (this) {
+        VendorType.photographer => 'Freelancers',
+        VendorType.studio => 'Studios',
+        VendorType.creator => 'Creators',
+      };
+  IconData get icon => switch (this) {
+        VendorType.photographer => Icons.camera_alt_outlined,
+        VendorType.studio => Icons.storefront_outlined,
+        VendorType.creator => Icons.auto_awesome_outlined,
+      };
+}
+
+/// `held`: time locked while the client pays. `expired`: never paid.
+/// `pending`: paid, waiting for the partner. See API phase 3.
+enum BookingStatus { held, expired, pending, confirmed, completed, cancelled }
+
+enum NotifKind { booking, payment, reminder, message, offer }
+
+class Review {
+  final String name;
+  final String? avatar;
+  final double rating;
+  final String text;
+  final String when;
+  const Review(this.name, this.avatar, this.rating, this.text, this.when);
+}
+
+class Vendor {
+  final String id;
+  final String name;
+  final VendorType type;
+  final String tagline;
+  final String area;
+  final double rating;
+  final int reviewCount;
+
+  /// Studios only — photographers are booked by full day or package.
+  final int hourlyRate;
+  final int dayRate;
+  final String cover;
+  final String avatar;
+  final List<String> portfolio;
+  final List<String> specialties;
+  final List<String> amenities;
+  final int experienceYears;
+  final int shootsDone;
+  final String responseTime;
+  final String bio;
+  final String maskedNumber;
+  final List<Review> reviews;
+
+  /// Working days (1 = Mon … 7 = Sun) and hours, set during creator signup.
+  final Set<int> workDays;
+  final int openHour;
+  final int closeHour;
+  // Studio details (studios only).
+  final String? ownerName;
+  /// Instagram handle and follower count (creators only).
+  final String? handle;
+  final String? followers;
+  final bool verified;
+  final String? address;
+  final int? sizeSqft;
+  final int? sets;
+  final int? capacity;
+  final int minHours;
+
+  /// Server-side status and what is still missing (own profile only).
+  final PartnerStatus status;
+  final List<String> missing;
+
+  /// Lowest bookable price, when the listing sends it.
+  final int? fromPrice;
+  final List<String> studioTypes;
+  final List<String> equipment;
+  final String? gstin;
+
+  const Vendor({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.tagline,
+    required this.area,
+    required this.rating,
+    required this.reviewCount,
+    required this.hourlyRate,
+    required this.dayRate,
+    required this.cover,
+    required this.avatar,
+    required this.portfolio,
+    required this.specialties,
+    this.amenities = const [],
+    required this.experienceYears,
+    required this.shootsDone,
+    required this.responseTime,
+    required this.bio,
+    required this.maskedNumber,
+    required this.reviews,
+    this.workDays = const {1, 2, 3, 4, 5, 6, 7},
+    this.openHour = 9,
+    this.closeHour = 21,
+    this.ownerName,
+    this.handle,
+    this.followers,
+    this.verified = true,
+    this.address,
+    this.sizeSqft,
+    this.sets,
+    this.capacity,
+    this.minHours = 1,
+    this.status = PartnerStatus.live,
+    this.missing = const [],
+    this.fromPrice,
+    this.studioTypes = const [],
+    this.equipment = const [],
+    this.gstin,
+  });
+
+  bool get isNew => reviewCount == 0;
+  String get ratingLabel => isNew ? 'New' : '$rating';
+  bool get isStudio => type == VendorType.studio;
+  bool get isCreator => type == VendorType.creator;
+  String get typeLabel => type.label;
+}
+
+enum AddOnKind { lighting, props, wallpaper, other }
+
+/// An optional extra a studio or photographer charges for on top of the base rate
+/// (lighting, props, extra wallpaper/backdrop…). Flat price per booking.
+class AddOn {
+  final String id;
+  final String name;
+  final String description;
+  final int price;
+  final AddOnKind kind;
+
+  const AddOn({
+    required this.id,
+    required this.name,
+    this.description = '',
+    required this.price,
+    required this.kind,
+  });
+
+  AddOn copyWith({
+    String? name,
+    String? description,
+    int? price,
+    AddOnKind? kind,
+  }) => AddOn(
+    id: id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    price: price ?? this.price,
+    kind: kind ?? this.kind,
+  );
+
+  static String kindLabel(AddOnKind k) => switch (k) {
+    AddOnKind.lighting => 'Lighting',
+    AddOnKind.props => 'Props',
+    AddOnKind.wallpaper => 'Wallpaper',
+    AddOnKind.other => 'Other',
+  };
+
+  static IconData kindIcon(AddOnKind k) => switch (k) {
+    AddOnKind.lighting => Icons.light_rounded,
+    AddOnKind.props => Icons.chair_rounded,
+    AddOnKind.wallpaper => Icons.wallpaper_rounded,
+    AddOnKind.other => Icons.add_circle_outline_rounded,
+  };
+
+  IconData get icon => kindIcon(kind);
+  String get kindName => kindLabel(kind);
+}
+
+/// One countable deliverable inside a package, e.g. 10 reels.
+class Deliverable {
+  final int count;
+  final String label;
+  const Deliverable(this.count, this.label);
+
+  /// "1 reel", "10 reels", "3 photo albums".
+  @override
+  String toString() => '$count $displayLabel';
+  String get displayLabel {
+    if (count == 1 && label.endsWith('s')) {
+      return label.substring(0, label.length - 1);
+    }
+    if (count > 1 && !label.endsWith('s')) return '${label}s';
+    return label;
+  }
+}
+
+/// One event inside a multi-event package, e.g. Haldi inside a Wedding package.
+/// Clients can book any mix of events; each has its own price and deliverables.
+class SubPackage {
+  final String id;
+  final String name;
+  final int price;
+  final String duration;
+  final List<Deliverable> deliverables;
+  final List<String> inclusions;
+
+  const SubPackage({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.duration,
+    this.deliverables = const [],
+    this.inclusions = const [],
+  });
+
+  String get deliverablesLine =>
+      deliverables.map((d) => d.toString()).join(' · ');
+}
+
+/// A fixed-price bundle a photographer sells for an occasion
+/// (Maternity, Newborn, Birthday, Wedding…). Booked by date — no hourly slots.
+class Package {
+  final String id;
+  final String name;
+  final String occasion;
+  /// Price used only when the package has no services.
+  final int fixedPrice;
+  final String duration;
+  final List<Deliverable> deliverables;
+
+  /// Free-text lines: setups, outfits, makeup, celebrations, props…
+  final List<String> inclusions;
+  final List<String> bonuses;
+
+  /// Optional bookable services inside this package (Haldi, Mehendi,
+  /// Reception…). When present, the package price is always the sum of its
+  /// services: Haldi 3 + Mehendi 5 + Reception 2 = Wedding 10.
+  final List<SubPackage> parts;
+
+  const Package({
+    required this.id,
+    required this.name,
+    required this.occasion,
+    required int price,
+    required this.duration,
+    this.deliverables = const [],
+    this.inclusions = const [],
+    this.bonuses = const [],
+    this.parts = const [],
+  }) : fixedPrice = price;
+
+  bool get hasParts => parts.isNotEmpty;
+  int get partsTotal => parts.fold(0, (s, p) => s + p.price);
+
+  /// Complete package price: the sum of all services, or the fixed price
+  /// for a package without services.
+  int get price => hasParts ? partsTotal : fixedPrice;
+
+  /// Price for the chosen services. Removing a service removes exactly its price.
+  int priceFor(Iterable<SubPackage> chosen) =>
+      hasParts ? chosen.fold(0, (s, p) => s + p.price) : fixedPrice;
+
+  static const occasions = [
+    'Wedding',
+    'Pre-wedding',
+    'Birthday',
+    'Maternity',
+    'Newborn',
+    'Engagement',
+    'Family',
+    'Corporate',
+    'Brand collab',
+    'Fashion',
+    'Beauty',
+    'Event',
+    'Other',
+  ];
+
+  static IconData occasionIcon(String o) => switch (o) {
+    'Wedding' => Icons.favorite_rounded,
+    'Pre-wedding' => Icons.favorite_border_rounded,
+    'Birthday' => Icons.cake_rounded,
+    'Maternity' => Icons.pregnant_woman_rounded,
+    'Newborn' => Icons.child_friendly_rounded,
+    'Engagement' => Icons.diamond_rounded,
+    'Family' => Icons.family_restroom_rounded,
+    'Corporate' => Icons.business_center_rounded,
+    'Brand collab' => Icons.handshake_rounded,
+    'Fashion' => Icons.checkroom_rounded,
+    'Beauty' => Icons.face_retouching_natural_rounded,
+    'Event' => Icons.celebration_rounded,
+    _ => Icons.auto_awesome_rounded,
+  };
+
+  IconData get icon => occasionIcon(occasion);
+  String get deliverablesLine =>
+      deliverables.map((d) => d.toString()).join(' · ');
+}
+
+/// One priced line of a quote or booking (package, event, add-on, hours…).
+class BookingItem {
+  final String kind;
+  final String name;
+  final int unitPrice;
+  final int quantity;
+  final int amount;
+  const BookingItem({required this.kind, required this.name, required this.unitPrice, required this.quantity, required this.amount});
+
+  /// "Studio hire × 3" when more than one.
+  String get label => quantity > 1 ? '$name × $quantity' : name;
+}
+
+/// What the client wants to book. Sent to both `/bookings/quote` and `/bookings`;
+/// the server works out every price.
+class BookingRequest {
+  final String partnerId;
+  final List<DateTime> dates;
+
+  /// Studios, by the hour.
+  final int? startHour;
+  final int? hours;
+
+  /// Studios, whole day.
+  final bool fullDay;
+
+  /// Freelancers and creators. No package = day rate × dates.
+  final String? packageId;
+  final List<String> partIds;
+  final List<String> addOnIds;
+  final String shootType;
+  final String location;
+  final String notes;
+
+  const BookingRequest({
+    required this.partnerId,
+    required this.dates,
+    this.startHour,
+    this.hours,
+    this.fullDay = false,
+    this.packageId,
+    this.partIds = const [],
+    this.addOnIds = const [],
+    this.shootType = '',
+    this.location = '',
+    this.notes = '',
+  });
+}
+
+/// `POST /bookings/quote`: the price, with the time checked as free.
+class BookingQuote {
+  final List<BookingItem> items;
+  final int total;
+  final int advance;
+  final int balance;
+  final int advancePercent;
+  const BookingQuote({required this.items, required this.total, required this.advance, required this.balance, required this.advancePercent});
+}
+
+/// The Razorpay (or test-mode) order for a held booking's advance.
+class PaymentOrder {
+  final String gateway;
+  final String keyId;
+  final String orderId;
+  final int amount;
+  final int amountPaise;
+  final String currency;
+  final String name;
+  final String description;
+  final Map<String, String> prefill;
+  const PaymentOrder({
+    required this.gateway,
+    required this.keyId,
+    required this.orderId,
+    required this.amount,
+    required this.amountPaise,
+    this.currency = 'INR',
+    this.name = 'Art Crew',
+    this.description = '',
+    this.prefill = const {},
+  });
+
+  /// The server runs `PAYMENTS_MODE=mock`: no money moves.
+  bool get isMock => gateway == 'mock';
+}
+
+/// Which buttons to show; the server decides per viewer.
+class BookingActions {
+  final bool pay, cancel, reschedule, review, accept, decline, complete, invoice;
+  const BookingActions({
+    this.pay = false,
+    this.cancel = false,
+    this.reschedule = false,
+    this.review = false,
+    this.accept = false,
+    this.decline = false,
+    this.complete = false,
+    this.invoice = false,
+  });
+}
+
+/// An advance or refund on a booking.
+class BookingPayment {
+  final String kind;
+  final int amount;
+  final String status;
+  final String? method;
+  final DateTime? createdAt;
+  const BookingPayment({required this.kind, required this.amount, required this.status, this.method, this.createdAt});
+  bool get isRefund => kind == 'refund';
+}
+
+/// The partner's share of one booking.
+class BookingEarnings {
+  final int commissionPercent;
+  final int commission;
+  final int payoutFromPlatform;
+  final int balanceToCollect;
+  const BookingEarnings({required this.commissionPercent, required this.commission, required this.payoutFromPlatform, required this.balanceToCollect});
+}
+
+/// `GET /partners/me/earnings`: one month's totals.
+class MonthEarnings {
+  final int commissionPercent;
+  final int bookings;
+  final int completed;
+  final int cancelled;
+  final int bookingValue;
+  final int advanceCollected;
+  final int commission;
+  final int payoutFromPlatform;
+  final int balanceToCollect;
+  const MonthEarnings({
+    this.commissionPercent = 0,
+    this.bookings = 0,
+    this.completed = 0,
+    this.cancelled = 0,
+    this.bookingValue = 0,
+    this.advanceCollected = 0,
+    this.commission = 0,
+    this.payoutFromPlatform = 0,
+    this.balanceToCollect = 0,
+  });
+}
+
+/// A booking as the server sends it. Never edited locally: every action
+/// returns a fresh one.
+class Booking {
+  final String id;
+
+  /// Human reference, e.g. AC1042.
+  final String code;
+  final BookingStatus status;
+  final String shootType;
+
+  final String partnerId;
+  final VendorType partnerType;
+  final String partnerName;
+  final String partnerArea;
+  final String? partnerAvatar;
+  final String clientName;
+  final String? clientAvatar;
+
+  final String? packageId;
+  final String? packageName;
+
+  /// Shoot dates (IST), in order.
+  final List<DateTime> dates;
+
+  /// Set for hourly studio bookings only.
+  final int? startHour;
+  final int? hours;
+
+  final String location;
+  final String notes;
+  final List<BookingItem> items;
+  final int total;
+  final int advance;
+  final int balance;
+  final int refundAmount;
+
+  final DateTime? holdExpiresAt;
+  final DateTime? paidAt;
+  final DateTime? respondBy;
+  final String? cancelledBy;
+  final String? cancelReason;
+  final bool reviewed;
+  final DateTime createdAt;
+  final BookingActions actions;
+
+  /// What the client would get back by cancelling now.
+  final ({int percent, int amount})? cancelPreview;
+
+  /// Detail endpoints only.
+  final List<BookingPayment> payments;
+
+  /// Partner's view only.
+  final BookingEarnings? earnings;
+
+  Booking({
+    required this.id,
+    required this.code,
+    required this.status,
+    this.shootType = '',
+    required this.partnerId,
+    this.partnerType = VendorType.photographer,
+    required this.partnerName,
+    this.partnerArea = '',
+    this.partnerAvatar,
+    this.clientName = 'Client',
+    this.clientAvatar,
+    this.packageId,
+    this.packageName,
+    required this.dates,
+    this.startHour,
+    this.hours,
+    this.location = '',
+    this.notes = '',
+    this.items = const [],
+    required this.total,
+    required this.advance,
+    required this.balance,
+    this.refundAmount = 0,
+    this.holdExpiresAt,
+    this.paidAt,
+    this.respondBy,
+    this.cancelledBy,
+    this.cancelReason,
+    this.reviewed = false,
+    DateTime? createdAt,
+    this.actions = const BookingActions(),
+    this.cancelPreview,
+    this.payments = const [],
+    this.earnings,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  DateTime get start => dates.first;
+  bool get isHourly => startHour != null && hours != null;
+
+  /// Not finished yet: unpaid, waiting or confirmed.
+  bool get isActive => status == BookingStatus.held || status == BookingStatus.pending || status == BookingStatus.confirmed;
+
+  /// Paid for and still ahead (or today).
+  bool get isAhead =>
+      (status == BookingStatus.pending || status == BookingStatus.confirmed) && !dates.last.isBefore(dayOnly(DateTime.now()));
+
+  /// "Wedding Functions", "Full day" or "11:00 AM – 2:00 PM".
+  String get slotLabel => packageName != null
+      ? packageName!
+      : isHourly
+          ? '${hourLabel(startHour!)} – ${hourLabel(startHour! + hours!)}'
+          : 'Full day';
+
+  /// "Sun, 14 Feb" or "Sun, 14 Feb + 2 more".
+  String get datesShort => dates.length == 1 ? relativeDay(start) : '${relativeDay(start)} + ${dates.length - 1} more';
+}
+
+class Message {
+  final String text;
+  final Role sender;
+  final DateTime time;
+  Message(this.text, this.sender, [DateTime? time])
+    : time = time ?? DateTime.now();
+}
+
+class ChatThread {
+  final String id;
+  final String vendorId;
+  final String customerName;
+  final String? customerAvatar;
+  final List<Message> messages;
+  bool typing = false;
+  int unreadCustomer;
+  int unreadVendor;
+
+  ChatThread({
+    required this.id,
+    required this.vendorId,
+    required this.customerName,
+    this.customerAvatar,
+    List<Message>? messages,
+    this.unreadCustomer = 0,
+    this.unreadVendor = 0,
+  }) : messages = messages ?? [];
+
+  Message? get last => messages.isEmpty ? null : messages.last;
+  DateTime get lastTime => last?.time ?? DateTime(2000);
+}
+
+class AppNotification {
+  final String id;
+  final Role target;
+  final NotifKind kind;
+  final String title;
+  final String body;
+  final DateTime time;
+  bool read;
+
+  AppNotification({
+    required this.id,
+    required this.target,
+    required this.kind,
+    required this.title,
+    required this.body,
+    DateTime? time,
+    this.read = false,
+  }) : time = time ?? DateTime.now();
+
+  IconData get icon => switch (kind) {
+    NotifKind.booking => Icons.event_available_rounded,
+    NotifKind.payment => Icons.account_balance_wallet_rounded,
+    NotifKind.reminder => Icons.alarm_rounded,
+    NotifKind.message => Icons.chat_bubble_rounded,
+    NotifKind.offer => Icons.local_offer_rounded,
+  };
+
+  /// Monochrome on purpose: icons carry the meaning, colour stays on-brand.
+  Color get color => AppColors.text;
+}
+
+/// The signed-in account, from `GET /me` (or the auth result).
+class AppUser {
+  final String id;
+  final String name;
+  final String email;
+  final String? phone;
+
+  /// `customer`, `vendor_owner`, `vendor_member`, `admin`, `support`, `finance`.
+  final String role;
+
+  /// Full image URL (uploaded through `POST /uploads`).
+  final String? avatar;
+  final String area;
+  final String language;
+  final bool emailVerified;
+  final bool phoneVerified;
+  final DateTime? createdAt;
+
+  const AppUser({
+    this.id = '',
+    required this.name,
+    required this.email,
+    this.phone,
+    this.role = 'customer',
+    this.avatar,
+    this.area = 'Ludhiana',
+    this.language = 'en',
+    this.emailVerified = false,
+    this.phoneVerified = false,
+    this.createdAt,
+  });
+
+  bool get isPartner => role == 'vendor_owner' || role == 'vendor_member';
+}
+
+/// Lifecycle of a partner profile on the server.
+enum PartnerStatus { draft, pendingKyc, live, suspended }
+
+extension PartnerStatusX on PartnerStatus {
+  static PartnerStatus parse(String? s) => switch (s) {
+        'pending_kyc' => PartnerStatus.pendingKyc,
+        'live' => PartnerStatus.live,
+        'suspended' => PartnerStatus.suspended,
+        _ => PartnerStatus.draft,
+      };
+  String get label => switch (this) {
+        PartnerStatus.draft => 'Draft',
+        PartnerStatus.pendingKyc => 'In review',
+        PartnerStatus.live => 'Live',
+        PartnerStatus.suspended => 'Suspended',
+      };
+}
+
+/// A saved location (`/me/addresses`).
+class Address {
+  final String id;
+  final String label;
+  final String line1;
+  final String? line2;
+  final String? landmark;
+  final String? area;
+  final String? city;
+  final String? state;
+  final String? pincode;
+  final bool isDefault;
+
+  const Address({
+    required this.id,
+    this.label = 'Home',
+    required this.line1,
+    this.line2,
+    this.landmark,
+    this.area,
+    this.city,
+    this.state,
+    this.pincode,
+    this.isDefault = false,
+  });
+
+  String get oneLine => [line1, line2, landmark, area, city, pincode]
+      .where((e) => e != null && e.trim().isNotEmpty)
+      .join(', ');
+}
+
+/// A signed-in device (`/me/sessions`).
+class DeviceSession {
+  final String id;
+  final String app;
+  final String? platform;
+  final String? deviceName;
+  final String? ip;
+  final DateTime? lastUsed;
+  final bool isCurrent;
+  const DeviceSession({
+    required this.id,
+    required this.app,
+    this.platform,
+    this.deviceName,
+    this.ip,
+    this.lastUsed,
+    this.isCurrent = false,
+  });
+}
+
+/// Client preferences (`/me/preferences`).
+class Preferences {
+  final List<String> categories;
+  final List<String> styles;
+  final int? budgetMin;
+  final int? budgetMax;
+  final Map<String, bool> channels;
+  const Preferences({
+    this.categories = const [],
+    this.styles = const [],
+    this.budgetMin,
+    this.budgetMax,
+    this.channels = const {'push': true, 'sms': true, 'email': true, 'whatsapp': false},
+  });
+}
+
+/// One day from `GET /partners/{id}/availability`.
+class DayAvailability {
+  final DateTime date;
+  final bool available;
+
+  /// Studios: slot start hours that cannot be booked.
+  final Set<int> busyHours;
+
+  /// `past`, `not_working`, `blocked` or `booked` when unavailable.
+  final String? reason;
+  const DayAvailability(this.date, this.available, {this.busyHours = const {}, this.reason});
+}
+
+/// Which sign-in options the server has switched on (`GET /auth/config`).
+class AuthConfig {
+  final bool passwordLogin;
+  final bool otpRequired;
+  final bool otpAvailable;
+  final bool google;
+  const AuthConfig({this.passwordLogin = true, this.otpRequired = false, this.otpAvailable = false, this.google = false});
+}
