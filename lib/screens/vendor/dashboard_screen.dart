@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/kyc.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/cards.dart';
@@ -12,6 +13,7 @@ import '../auth/creator_signup_screen.dart';
 import '../customer/vendor_detail_screen.dart';
 import '../shared/my_bookings_screen.dart';
 import 'earnings_screen.dart';
+import 'kyc_screen.dart';
 import 'packages_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -33,7 +35,7 @@ class DashboardScreen extends StatelessWidget {
       bottom: false,
       child: RefreshIndicator(
         color: AppColors.text,
-        onRefresh: () => Future.wait([state.loadMyPartner(), state.loadBookings()]),
+        onRefresh: () => Future.wait([state.loadMyPartner(), state.loadBookings(), state.loadKyc().catchError((_) {})]),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
@@ -66,9 +68,17 @@ class DashboardScreen extends StatelessWidget {
             else if (state.myVendor == null)
               ErrorRetry(message: 'Couldn\'t load your profile.', onRetry: state.loadMyPartner)
             else
-              _StatusCard(status: status, missing: v.missing, onFinish: () => edit()).animate().fadeIn(duration: 300.ms),
+              _StatusCard(status: status, missing: v.missing, kyc: state.kyc.status, onFinish: () => edit()).animate().fadeIn(duration: 300.ms),
+            if (state.myVendor != null && status != PartnerStatus.draft && state.kyc.status != KycState.approved) ...[
+              const SizedBox(height: 10),
+              const KycStatusCard(),
+            ],
             if (status == PartnerStatus.live || state.myBookings.isNotEmpty) ..._bookings(context, state),
             const SizedBox(height: 16),
+            if (state.kyc.status == KycState.approved || status == PartnerStatus.draft) ...[
+              const KycStatusCard(),
+              const SizedBox(height: 10),
+            ],
             Card2(
               onTap: () => Navigator.of(context).push(fadeRoute(VendorDetailScreen(vendor: v))),
               child: Row(children: [
@@ -197,8 +207,9 @@ class DashboardScreen extends StatelessWidget {
 class _StatusCard extends StatelessWidget {
   final PartnerStatus status;
   final List<String> missing;
+  final KycState kyc;
   final VoidCallback onFinish;
-  const _StatusCard({required this.status, required this.missing, required this.onFinish});
+  const _StatusCard({required this.status, required this.missing, required this.kyc, required this.onFinish});
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +223,11 @@ class _StatusCard extends StatelessWidget {
       PartnerStatus.pendingKyc => (
           Icons.hourglass_top_rounded,
           'In review',
-          'Our team is checking your profile. You\'ll go live once it\'s approved.',
+          switch (kyc) {
+            KycState.notSubmitted => 'Verify your identity to go live. It takes a few minutes.',
+            KycState.rejected => 'Your verification needs changes. Fix it and submit again to go live.',
+            _ => 'Our team is checking your verification, usually within 1–2 working days. You\'ll go live once it\'s approved.',
+          },
           AppColors.info,
         ),
       PartnerStatus.live => (

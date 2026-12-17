@@ -37,3 +37,13 @@ Client brief from Dec 2026. Status as of 15 Dec 2026.
 - [x] All partner reviews
 - [ ] Try one real booking on the phone with Razorpay **test** keys on the server
 - [ ] Push notifications for new requests (Phase 5). Until then partners see them when they open the app
+
+## Phase 4: KYC (17 Dec 2026)
+- [x] Partner: Verification screen (not submitted / under review / verified / needs changes), from Profile → Verification & payouts, the dashboard and the sign-up KYC step
+- [x] 5-step submit: identity (Aadhaar checksum, PAN) → Aadhaar front/back + PAN upload (photo, camera or PDF; private, key only) → optional GSTIN + certificate → bank (with cheque/statement) or UPI → review
+- [x] Every server error handled: KYC_PENDING, KYC_ALREADY_APPROVED, DOCUMENT_REUSED (asks for fresh uploads), INVALID_DOCUMENTS / VALIDATION_ERROR (jumps to the step), KYC_NOT_CONFIGURED
+- [x] Approval refreshes the partner (verified badge, pending_kyc → live) when the screen opens
+- [x] Admin / support accounts open a KYC review queue (pending / approved / rejected, search, paging), full details, 5-minute document links (refetched when expired), checklist, approve and reject with reason (admin only)
+- [ ] Server setup: KYC_ENCRYPTION_KEY in .env, S3/CloudFront policy, run migration 007_kyc.sql (backend team)
+- [ ] Try one real KYC submission and approval on the phone against the live server
+- [ ] Push notification on approval / rejection (Phase 5)

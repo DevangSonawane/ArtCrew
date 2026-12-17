@@ -7,8 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:tangoproductions/core/format.dart';
 import 'package:tangoproductions/core/theme.dart';
+import 'package:tangoproductions/data/kyc.dart';
 import 'package:tangoproductions/data/mock_data.dart';
 import 'package:tangoproductions/data/models.dart';
+import 'package:tangoproductions/screens/admin/admin_kyc_screens.dart';
 import 'package:tangoproductions/screens/auth/auth_screen.dart';
 import 'package:tangoproductions/screens/auth/creator_signup_screen.dart';
 import 'package:tangoproductions/screens/customer/booking_flow_screen.dart';
@@ -24,6 +26,7 @@ import 'package:tangoproductions/screens/shared/notifications_screen.dart';
 import 'package:tangoproductions/screens/shared/profile_screen.dart';
 import 'package:tangoproductions/screens/vendor/calendar_screen.dart';
 import 'package:tangoproductions/screens/vendor/earnings_screen.dart';
+import 'package:tangoproductions/screens/vendor/kyc_screen.dart';
 import 'package:tangoproductions/screens/vendor/packages_screen.dart';
 import 'package:tangoproductions/screens/vendor/vendor_shell.dart';
 import 'package:tangoproductions/state/app_state.dart';
@@ -204,4 +207,50 @@ void main() {
       });
     }
   }
+
+  for (final k in KycState.values) {
+    testWidgets('KYC screens ${k.name}', (tester) async {
+      final s = _partner(VendorType.studio, PartnerStatus.pendingKyc);
+      AppColors.dark = k == KycState.rejected;
+      s.debugSeed(
+        user: _user('vendor_owner'),
+        role: Role.vendor,
+        myVendor: s.myVendor,
+        status: PartnerStatus.pendingKyc,
+        kyc: k == KycState.notSubmitted
+            ? KycStatus.none
+            : KycStatus(
+                status: k,
+                canSubmit: k == KycState.rejected,
+                rejectionReason: k == KycState.rejected ? 'PAN photo is blurry. Please upload a clear scan of the full card.' : null,
+                submittedAt: DateTime.now(),
+                details: const KycDetails(
+                  legalName: 'Simran Kaur Gill Dhaliwal',
+                  aadhaar: 'XXXX XXXX 0124',
+                  pan: 'XXXXXX234F',
+                  gstin: '03ABCPS1234F1Z5',
+                  bankAccountName: 'Simran Kaur Gill Dhaliwal',
+                  bankAccount: 'XXXXXXXX6789',
+                  bankIfsc: 'HDFC0001234',
+                ),
+                documents: [
+                  for (final t in KycDocType.values)
+                    KycDocument(type: t, docType: t.api, label: t.label, contentType: 'application/pdf', uploadedAt: DateTime.now()),
+                ],
+              ),
+      );
+      await _render(tester, s, const KycScreen(), 'KYC ${k.name}');
+      await _render(tester, s, const VendorShell(), 'Dashboard KYC ${k.name}');
+      if (k == KycState.notSubmitted) {
+        await _render(tester, s, const KycFormScreen(), 'KYC form');
+        await _render(tester, s, const CreatorSignupScreen(startAt: 'kyc'), 'Sign-up KYC step');
+      }
+    });
+  }
+
+  testWidgets('admin KYC queue', (tester) async {
+    final s = AppState()..debugSeed(user: _user('admin'), role: Role.customer);
+    await _render(tester, s, const AdminShell(), 'Admin queue');
+    await _render(tester, s, const AdminKycDetailScreen(id: 'k1'), 'Admin detail');
+  });
 }

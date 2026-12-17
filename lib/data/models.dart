@@ -662,6 +662,9 @@ class AppUser {
   });
 
   bool get isPartner => role == 'vendor_owner' || role == 'vendor_member';
+
+  /// Art Crew staff who can open the KYC review queue.
+  bool get isStaff => role == 'admin' || role == 'support';
 }
 
 /// Lifecycle of a partner profile on the server.

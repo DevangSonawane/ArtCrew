@@ -10,14 +10,15 @@ import '../core/theme.dart';
 import '../data/api/api_client.dart';
 import '../data/api/art_crew_api.dart';
 import '../data/api/google_auth.dart';
+import '../data/kyc.dart';
 import '../data/models.dart';
 import '../data/payment_gateway.dart';
 
 /// Where the app should open after start-up.
-enum Landing { auth, customer, partner }
+enum Landing { auth, customer, partner, admin }
 
 /// App-wide state. Screens read and write through this class only; every
-/// read and write goes to the Art Crew API (Phases 1–3).
+/// read and write goes to the Art Crew API (Phases 1–4).
 ///
 /// Chat, calls and notifications are later phases on the server: their
 /// getters stay empty and the screens show "coming soon".
@@ -62,7 +63,7 @@ class AppState extends ChangeNotifier {
     try {
       final me = await ArtCrewApi.me();
       await _signedIn(me);
-      return role == Role.vendor ? Landing.partner : Landing.customer;
+      return _landing;
     } on ApiException catch (e) {
       if (e.isNetwork && api.tokens.hasSession) {
         // Offline at start: keep the session and retry on the next action.
@@ -80,15 +81,32 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Art Crew staff (admin, support) open the KYC review queue.
+  bool get isStaff => user?.isStaff ?? false;
+
+  /// Only admins may approve or reject; support can look.
+  bool get isAdmin => user?.role == 'admin';
+
+  Landing get _landing => isStaff
+      ? Landing.admin
+      : role == Role.vendor
+          ? Landing.partner
+          : Landing.customer;
+
   Future<void> _signedIn(AuthResult r) async {
     user = r.user;
-    if (r.user.isPartner) {
+    if (r.user.isStaff) {
+      // Staff accounts have no client or partner data to load.
+      role = Role.customer;
+      notifyListeners();
+    } else if (r.user.isPartner) {
       role = Role.vendor;
       partnerId = r.partnerId;
       _partnerType = r.partnerType;
       partnerStatus = r.partnerStatus ?? PartnerStatus.draft;
       notifyListeners();
       unawaited(loadBookings());
+      unawaited(loadKyc().catchError((_) {}));
       await loadMyPartner();
     } else {
       role = Role.customer;
@@ -103,7 +121,7 @@ class AppState extends ChangeNotifier {
   /// Email or phone + password, for clients and partners alike.
   Future<Landing> login(String identifier, String password) async {
     await _signedIn(await ArtCrewApi.login(identifier, password));
-    return role == Role.vendor ? Landing.partner : Landing.customer;
+    return _landing;
   }
 
   /// Client sign-up. [verificationToken] only when the server requires OTP.
@@ -150,7 +168,7 @@ class AppState extends ChangeNotifier {
     if (token == null) return null;
     final (r, _) = await ArtCrewApi.google(token, partnerType: partnerType);
     await _signedIn(r);
-    return role == Role.vendor ? Landing.partner : Landing.customer;
+    return _landing;
   }
 
   Future<void> logout({bool allDevices = false}) async {
@@ -184,6 +202,8 @@ class AppState extends ChangeNotifier {
     myPackages = const [];
     myAddOns = const [];
     blocks = {};
+    kyc = KycStatus.none;
+    kycLoaded = false;
     favourites.clear();
     favouriteVendors = const [];
     addresses = const [];
@@ -212,6 +232,7 @@ class AppState extends ChangeNotifier {
     PartnerStatus status = PartnerStatus.draft,
     Map<DateTime, String?> blocks = const {},
     List<Booking> bookings = const [],
+    KycStatus? kyc,
   }) {
     this.user = user;
     this.role = role;
@@ -227,6 +248,10 @@ class AppState extends ChangeNotifier {
     loadingVendors = false;
     _bookings = [...bookings];
     bookingsLoaded = true;
+    if (kyc != null) {
+      this.kyc = kyc;
+      kycLoaded = true;
+    }
     notifyListeners();
   }
 
@@ -403,6 +428,54 @@ class AppState extends ChangeNotifier {
   }
 
   bool isBlocked(DateTime day) => blocks.containsKey(dayOnly(day));
+
+  // ───────────────────────── Partner: KYC (Phase 4) ─────────────────────────
+  KycStatus kyc = KycStatus.none;
+  bool kycLoaded = false;
+
+  /// Set when the server has no KYC yet (503 KYC_NOT_CONFIGURED or the route is missing).
+  bool kycUnavailable = false;
+
+  bool get isVerified => kyc.status == KycState.approved || (myVendor?.verified ?? false);
+
+  /// GET /partners/me/kyc. There are no push notifications yet (Phase 5),
+  /// so screens call this when they open. An approval also changes the
+  /// partner (verified, and `pending_kyc` → `live`), so that is reloaded too.
+  Future<void> loadKyc() async {
+    if (role != Role.vendor) return;
+    final before = kyc.status;
+    try {
+      kyc = await ArtCrewApi.myKyc();
+      kycUnavailable = false;
+    } on ApiException catch (e) {
+      if (e.code == 'PARTNER_NOT_FOUND') {
+        kyc = KycStatus.none;
+      } else if (e.code == 'KYC_NOT_CONFIGURED' || e.isNotFound) {
+        kycUnavailable = true;
+      } else {
+        rethrow;
+      }
+    } finally {
+      kycLoaded = true;
+      notifyListeners();
+    }
+    final changed = before != kyc.status;
+    final stale = kyc.status == KycState.approved && (partnerStatus == PartnerStatus.pendingKyc || !(myVendor?.verified ?? true));
+    if (changed && before != KycState.notSubmitted || stale) {
+      await loadMyPartner().catchError((_) {});
+    }
+  }
+
+  /// Private upload of one document; returns its storage key.
+  Future<String> uploadKycDocument(KycDocType type, List<int> bytes) => ArtCrewApi.uploadKycDocument(type, bytes);
+
+  Future<KycStatus> submitKyc(KycSubmission s) async {
+    kyc = await ArtCrewApi.submitKyc(s);
+    kycLoaded = true;
+    kycUnavailable = false;
+    notifyListeners();
+    return kyc;
+  }
 
   Future<String> uploadPartnerImage(File file, {String kind = 'portfolio'}) => ArtCrewApi.uploadImage(file, kind: kind);
 

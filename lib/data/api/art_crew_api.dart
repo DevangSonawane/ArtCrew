@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../kyc.dart';
 import '../models.dart';
 import 'api_client.dart';
 import 'mappers.dart';
@@ -34,7 +35,7 @@ class ApiSearchResult {
   const ApiSearchResult(this.packages, this.byType, this.packagesIndex);
 }
 
-/// Every Phase 1–3 endpoint the apps use, one method each.
+/// Every Phase 1–4 endpoint the apps use, one method each.
 /// Paths are relative to `/api/v1`.
 class ArtCrewApi {
   static ApiClient get _c => ApiClient.instance;
@@ -495,6 +496,66 @@ class ArtCrewApi {
     final m = (await call).map;
     final b = m['booking'];
     return bookingFromJson(b is Map<String, dynamic> ? b : m);
+  }
+
+  // ───────────────────────── KYC (Phase 4) ─────────────────────────
+
+  /// GET /partners/me/kyc. Numbers come back masked, documents without links.
+  static Future<KycStatus> myKyc() async => kycStatusFromJson((await _c.get('/partners/me/kyc')).map);
+
+  /// Uploads one document to private storage and returns its `key`.
+  ///
+  /// POST /partners/me/kyc/uploads → PUT the raw bytes to `upload_url` with
+  /// exactly the returned headers and no Authorization header. There is no
+  /// public URL: only the key is kept.
+  static Future<String> uploadKycDocument(KycDocType type, List<int> bytes) async {
+    if (bytes.length > kycMaxBytes) {
+      throw const ApiException(status: 422, code: 'FILE_TOO_LARGE', message: 'Pick a file under 10 MB.');
+    }
+    final contentType = kycContentTypeOf(bytes);
+    final r = await _c.post('/partners/me/kyc/uploads', body: {
+      'doc_type': type.api,
+      'content_type': contentType,
+      'size_bytes': bytes.length,
+    });
+    final t = kycUploadTicketFromJson(r.map);
+    await _c.putBytes(t.uploadUrl, bytes, t.headers['Content-Type'] ?? contentType, headers: t.headers);
+    return t.key;
+  }
+
+  /// POST /partners/me/kyc. The status becomes `pending`.
+  static Future<KycStatus> submitKyc(KycSubmission s) async =>
+      kycStatusFromJson((await _c.post('/partners/me/kyc', body: s.toJson())).map);
+
+  /// GET /admin/kyc (admin, support). Pending: oldest first; otherwise newest.
+  static Future<KycQueuePage> adminKycQueue({KycState status = KycState.pending, String? q, int page = 1, int limit = 20}) async {
+    final r = await _c.get('/admin/kyc', query: {'status': status.api, 'q': q, 'page': page, 'limit': limit});
+    return KycQueuePage(
+      [for (final x in r.list) if (x is Map<String, dynamic>) kycQueueItemFromJson(x)],
+      (r.meta?['page'] as num?)?.toInt() ?? page,
+      r.totalPages,
+      (r.meta?['total'] as num?)?.toInt() ?? r.list.length,
+    );
+  }
+
+  /// GET /admin/kyc/{id}: full PAN and account number, and `view_url`s that
+  /// work for `view_expires_in` seconds. Every call is audit-logged.
+  static Future<KycSubmissionDetail> adminKyc(String id) async =>
+      kycSubmissionFromJson((await _c.get('/admin/kyc/$id')).map, fetchedAt: DateTime.now());
+
+  /// Admin only. Partner becomes verified; `pending_kyc` partners go live.
+  static Future<KycSubmissionDetail> approveKyc(String id) async =>
+      kycSubmissionFromJson((await _c.post('/admin/kyc/$id/approve')).map, fetchedAt: DateTime.now());
+
+  /// Admin only. [reason] (5–500 chars) is shown to the partner as written.
+  static Future<KycSubmissionDetail> rejectKyc(String id, String reason) async =>
+      kycSubmissionFromJson((await _c.post('/admin/kyc/$id/reject', body: {'reason': reason.trim()})).map, fetchedAt: DateTime.now());
+
+  /// `kyc` from GET /admin/partners/{id}: status plus the submission to open.
+  static Future<PartnerKycRef> adminPartnerKyc(String partnerId) async {
+    final r = await _c.get('/admin/partners/$partnerId');
+    final m = r.map;
+    return partnerKycFromJson(m['kyc'] ?? _unwrapPartner(m)['kyc']) ?? const PartnerKycRef(KycState.notSubmitted, null);
   }
 
   // ───────────────────────── helpers ─────────────────────────

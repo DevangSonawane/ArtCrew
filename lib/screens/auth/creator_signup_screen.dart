@@ -12,12 +12,14 @@ import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/art_crew_api.dart';
 import '../../data/api/mappers.dart';
+import '../../data/kyc.dart';
 import '../../data/mock_data.dart' show shootTypes;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/package_widgets.dart';
+import '../vendor/kyc_screen.dart';
 import '../vendor/packages_screen.dart' show showAddOnEditor;
 import '../vendor/vendor_shell.dart';
 
@@ -26,7 +28,7 @@ enum _Step { account, contact, kyc, studio, work, packages, pricing, availabilit
 /// Partner onboarding against the API.
 ///
 /// About you → contact (creates the account: POST /auth/register with a
-/// partner type) → KYC (coming soon) → [studio details] → work & portfolio
+/// partner type) → KYC (Phase 4 upload, can be done later) → [studio details] → work & portfolio
 /// (image uploads) → [packages] → pricing & add-ons → availability → review
 /// (POST /partners/me/submit).
 ///
@@ -543,7 +545,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             ]),
           ),
           Positioned(left: 0, right: 0, bottom: 0, child: _bottomBar()),
-          if (_submitting) _SubmitOverlay(done: _done, status: _result, name: _isStudio ? _name.text.trim() : _name.text.trim().split(' ').first),
+          if (_submitting) _SubmitOverlay(done: _done, status: _result, kycSent: _app.kyc.status != KycState.notSubmitted, name: _isStudio ? _name.text.trim() : _name.text.trim().split(' ').first),
         ]),
       ),
     );
@@ -735,35 +737,27 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
       ];
 
   // ───────────────────────── Step: KYC ─────────────────────────
-  List<Widget> _kyc() => [
-        _heading('Verify your identity', 'Verified partners get a badge and show up first for clients.'),
-        Card2(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-                child: Icon(Icons.verified_user_outlined, color: AppColors.accent),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text('Document upload opens soon', style: Txt.h3)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(20)),
-                child: Text('SOON', style: Txt.tiny.copyWith(color: AppColors.accent)),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            Text(
-              _isStudio
-                  ? 'You\'ll add the owner\'s ID, a business proof and your GSTIN (optional) here. For now, submit your profile and our team will verify your studio before it goes live.'
-                  : 'You\'ll add your Aadhaar and PAN here, or fetch them from DigiLocker. For now, submit your profile and our team will verify you before it goes live.',
-              style: Txt.bodyMuted,
-            ),
-          ]),
+  /// The account exists by now, so documents can be uploaded here (Phase 4).
+  /// It can also be done later from the dashboard; the profile goes live
+  /// only once KYC is approved.
+  List<Widget> _kyc() {
+    final kyc = context.watch<AppState>().kyc;
+    final open = kyc.canSubmit && !_app.kycUnavailable;
+    return [
+      _heading('Verify your identity', 'Upload your Aadhaar and PAN and add where we should send payouts. You go live once Art Crew approves it.'),
+      const KycStatusCard(),
+      if (open) ...[
+        const SizedBox(height: 14),
+        GradientButton(
+          label: kyc.status == KycState.rejected ? 'Submit again' : 'Verify now',
+          height: 48,
+          onTap: () => Navigator.of(context).push(fadeRoute(const KycFormScreen())),
         ),
-      ];
+        const SizedBox(height: 10),
+        Text('You can also do this later from your dashboard.', style: Txt.small),
+      ],
+    ];
+  }
 
   // ───────────────────────── Step: studio details ─────────────────────────
   // ───────────────────────── Step: studio details ─────────────────────────
@@ -1150,7 +1144,12 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             row(Icons.person_outline_rounded, 'Owner', _owner.text, _Step.account),
           ],
           Divider(height: 1, color: AppColors.border),
-          if (!_isCreator) row(Icons.verified_user_outlined, 'KYC', 'Reviewed by Art Crew after you submit', _Step.kyc),
+          if (!_isCreator) row(Icons.verified_user_outlined, 'KYC', switch (context.watch<AppState>().kyc.status) {
+            KycState.notSubmitted => 'Not submitted yet. Needed to go live',
+            KycState.pending => 'Submitted · under review',
+            KycState.approved => 'Verified',
+            KycState.rejected => 'Needs changes',
+          }, _Step.kyc),
           if (_isStudio) ...[
             Divider(height: 1, color: AppColors.border),
             row(Icons.square_foot_rounded, 'Space', '${money(_sizeSqft).substring(1)} ft² · $_sets set${_sets > 1 ? 's' : ''} · up to $_capacity people', _Step.studio),
@@ -1244,7 +1243,8 @@ class _SubmitOverlay extends StatelessWidget {
   final bool done;
   final String name;
   final PartnerStatus? status;
-  const _SubmitOverlay({required this.done, required this.name, this.status});
+  final bool kycSent;
+  const _SubmitOverlay({required this.done, required this.name, this.status, this.kycSent = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1273,7 +1273,11 @@ class _SubmitOverlay extends StatelessWidget {
                       Text(live ? 'You\'re live, $name!' : 'Submitted, $name!', style: Txt.h1, textAlign: TextAlign.center),
                       const SizedBox(height: 6),
                       Text(
-                        live ? 'Clients can now find and book you.' : 'Our team will review your profile. You\'ll go live once it\'s approved.',
+                        live
+                            ? 'Clients can now find and book you.'
+                            : kycSent
+                                ? 'Our team will review your verification. You\'ll go live once it\'s approved.'
+                                : 'Verify your identity from your dashboard. You\'ll go live once it\'s approved.',
                         style: Txt.bodyMuted,
                         textAlign: TextAlign.center,
                       ),

@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/common.dart';
 import '../customer/customer_shell.dart';
+import '../admin/admin_kyc_screens.dart';
 import '../vendor/vendor_shell.dart';
 import 'creator_signup_screen.dart';
 
@@ -101,7 +102,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _open(Landing l) => Navigator.of(context).pushAndRemoveUntil(
-        fadeRoute(l == Landing.partner ? const VendorShell() : const CustomerShell()),
+        fadeRoute(switch (l) {
+          Landing.partner => const VendorShell(),
+          Landing.admin => const AdminShell(),
+          _ => const CustomerShell(),
+        }),
         (_) => false,
       );
 

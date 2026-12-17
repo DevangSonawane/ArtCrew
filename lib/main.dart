@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
 import 'data/api/api_client.dart';
+import 'screens/admin/admin_kyc_screens.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/customer_shell.dart';
 import 'screens/vendor/vendor_shell.dart';
@@ -102,6 +103,7 @@ class _StartGateState extends State<StartGate> {
       final page = switch (landing) {
         Landing.customer => const CustomerShell(),
         Landing.partner => const VendorShell(),
+        Landing.admin => const AdminShell(),
         Landing.auth => const AuthScreen(),
       };
       Navigator.of(context).pushReplacement(fadeRoute(page));
