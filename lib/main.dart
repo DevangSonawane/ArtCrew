@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
 import 'data/api/api_client.dart';
+import 'data/push.dart';
 import 'screens/admin/admin_kyc_screens.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/customer_shell.dart';
+import 'screens/shared/push_router.dart';
 import 'screens/vendor/vendor_shell.dart';
 import 'state/app_state.dart';
 import 'widgets/auth_widgets.dart';
@@ -15,8 +17,9 @@ import 'widgets/common.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Push.init();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final state = AppState();
   applySystemBars();
@@ -32,12 +35,24 @@ class ArtCrewApp extends StatefulWidget {
 
 class _ArtCrewAppState extends State<ArtCrewApp> {
   bool? _dark;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    final state = context.read<AppState>();
+    // Live socket only while the app is in front; pushes cover the rest.
+    _lifecycle = AppLifecycleListener(onResume: state.appResumed, onPause: state.appPaused);
+    // A tap on a notification in the tray opens what it's about.
+    Push.onOpened = PushRouter.open;
     // Refresh token rejected (expired, reused, or signed out elsewhere).
     context.read<AppState>().sessionExpired.addListener(_onSessionExpired);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   void _onSessionExpired() {

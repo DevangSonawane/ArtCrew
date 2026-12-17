@@ -29,7 +29,7 @@ extension VendorTypeX on VendorType {
 /// `pending`: paid, waiting for the partner. See API phase 3.
 enum BookingStatus { held, expired, pending, confirmed, completed, cancelled }
 
-enum NotifKind { booking, payment, reminder, message, offer }
+enum NotifKind { booking, payment, reminder, message, offer, review, kyc }
 
 class Review {
   final String name;
@@ -566,53 +566,28 @@ class Booking {
   String get datesShort => dates.length == 1 ? relativeDay(start) : '${relativeDay(start)} + ${dates.length - 1} more';
 }
 
-class Message {
-  final String text;
-  final Role sender;
-  final DateTime time;
-  Message(this.text, this.sender, [DateTime? time])
-    : time = time ?? DateTime.now();
-}
-
-class ChatThread {
-  final String id;
-  final String vendorId;
-  final String customerName;
-  final String? customerAvatar;
-  final List<Message> messages;
-  bool typing = false;
-  int unreadCustomer;
-  int unreadVendor;
-
-  ChatThread({
-    required this.id,
-    required this.vendorId,
-    required this.customerName,
-    this.customerAvatar,
-    List<Message>? messages,
-    this.unreadCustomer = 0,
-    this.unreadVendor = 0,
-  }) : messages = messages ?? [];
-
-  Message? get last => messages.isEmpty ? null : messages.last;
-  DateTime get lastTime => last?.time ?? DateTime(2000);
-}
-
+/// A bell item (`GET /notifications`) or a banner for a live event.
 class AppNotification {
   final String id;
-  final Role target;
+
+  /// Server type, e.g. `booking_confirmed` (see PHASE5_API.md).
+  final String type;
   final NotifKind kind;
   final String title;
   final String body;
+
+  /// Where a tap goes: `screen` = booking | chat | kyc, plus ids.
+  final Map<String, String> data;
   final DateTime time;
   bool read;
 
   AppNotification({
     required this.id,
-    required this.target,
+    this.type = '',
     required this.kind,
     required this.title,
     required this.body,
+    this.data = const {},
     DateTime? time,
     this.read = false,
   }) : time = time ?? DateTime.now();
@@ -623,6 +598,8 @@ class AppNotification {
     NotifKind.reminder => Icons.alarm_rounded,
     NotifKind.message => Icons.chat_bubble_rounded,
     NotifKind.offer => Icons.local_offer_rounded,
+    NotifKind.review => Icons.star_rounded,
+    NotifKind.kyc => Icons.verified_user_rounded,
   };
 
   /// Monochrome on purpose: icons carry the meaning, colour stays on-brand.

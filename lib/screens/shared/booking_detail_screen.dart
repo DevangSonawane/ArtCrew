@@ -12,6 +12,8 @@ import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../customer/booking_success_screen.dart';
 import 'booking_sheets.dart';
+import 'call_screen.dart';
+import 'chat_screen.dart';
 import 'invoice.dart';
 import 'pay_booking.dart';
 
@@ -225,6 +227,32 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                       ),
                     ],
                     const SizedBox(height: 18),
+                    // Chat opens once the advance is paid and stays readable after a cancellation.
+                    if (b.paidAt != null || const [BookingStatus.pending, BookingStatus.confirmed, BookingStatus.completed].contains(b.status))
+                      _LinkRow(
+                        Icons.chat_bubble_outline_rounded,
+                        'Chat with ${partner ? b.clientName : b.partnerName}',
+                        busy: _busy == 'chat',
+                        badge: state.threadForBooking(b.id)?.unread ?? 0,
+                        onTap: () async {
+                          if (_busy != null) return;
+                          setState(() => _busy = 'chat');
+                          await openBookingChat(context, b.id);
+                          if (mounted) setState(() => _busy = null);
+                        },
+                      ),
+                    if ((b.status == BookingStatus.pending || b.status == BookingStatus.confirmed) && state.callsAvailable)
+                      _LinkRow(
+                        Icons.call_outlined,
+                        'Call ${partner ? b.clientName : b.partnerName}',
+                        onTap: () => startBookingCall(
+                          context,
+                          bookingId: b.id,
+                          name: name,
+                          avatar: partner ? b.clientAvatar : b.partnerAvatar,
+                          onSuggestChat: () => openBookingChat(context, b.id),
+                        ),
+                      ),
                     if (a.reschedule)
                       _LinkRow(Icons.event_repeat_rounded, 'Move to another date', onTap: () => _sheet(showRescheduleSheet(context, b), 'Booking moved')),
                     if (a.invoice)
@@ -374,8 +402,9 @@ class _LinkRow extends StatelessWidget {
   final String label;
   final Color? color;
   final bool busy;
+  final int badge;
   final VoidCallback onTap;
-  const _LinkRow(this.icon, this.label, {this.color, this.busy = false, required this.onTap});
+  const _LinkRow(this.icon, this.label, {this.color, this.busy = false, this.badge = 0, required this.onTap});
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -389,6 +418,12 @@ class _LinkRow extends StatelessWidget {
               Icon(icon, size: 19, color: color ?? AppColors.text),
               const SizedBox(width: 12),
               Expanded(child: Text(label, style: Txt.body.copyWith(color: color, fontWeight: FontWeight.w500))),
+              if (badge > 0 && !busy)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: AppColors.text, borderRadius: BorderRadius.circular(10)),
+                  child: Text('$badge', style: Txt.tiny.copyWith(color: AppColors.bg, fontWeight: FontWeight.w700)),
+                ),
               if (busy) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.muted)),
             ]),
           ),

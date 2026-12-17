@@ -1,4 +1,4 @@
-package com.example.tangoproductions
+package `in`.tangoproduction.artcrew
 
 import io.flutter.embedding.android.FlutterActivity
 

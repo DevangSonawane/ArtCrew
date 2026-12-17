@@ -6,8 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
 import '../data/models.dart';
-import '../main.dart';
-import '../screens/shared/notifications_screen.dart';
+import '../screens/shared/push_router.dart';
 import '../state/app_state.dart';
 import 'common.dart';
 
@@ -48,7 +47,9 @@ class _BannerCard extends StatelessWidget {
     return Pressable(
       onTap: () {
         state.hideBanner();
-        navKey.currentState?.push(fadeRoute(const NotificationsScreen()));
+        // Opens the booking, chat or KYC it's about (the bell otherwise),
+        // and marks the bell item read.
+        PushRouter.open({...n.data, if (n.type.isNotEmpty && n.kind != NotifKind.message) 'notification_id': n.data['notification_id'] ?? n.id});
       },
       child: Dismissible(
         key: ValueKey(n.id),

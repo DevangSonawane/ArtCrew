@@ -9,23 +9,58 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/api_client.dart';
 import '../data/api/art_crew_api.dart';
+import '../data/api/live_socket.dart';
 import '../data/api/google_auth.dart';
+import '../data/comms.dart';
 import '../data/kyc.dart';
 import '../data/models.dart';
 import '../data/payment_gateway.dart';
+import '../data/push.dart';
 
 /// Where the app should open after start-up.
 enum Landing { auth, customer, partner, admin }
 
 /// App-wide state. Screens read and write through this class only; every
-/// read and write goes to the Art Crew API (Phases 1–4).
-///
-/// Chat, calls and notifications are later phases on the server: their
-/// getters stay empty and the screens show "coming soon".
+/// read and write goes to the Art Crew API (Phases 1–5).
 class AppState extends ChangeNotifier {
   AppState() {
     AppColors.dark = SchedulerBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
     ApiClient.instance.onSessionExpired = _sessionExpired;
+    Push.onForeground = _onPushForeground;
+    Push.onToken = _registerPushToken;
+  }
+
+  // ───────────────────────── Push notifications ─────────────────────────
+
+  /// A push or live event usually means a booking, payment or KYC changed.
+  void _refreshFor(String type) {
+    if (role == null) return;
+    if (type.startsWith('booking_') || type == 'shoot_reminder' || type.startsWith('review_') || type == 'refund_processed' || type.isEmpty) {
+      unawaited(loadBookings().catchError((_) {}));
+    }
+    if (role == Role.vendor && (type.startsWith('kyc_') || type.isEmpty)) unawaited(loadKyc().catchError((_) {}));
+  }
+
+  /// FCM message while the app is open. Bell items also arrive on the live
+  /// socket, so the banner is shown once (deduplicated by notification id).
+  void _onPushForeground(AppNotification n) {
+    _refreshFor(n.type);
+    final chat = n.data['screen'] == 'chat';
+    if (chat) {
+      final tid = n.data['thread_id'];
+      if (tid != null && tid == openThreadId) return; // already on screen
+      unawaited(loadThreads().catchError((_) {}));
+    } else if (!(_live?.connected ?? false)) {
+      // No socket: the push is our only signal, so refresh the bell.
+      unawaited(loadNotifications().catchError((_) {}));
+    }
+    _banner(n);
+  }
+
+  /// POST /me/devices, after login and whenever the token refreshes.
+  void _registerPushToken(String token) {
+    if (user == null) return;
+    unawaited(ArtCrewApi.registerDevice(token).catchError((Object e) => debugPrint('[push] register failed: $e')));
   }
 
   // ───────────────────────── Theme ─────────────────────────
@@ -95,6 +130,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> _signedIn(AuthResult r) async {
     user = r.user;
+    unawaited(Push.enable());
+    if (!r.user.isStaff) {
+      startLive();
+      unawaited(loadNotifications().catchError((_) {}));
+      unawaited(loadThreads().catchError((_) {}));
+    }
     if (r.user.isStaff) {
       // Staff accounts have no client or partner data to load.
       role = Role.customer;
@@ -172,6 +213,14 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout({bool allDevices = false}) async {
+    // This phone stops getting the account's pushes. The server also drops
+    // the session's token on logout; this covers a token it doesn't know.
+    final token = Push.token;
+    if (token != null) {
+      try {
+        await ArtCrewApi.removeDevice(token);
+      } catch (_) {}
+    }
     try {
       await ArtCrewApi.logout(allDevices: allDevices);
     } catch (_) {
@@ -193,6 +242,8 @@ class AppState extends ChangeNotifier {
   }
 
   void _clear() {
+    unawaited(Push.disable());
+    _clearComms();
     role = null;
     user = null;
     partnerId = null;
@@ -438,8 +489,8 @@ class AppState extends ChangeNotifier {
 
   bool get isVerified => kyc.status == KycState.approved || (myVendor?.verified ?? false);
 
-  /// GET /partners/me/kyc. There are no push notifications yet (Phase 5),
-  /// so screens call this when they open. An approval also changes the
+  /// GET /partners/me/kyc. Screens call this when they open, and a
+  /// `kyc_approved` / `kyc_rejected` push reloads it. An approval also changes the
   /// partner (verified, and `pending_kyc` → `live`), so that is reloaded too.
   Future<void> loadKyc() async {
     if (role != Role.vendor) return;
@@ -779,24 +830,485 @@ class AppState extends ChangeNotifier {
   Future<Uint8List> invoice(Booking b) => ArtCrewApi.invoice(b.id);
   Future<MonthEarnings> earnings(DateTime month) => ArtCrewApi.earnings(month);
 
-  // ───────────────────────── Later phases (not on the server yet) ─────────────────────────
-  // Chat and notifications stay empty; the UI shows "coming soon".
+  // ───────────────────────── Notifications (Phase 5) ─────────────────────────
+
+  final List<AppNotification> _notifications = [];
+  List<AppNotification> get notifications => List.unmodifiable(_notifications);
+
+  /// Bell badge (`meta.unread`).
+  int unreadNotifications = 0;
+  bool notificationsLoaded = false;
+  bool notificationsLoading = false;
+  String? notificationsError;
+  int _notifPage = 0;
+  int _notifPages = 1;
+  bool get notificationsHasMore => _notifPage < _notifPages;
+
+  /// The bell's Unread tab: the list holds only unread items (`?unread=true`).
+  bool notificationsUnreadOnly = false;
+
+  /// First page, or the next one with [more]. [unreadOnly] switches the
+  /// list between all and unread (kept for later pages and reloads).
+  Future<void> loadNotifications({bool more = false, bool? unreadOnly}) async {
+    if (role == null || isStaff) return;
+    if (unreadOnly != null && unreadOnly != notificationsUnreadOnly) {
+      notificationsUnreadOnly = unreadOnly;
+      more = false;
+      _notifications.clear();
+      notificationsLoaded = false;
+    }
+    if (more && (notificationsLoading || !notificationsHasMore)) return;
+    notificationsLoading = true;
+    notifyListeners();
+    try {
+      final r = await ArtCrewApi.notifications(unreadOnly: notificationsUnreadOnly, page: more ? _notifPage + 1 : 1);
+      if (!more) _notifications.clear();
+      for (final n in r.items) {
+        if (!_notifications.any((x) => x.id == n.id)) _notifications.add(n);
+      }
+      _notifPage = r.page;
+      _notifPages = r.totalPages;
+      unreadNotifications = r.unread;
+      notificationsLoaded = true;
+      notificationsError = null;
+    } on ApiException catch (e) {
+      notificationsError = e.userMessage;
+      rethrow;
+    } finally {
+      notificationsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markNotificationRead(AppNotification n) => markNotificationReadById(n.id);
+
+  /// After a tap on a bell item or a push (`data.notification_id`).
+  Future<void> markNotificationReadById(String id) async {
+    if (id.isEmpty) return;
+    final n = _notifications.where((x) => x.id == id).firstOrNull;
+    if (n != null && !n.read) {
+      n.read = true;
+      if (unreadNotifications > 0) unreadNotifications--;
+      notifyListeners();
+    }
+    try {
+      await ArtCrewApi.readNotification(id);
+    } on ApiException catch (e) {
+      if (e.status == 404) return; // not ours, or gone
+      if (n != null) {
+        n.read = false;
+        unreadNotifications++;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> markAllRead() async {
+    final before = [for (final n in _notifications) if (!n.read) n];
+    final count = unreadNotifications;
+    for (final n in before) {
+      n.read = true;
+    }
+    unreadNotifications = 0;
+    notifyListeners();
+    try {
+      await ArtCrewApi.readAllNotifications();
+    } catch (_) {
+      for (final n in before) {
+        n.read = false;
+      }
+      unreadNotifications = count;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  // ───────────────────────── Chat (Phase 5) ─────────────────────────
 
   final List<ChatThread> _threads = [];
-  final List<AppNotification> _notifications = [];
 
+  /// Latest activity first.
   List<ChatThread> get myThreads => List.unmodifiable(_threads);
-  int get unreadChats => 0;
-  ChatThread threadFor(String vendorId, String customerName, {String? avatar}) =>
-      ChatThread(id: 'local', vendorId: vendorId, customerName: customerName, customerAvatar: avatar);
-  void markThreadRead(ChatThread t) {}
-  void sendMessage(ChatThread t, String text) {}
 
-  List<AppNotification> get notifications => List.unmodifiable(_notifications);
-  int get unreadNotifications => 0;
-  void markAllRead() {}
+  /// Chat tab badge (`meta.unread_total`).
+  int unreadChats = 0;
+  bool threadsLoaded = false;
+  bool threadsLoading = false;
+  String? threadsError;
+  int _threadPage = 0;
+  int _threadPages = 1;
+  bool get threadsHasMore => _threadPage < _threadPages;
 
-  /// In-app push banner (used again once notifications ship).
+  /// The chat on screen right now: its messages are marked read as they
+  /// arrive, and it gets no banner.
+  String? openThreadId;
+
+  final Map<String, ChatLog> _logs = {};
+  ChatLog logFor(String threadId) => _logs.putIfAbsent(threadId, ChatLog.new);
+
+  ChatThread? threadById(String id) => _threads.where((t) => t.id == id).firstOrNull;
+  ChatThread? threadForBooking(String bookingId) => _threads.where((t) => t.bookingId == bookingId).firstOrNull;
+
+  Future<void> loadThreads({bool more = false}) async {
+    if (role == null || isStaff) return;
+    if (more && (threadsLoading || !threadsHasMore)) return;
+    threadsLoading = true;
+    notifyListeners();
+    try {
+      final r = await ArtCrewApi.threads(page: more ? _threadPage + 1 : 1);
+      if (!more) {
+        // Keep a thread that's open (or was just opened from a booking)
+        // even if it isn't on the first page.
+        _threads.removeWhere((t) => t.id != openThreadId);
+      }
+      for (final t in r.items) {
+        _upsertThread(t, notify: false);
+      }
+      _sortThreads();
+      _threadPage = r.page;
+      _threadPages = r.totalPages;
+      unreadChats = r.unreadTotal;
+      threadsLoaded = true;
+      threadsError = null;
+    } on ApiException catch (e) {
+      threadsError = e.userMessage;
+      rethrow;
+    } finally {
+      threadsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// The "Chat" button on a booking. 409 CHAT_NOT_AVAILABLE before payment.
+  Future<ChatThread> openBookingChat(String bookingId) async => _upsertThread(await ArtCrewApi.bookingThread(bookingId));
+
+  /// One chat header, e.g. when a push opens a chat that isn't loaded.
+  Future<ChatThread> loadThread(String id) async => _upsertThread(await ArtCrewApi.thread(id));
+
+  ChatThread _upsertThread(ChatThread t, {bool notify = true}) {
+    final i = _threads.indexWhere((x) => x.id == t.id);
+    if (i >= 0) {
+      // Keep a read time learned from a live event.
+      t.otherReadAt ??= _threads[i].otherReadAt;
+      _threads[i] = t;
+    } else {
+      _threads.add(t);
+    }
+    if (notify) {
+      _sortThreads();
+      notifyListeners();
+    }
+    return t;
+  }
+
+  void _sortThreads() => _threads.sort((a, b) => (b.lastAt ?? DateTime(2000)).compareTo(a.lastAt ?? DateTime(2000)));
+
+  /// First page of messages, or older ones with [older].
+  Future<void> loadMessages(String threadId, {bool older = false}) async {
+    final log = logFor(threadId);
+    if (log.loading || (older && !log.hasMore)) return;
+    log.loading = true;
+    notifyListeners();
+    try {
+      final sent = log.messages.where((m) => m.state == MsgState.sent);
+      final r = await ArtCrewApi.messages(threadId, before: older && sent.isNotEmpty ? sent.last.createdAt : null);
+      if (older) {
+        log.messages.addAll(r.items.where((m) => !log.messages.any((x) => x.id == m.id)));
+      } else {
+        // Fresh page (also renews 1-hour photo links). Keep unsent ones on top.
+        final local = log.messages.where((m) => m.state != MsgState.sent).toList();
+        log.messages
+          ..clear()
+          ..addAll(local)
+          ..addAll(r.items);
+        log.hasMore = r.hasMore;
+      }
+      if (older) log.hasMore = r.hasMore;
+      log.loaded = true;
+      log.error = null;
+      log.fetchedAt = DateTime.now();
+    } on ApiException catch (e) {
+      log.error = e.userMessage;
+      rethrow;
+    } finally {
+      log.loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// The chat screen calls this on open, and [chatClosed] on leave.
+  void chatOpened(String threadId) {
+    openThreadId = threadId;
+    final t = threadById(threadId);
+    if (t != null) unawaited(markChatRead(t));
+  }
+
+  void chatClosed(String threadId) {
+    if (openThreadId == threadId) openThreadId = null;
+  }
+
+  /// POST /threads/{id}/read: the other side sees "seen" ticks.
+  Future<void> markChatRead(ChatThread t) async {
+    final had = t.unread;
+    if (had > 0) {
+      t.unread = 0;
+      unreadChats = (unreadChats - had).clamp(0, 1 << 30);
+      notifyListeners();
+    }
+    try {
+      await ArtCrewApi.markThreadRead(t.id);
+    } catch (_) {
+      // Not worth a toast: the next open marks it again.
+    }
+  }
+
+  int _localId = 0;
+
+  Future<void> sendText(ChatThread t, String text) async {
+    final msg = text.trim();
+    if (msg.isEmpty) return;
+    final local = ChatMessage(
+      id: 'local-${++_localId}',
+      threadId: t.id,
+      senderId: user?.id ?? '',
+      isMine: true,
+      text: msg,
+      createdAt: DateTime.now(),
+      state: MsgState.sending,
+    );
+    await _deliver(t, local, () => ArtCrewApi.sendText(t.id, msg));
+  }
+
+  /// Upload ticket → PUT → send the key. The picked photo shows at once.
+  Future<void> sendPhoto(ChatThread t, List<int> bytes) async {
+    // Fail fast (wrong type, too big) before showing a bubble.
+    imageTypeOf(bytes);
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw const ApiException(status: 422, code: 'FILE_TOO_LARGE', message: 'Pick a photo under 10 MB.');
+    }
+    final local = ChatMessage(
+      id: 'local-${++_localId}',
+      threadId: t.id,
+      senderId: user?.id ?? '',
+      isMine: true,
+      kind: 'image',
+      createdAt: DateTime.now(),
+      state: MsgState.sending,
+      localBytes: bytes,
+    );
+    await _deliver(t, local, () async => ArtCrewApi.sendImage(t.id, await ArtCrewApi.uploadChatPhoto(t.id, bytes)));
+  }
+
+  /// Sends a failed message again.
+  Future<void> retryMessage(ChatThread t, ChatMessage m) async {
+    final log = logFor(t.id);
+    log.messages.removeWhere((x) => x.id == m.id);
+    final again = m.copyWith(state: MsgState.sending);
+    if (m.isImage && m.localBytes != null) {
+      final bytes = m.localBytes!;
+      await _deliver(t, again, () async => ArtCrewApi.sendImage(t.id, await ArtCrewApi.uploadChatPhoto(t.id, bytes)));
+    } else if (m.text != null) {
+      await _deliver(t, again, () => ArtCrewApi.sendText(t.id, m.text!));
+    }
+  }
+
+  void discardMessage(ChatThread t, ChatMessage m) {
+    logFor(t.id).messages.removeWhere((x) => x.id == m.id);
+    notifyListeners();
+  }
+
+  Future<void> _deliver(ChatThread t, ChatMessage local, Future<ChatMessage> Function() send) async {
+    final log = logFor(t.id);
+    log.messages.insert(0, local);
+    notifyListeners();
+    try {
+      final saved = await send();
+      log.messages.removeWhere((x) => x.id == local.id);
+      // The live socket may have delivered it already.
+      if (!log.messages.any((x) => x.id == saved.id)) log.messages.insert(0, saved);
+      t
+        ..lastPreview = saved.preview
+        ..lastAt = saved.createdAt;
+      _sortThreads();
+    } on ApiException catch (e) {
+      final i = log.messages.indexWhere((x) => x.id == local.id);
+      if (e.code == 'CHAT_CLOSED') {
+        t.canSend = false;
+        if (i >= 0) log.messages.removeAt(i);
+      } else if (e.code == 'ALREADY_SENT') {
+        if (i >= 0) log.messages.removeAt(i);
+      } else if (i >= 0) {
+        log.messages[i] = local.copyWith(state: MsgState.failed);
+      }
+      rethrow;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  // ───────────────────────── Masked calls (Phase 5) ─────────────────────────
+
+  /// False once the server says calling isn't switched on (503
+  /// CALLS_NOT_CONFIGURED): the call buttons hide until the next sign-in.
+  bool callsAvailable = true;
+
+  Future<CallStart> callBooking(String bookingId) async {
+    try {
+      return await ArtCrewApi.callBooking(bookingId);
+    } on ApiException catch (e) {
+      if (e.code == 'CALLS_NOT_CONFIGURED') {
+        callsAvailable = false;
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
+  // ───────────────────────── Live connection (Phase 5) ─────────────────────────
+
+  LiveSocket? _live;
+  bool get liveConnected => _live?.connected ?? false;
+
+  /// Tests: replaces the socket's connector (no network).
+  @visibleForTesting
+  static Future<WebSocket> Function(Uri uri)? debugConnect;
+
+  /// While the app is open and signed in (not staff).
+  void startLive() {
+    if (role == null && user == null) return;
+    if (isStaff) return;
+    _live ??= LiveSocket(onEvent: handleLiveEvent, onConnected: _onLiveConnected, connect: debugConnect);
+    _live!.start();
+  }
+
+  void stopLive() => _live?.stop();
+
+  /// App back in front: reconnect and catch up (events aren't replayed).
+  void appResumed() {
+    if (role == null || isStaff) return;
+    startLive();
+    unawaited(loadNotifications().catchError((_) {}));
+    unawaited(loadThreads().catchError((_) {}));
+  }
+
+  /// App in the background: pushes take over.
+  void appPaused() => stopLive();
+
+  void _onLiveConnected() {
+    // Anything sent while we were away isn't replayed: reload what's shown.
+    if (_reconnects++ == 0) return; // the first connect follows a fresh load
+    unawaited(loadNotifications().catchError((_) {}));
+    unawaited(loadThreads().catchError((_) {}));
+    final open = openThreadId;
+    if (open != null) unawaited(loadMessages(open).catchError((_) {}));
+  }
+
+  int _reconnects = 0;
+
+  /// One event from the socket (public for tests).
+  void handleLiveEvent(String type, Map<String, dynamic> p) {
+    switch (type) {
+      case 'message':
+        final raw = p['message'];
+        if (raw is! Map) return;
+        final tid = '${p['thread_id'] ?? raw['thread_id']}';
+        _onLiveMessage(tid, chatMessageFromJson(Map<String, dynamic>.from(raw), myUserId: user?.id, threadId: tid));
+      case 'read':
+        final t = threadById('${p['thread_id']}');
+        final at = DateTime.tryParse('${p['read_at']}')?.toLocal();
+        if (t == null || at == null || '${p['user_id']}' == user?.id) return;
+        if (t.otherReadAt == null || at.isAfter(t.otherReadAt!)) t.otherReadAt = at;
+        notifyListeners();
+      case 'notification':
+        final raw = p['notification'];
+        if (raw is! Map) return;
+        final n = notificationFromJson(Map<String, dynamic>.from(raw));
+        if (!_notifications.any((x) => x.id == n.id)) {
+          _notifications.insert(0, n);
+          if (!n.read) unreadNotifications++;
+        }
+        _refreshFor(n.type);
+        _banner(n);
+        notifyListeners();
+    }
+  }
+
+  void _onLiveMessage(String tid, ChatMessage m) {
+    final log = _logs[tid];
+    // Already shown (a repeat, or our own send's REST answer came first).
+    if (log != null && log.messages.any((x) => x.id == m.id)) return;
+    if (log != null && log.loaded) {
+      // Mine from this phone: the REST answer swaps the local copy itself.
+      final i = log.messages.indexWhere((x) => x.state == MsgState.sending && x.isMine && m.isMine && x.text == m.text && x.kind == m.kind);
+      if (i >= 0) {
+        log.messages[i] = m;
+      } else {
+        log.messages.insert(0, m);
+      }
+    }
+    final t = threadById(tid);
+    if (t == null) {
+      // A chat we haven't seen (first message of a new booking).
+      unawaited(loadThreads().catchError((_) {}));
+    } else {
+      t
+        ..lastPreview = m.preview
+        ..lastAt = m.createdAt;
+      _sortThreads();
+    }
+    if (!m.isMine) {
+      if (openThreadId == tid) {
+        if (t != null) unawaited(markChatRead(t));
+      } else {
+        if (t != null) t.unread++;
+        unreadChats++;
+        _banner(AppNotification(
+          id: 'msg-${m.id}',
+          type: 'message',
+          kind: NotifKind.message,
+          title: t?.other.name ?? 'New message',
+          body: m.preview,
+          data: {'screen': 'chat', 'thread_id': tid},
+        ));
+      }
+    }
+    notifyListeners();
+  }
+
+  void _clearComms() {
+    stopLive();
+    _live = null;
+    _reconnects = 0;
+    _notifications.clear();
+    unreadNotifications = 0;
+    notificationsLoaded = false;
+    notificationsError = null;
+    _notifPage = 0;
+    _notifPages = 1;
+    notificationsUnreadOnly = false;
+    _threads.clear();
+    _logs.clear();
+    unreadChats = 0;
+    threadsLoaded = false;
+    threadsError = null;
+    _threadPage = 0;
+    _threadPages = 1;
+    openThreadId = null;
+    callsAvailable = true;
+    _bannered.clear();
+    hideBanner();
+  }
+
+  /// Ids already shown as a banner (push and socket both carry bell items).
+  final Set<String> _bannered = {};
+
+  void _banner(AppNotification n) {
+    final key = n.data['notification_id'] ?? n.id;
+    if (!_bannered.add(key)) return;
+    showBanner(n);
+  }
+
+  /// In-app banner for a push or live event while the app is open.
   final banner = ValueNotifier<AppNotification?>(null);
   Timer? _bannerTimer;
   void showBanner(AppNotification n) {
@@ -834,4 +1346,16 @@ class SearchResults {
   const SearchResults({required this.packages, required this.byType, this.packagesIndex = 0});
   int get vendorCount => byType.values.fold(0, (s, l) => s + l.length);
   bool get isEmpty => packages.isEmpty && vendorCount == 0;
+}
+
+/// Loaded messages of one chat, newest first.
+class ChatLog {
+  final List<ChatMessage> messages = [];
+  bool loaded = false;
+  bool loading = false;
+  bool hasMore = false;
+  String? error;
+
+  /// Photo links expire after an hour; reload the page before then.
+  DateTime? fetchedAt;
 }

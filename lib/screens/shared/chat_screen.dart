@@ -1,19 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
-import '../../data/models.dart';
+import '../../data/api/api_client.dart';
+import '../../data/comms.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
+import 'booking_detail_screen.dart';
 import 'call_screen.dart';
 
+/// One booking's chat between the client and the partner.
+///
+/// Messages arrive live over the socket while this is open, and are marked
+/// read as they arrive. Sending always goes through REST.
 class ChatScreen extends StatefulWidget {
-  final ChatThread thread;
-  /// Pre-filled message, e.g. a package enquiry the client can edit before sending.
-  final String? draft;
-  const ChatScreen({super.key, required this.thread, this.draft});
+  final String threadId;
+  const ChatScreen({super.key, required this.threadId});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -22,274 +30,559 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  late final AppState _state = context.read<AppState>();
   bool _hasText = false;
+  String? _error;
+  bool _picking = false;
+
+  /// Photo links last an hour; a failed image reloads the page once a minute at most.
+  DateTime? _relinkedAt;
 
   @override
   void initState() {
     super.initState();
-    if (widget.draft != null) {
-      _input.text = widget.draft!;
-      _hasText = true;
+    _scroll.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  Future<void> _open() async {
+    setState(() => _error = null);
+    try {
+      var t = _state.threadById(widget.threadId);
+      t ??= await _state.loadThread(widget.threadId);
+      final log = _state.logFor(t.id);
+      final stale = log.fetchedAt == null || DateTime.now().difference(log.fetchedAt!) > Duration(seconds: (t.imageUrlTtl * 0.8).round());
+      if (!log.loaded || stale) await _state.loadMessages(t.id);
+      if (mounted) _state.chatOpened(t.id);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.userMessage);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<AppState>().markThreadRead(widget.thread));
+  }
+
+  @override
+  void didUpdateWidget(ChatScreen old) {
+    super.didUpdateWidget(old);
+    if (old.threadId != widget.threadId) {
+      _state.chatClosed(old.threadId);
+      _input.clear();
+      _hasText = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+    }
   }
 
   @override
   void dispose() {
-    _input.dispose();
+    _state.chatClosed(widget.threadId);
     _scroll.dispose();
+    _input.dispose();
     super.dispose();
   }
 
-  void _send([String? text]) {
-    final msg = (text ?? _input.text).trim();
+  void _onScroll() {
+    // The list is reversed: older messages are at the far end.
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) {
+      final log = _state.logFor(widget.threadId);
+      if (log.hasMore && !log.loading) _state.loadMessages(widget.threadId, older: true).catchError((_) {});
+    }
+  }
+
+  Future<void> _send(ChatThread t) async {
+    final msg = _input.text.trim();
     if (msg.isEmpty) return;
-    context.read<AppState>().sendMessage(widget.thread, msg);
     _input.clear();
     setState(() => _hasText = false);
+    try {
+      await _state.sendText(t, msg);
+    } on ApiException catch (e) {
+      if (mounted) _explain(e);
+    }
+  }
+
+  Future<void> _attach(ChatThread t) async {
+    if (_picking) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SheetContainer(
+        child: Column(children: [
+          Text('Send a photo', style: Txt.h2),
+          const SizedBox(height: 6),
+          Text('Only the two of you can see it.', style: Txt.bodyMuted),
+          const SizedBox(height: 16),
+          _SheetRow(Icons.photo_camera_outlined, 'Take a photo', () => Navigator.pop(ctx, ImageSource.camera)),
+          _SheetRow(Icons.photo_library_outlined, 'Choose from gallery', () => Navigator.pop(ctx, ImageSource.gallery)),
+        ]),
+      ),
+    );
+    if (source == null || !mounted) return;
+    _picking = true;
+    try {
+      final x = await ImagePicker().pickImage(source: source, maxWidth: 2000, imageQuality: 85);
+      if (x == null || !mounted) return;
+      final bytes = await x.readAsBytes();
+      await _state.sendPhoto(t, bytes);
+    } on ApiException catch (e) {
+      if (mounted) _explain(e);
+    } on PlatformException {
+      if (mounted) showToast(context, 'Couldn\'t open the camera or gallery.', icon: Icons.error_outline_rounded);
+    } finally {
+      _picking = false;
+    }
+  }
+
+  void _explain(ApiException e) {
+    final msg = switch (e.code) {
+      'CHAT_CLOSED' => 'This booking was cancelled, so the chat is closed.',
+      'ALREADY_SENT' => 'That photo was already sent.',
+      'INVALID_IMAGE' => 'Please choose a JPEG, PNG, WebP or HEIC photo.',
+      _ => e.userMessage,
+    };
+    showToast(context, msg, icon: Icons.error_outline_rounded);
+  }
+
+  Future<void> _failedOptions(ChatThread t, ChatMessage m) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SheetContainer(
+        child: Column(children: [
+          Text('Not sent', style: Txt.h2),
+          const SizedBox(height: 16),
+          _SheetRow(Icons.refresh_rounded, 'Try again', () => Navigator.pop(ctx, 'retry')),
+          _SheetRow(Icons.delete_outline_rounded, 'Delete', () => Navigator.pop(ctx, 'delete')),
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'delete') _state.discardMessage(t, m);
+    if (choice == 'retry') {
+      try {
+        await _state.retryMessage(t, m);
+      } on ApiException catch (e) {
+        if (mounted) _explain(e);
+      }
+    }
+  }
+
+  void _relink() {
+    final now = DateTime.now();
+    if (_relinkedAt != null && now.difference(_relinkedAt!) < const Duration(minutes: 1)) return;
+    _relinkedAt = now;
+    _state.loadMessages(widget.threadId).catchError((_) {});
   }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final t = widget.thread;
-    final isVendor = state.role == Role.vendor;
-    final v = state.vendorById(t.vendorId);
-    final name = isVendor ? t.customerName : v.name;
-    final avatar = isVendor ? t.customerAvatar : v.avatar;
-    final masked = isVendor ? '+91 80 4XXX XX${(t.customerName.length * 7) % 90 + 10}' : v.maskedNumber;
-    final quick = isVendor
-        ? const ['Confirmed, see you then!', 'Can you share references?', 'Running 10 mins late', 'Photos delivered']
-        : const ['Can we start 30 mins early?', 'Sharing my moodboard', 'What should I wear?', 'Thank you!'];
-
-    // Keep newest message in view (list is reversed).
-    final msgs = t.messages.reversed.toList();
-    if (state.myThreads.contains(t)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if ((isVendor ? t.unreadVendor : t.unreadCustomer) > 0) state.markThreadRead(t);
-      });
+    final t = state.threadById(widget.threadId);
+    if (t == null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Column(children: [
+            const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.fromLTRB(8, 4, 0, 0), child: BackBtn())),
+            Expanded(
+              child: Center(
+                child: _error == null ? CircularProgressIndicator(strokeWidth: 2, color: AppColors.text) : ErrorRetry(message: _error!, onRetry: _open),
+              ),
+            ),
+          ]),
+        ),
+      );
     }
+    final log = state.logFor(t.id);
+    final msgs = log.messages;
 
     return Scaffold(
       body: Column(children: [
-        // Header
-        Container(
-          padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 12),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            border: Border(bottom: BorderSide(color: AppColors.border)),
-          ),
-          child: Row(children: [
-            const BackBtn(),
-            const SizedBox(width: 12),
-            Avatar(url: avatar, name: name, size: 42, online: true),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, style: Txt.h3, overflow: TextOverflow.ellipsis),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    t.typing ? 'typing…' : 'Online · replies ${v.responseTime}',
-                    key: ValueKey(t.typing),
-                    style: Txt.small.copyWith(color: t.typing ? AppColors.primary : AppColors.success, fontSize: 11.5),
-                  ),
-                ),
-              ]),
-            ),
-            IconBtn(
-              icon: Icons.call_rounded,
-              color: AppColors.success,
-              onTap: () => startMaskedCall(context, name: name, avatar: avatar, maskedNumber: masked),
-            ),
-          ]),
+        _Header(
+          t: t,
+          showCall: t.canCall && state.callsAvailable,
+          onCall: () => startBookingCall(context, bookingId: t.bookingId, name: t.other.name, avatar: t.other.avatar),
+          onBooking: () => Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: t.bookingId))),
         ),
         Expanded(
-          child: ListView.builder(
-            controller: _scroll,
-            reverse: true,
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            itemCount: msgs.length + 2,
-            itemBuilder: (_, i) {
-              if (i == 0) {
-                return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: t.typing ? const _TypingBubble() : const SizedBox.shrink(),
-                );
-              }
-              if (i == msgs.length + 1) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 18),
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.lock_rounded, size: 13, color: AppColors.accent),
-                        const SizedBox(width: 6),
-                        Flexible(child: Text('Messages are end-to-end encrypted', style: Txt.small.copyWith(fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      ]),
-                    ),
-                  ),
-                );
-              }
-              final m = msgs[i - 1];
-              final mine = m.sender == state.role;
-              return _Bubble(m: m, mine: mine, key: ValueKey(m.hashCode));
-            },
-          ),
-        ),
-        // Quick replies
-        SizedBox(
-          height: 44,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: quick.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) => Pressable(
-              onTap: () => _send(quick[i]),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
+          child: !log.loaded
+              ? Center(
+                  child: log.error != null || _error != null
+                      ? ErrorRetry(message: log.error ?? _error!, onRetry: _open)
+                      : CircularProgressIndicator(strokeWidth: 2, color: AppColors.text),
+                )
+              : ListView.builder(
+                  controller: _scroll,
+                  reverse: true,
+                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  itemCount: msgs.length + 1,
+                  itemBuilder: (_, i) {
+                    if (i == msgs.length) {
+                      return log.hasMore
+                          ? Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.muted))),
+                            )
+                          : _Intro(t: t);
+                    }
+                    final m = msgs[i];
+                    // Newest first: a day header goes above the first message of each day.
+                    final older = i + 1 < msgs.length ? msgs[i + 1] : null;
+                    final newDay = older == null || !sameDay(older.createdAt, m.createdAt);
+                    final seen = m.isMine && m.state == MsgState.sent && t.otherReadAt != null && !m.createdAt.isAfter(t.otherReadAt!);
+                    return Column(
+                      key: ValueKey(m.id),
+                      children: [
+                        if (newDay) _DayLabel(m.createdAt),
+                        _Bubble(
+                          m: m,
+                          seen: seen,
+                          onFailedTap: () => _failedOptions(t, m),
+                          onImageError: _relink,
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                child: Text(quick[i], style: Txt.small.copyWith(color: AppColors.text)),
+        ),
+        if (!t.canSend)
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + MediaQuery.of(context).padding.bottom),
+            decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+            child: Row(children: [
+              Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.muted),
+              const SizedBox(width: 10),
+              Expanded(child: Text('This booking was cancelled. You can still read the chat.', style: Txt.small)),
+            ]),
+          )
+        else
+          Container(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + MediaQuery.of(context).padding.bottom),
+            decoration: BoxDecoration(color: AppColors.bg, border: Border(top: BorderSide(color: AppColors.border))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Semantics(label: 'Send a photo', button: true, child: IconBtn(icon: Icons.add_photo_alternate_outlined, onTap: () => _attach(t))),
+              const SizedBox(width: 6),
+              Expanded(
+                child: TextField(
+                  controller: _input,
+                  style: Txt.body,
+                  minLines: 1,
+                  maxLines: 5,
+                  maxLength: chatMaxChars,
+                  maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (s) {
+                    if (s.trim().isNotEmpty != _hasText) setState(() => _hasText = s.trim().isNotEmpty);
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Message…',
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: AppColors.border)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: AppColors.text)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Semantics(
+                label: 'Send',
+                button: true,
+                child: Pressable(
+                  onTap: _hasText ? () => _send(t) : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: _hasText ? AppColors.text : AppColors.surface2),
+                    child: Icon(Icons.arrow_upward_rounded, size: 22, color: _hasText ? AppColors.bg : AppColors.muted),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  final ChatThread t;
+  final bool showCall;
+  final VoidCallback onCall;
+  final VoidCallback onBooking;
+  const _Header({required this.t, required this.showCall, required this.onCall, required this.onBooking});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(8, MediaQuery.of(context).padding.top + 6, 12, 10),
+      decoration: BoxDecoration(color: AppColors.surface, border: Border(bottom: BorderSide(color: AppColors.border))),
+      child: Row(children: [
+        const BackBtn(),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: 'Open booking ${t.bookingCode}',
+            child: InkWell(
+              onTap: onBooking,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  Avatar(url: t.other.avatar, name: t.other.name, size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t.other.name, style: Txt.h3, overflow: TextOverflow.ellipsis),
+                      Text(
+                        [
+                          'Booking ${t.bookingCode}',
+                          if (t.dates.isNotEmpty) dateLabel(t.dates.first),
+                        ].join(' · '),
+                        style: Txt.small.copyWith(fontSize: 11.5),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ]),
+                  ),
+                ]),
               ),
             ),
           ),
         ),
-        // Composer
-        Container(
-          padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + MediaQuery.of(context).padding.bottom),
-          child: Row(children: [
-            const IconBtn(icon: Icons.add_rounded),
-            const SizedBox(width: 8),
+        if (showCall) Semantics(label: 'Call ${t.other.name}', button: true, child: IconBtn(icon: Icons.call_outlined, onTap: onCall)),
+      ]),
+    );
+  }
+}
+
+/// Top of the chat: what it's for, and that contact details are hidden.
+class _Intro extends StatelessWidget {
+  final ChatThread t;
+  const _Intro({required this.t});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.shield_outlined, size: 18, color: AppColors.muted),
+            const SizedBox(width: 10),
             Expanded(
-              child: TextField(
-                controller: _input,
-                style: Txt.body,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (s) {
-                  if (s.trim().isNotEmpty != _hasText) setState(() => _hasText = s.trim().isNotEmpty);
-                },
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  hintText: 'Message…',
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(26),
-                    borderSide: BorderSide(color: AppColors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(26),
-                    borderSide: BorderSide(color: AppColors.primary),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Pressable(
-              onTap: _send,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: _hasText ? AppColors.gradient : null,
-                  color: _hasText ? null : AppColors.surface2,
-                ),
-                child: AnimatedRotation(
-                  turns: _hasText ? 0 : -0.1,
-                  duration: const Duration(milliseconds: 250),
-                  child: Icon(Icons.send_rounded, size: 21, color: _hasText ? AppColors.onPrimary : AppColors.muted),
-                ),
+              child: Text(
+                'This chat is for booking ${t.bookingCode}. Phone numbers, emails and UPI IDs are hidden to keep your booking protected.',
+                style: Txt.small.copyWith(height: 1.4),
               ),
             ),
           ]),
+        ),
+      );
+}
+
+class _DayLabel extends StatelessWidget {
+  final DateTime d;
+  const _DayLabel(this.d);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Center(child: Text(relativeDay(d).toUpperCase(), style: Txt.tiny.copyWith(letterSpacing: 1))),
+      );
+}
+
+class _Bubble extends StatelessWidget {
+  final ChatMessage m;
+  final bool seen;
+  final VoidCallback onFailedTap;
+  final VoidCallback onImageError;
+  const _Bubble({required this.m, required this.seen, required this.onFailedTap, required this.onImageError});
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = m.isMine;
+    final fg = mine ? AppColors.bg : AppColors.text;
+    final failed = m.state == MsgState.failed;
+
+    final meta = Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(timeLabel(m.createdAt), style: Txt.tiny.copyWith(fontSize: 10, color: fg.withValues(alpha: 0.65))),
+      if (mine) ...[
+        const SizedBox(width: 4),
+        Icon(
+          switch (m.state) {
+            MsgState.sending => Icons.schedule_rounded,
+            MsgState.failed => Icons.error_outline_rounded,
+            MsgState.sent => seen ? Icons.done_all_rounded : Icons.done_rounded,
+          },
+          size: 13,
+          color: fg.withValues(alpha: 0.75),
+          semanticLabel: switch (m.state) {
+            MsgState.sending => 'Sending',
+            MsgState.failed => 'Not sent',
+            MsgState.sent => seen ? 'Seen' : 'Sent',
+          },
+        ),
+      ],
+    ]);
+
+    final content = m.isImage
+        ? _Photo(m: m, onError: onImageError)
+        : Text(m.text ?? '', style: Txt.body.copyWith(color: fg, height: 1.4));
+
+    final bubble = Container(
+      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+      padding: m.isImage ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      decoration: BoxDecoration(
+        color: mine ? AppColors.text : AppColors.surface,
+        border: mine ? null : Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(18),
+          topRight: const Radius.circular(18),
+          bottomLeft: Radius.circular(mine ? 18 : 6),
+          bottomRight: Radius.circular(mine ? 6 : 18),
+        ),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        content,
+        const SizedBox(height: 3),
+        Padding(padding: m.isImage ? const EdgeInsets.fromLTRB(0, 0, 8, 4) : EdgeInsets.zero, child: meta),
+      ]),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+        Opacity(
+          opacity: m.state == MsgState.sending ? 0.7 : 1,
+          child: failed ? GestureDetector(onTap: onFailedTap, child: bubble) : bubble,
+        ),
+        if (failed)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, right: 4),
+            child: GestureDetector(onTap: onFailedTap, child: Text('Not sent. Tap to retry.', style: Txt.tiny.copyWith(color: AppColors.danger))),
+          ),
+        if (m.masked)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.shield_outlined, size: 12, color: AppColors.muted),
+              const SizedBox(width: 4),
+              Flexible(child: Text(maskedNote, style: Txt.tiny.copyWith(fontSize: 10.5))),
+            ]),
+          ),
+      ]),
+    ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.15, duration: 250.ms, curve: Curves.easeOutCubic);
+  }
+}
+
+class _Photo extends StatelessWidget {
+  final ChatMessage m;
+  final VoidCallback onError;
+  const _Photo({required this.m, required this.onError});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width * 0.6;
+    final local = m.localBytes;
+    final Widget img = local != null && m.imageUrl == null
+        ? Image.memory(Uint8List.fromList(local), width: w, height: w, fit: BoxFit.cover)
+        : Image.network(
+            m.imageUrl ?? '',
+            width: w,
+            height: w,
+            fit: BoxFit.cover,
+            loadingBuilder: (_, child, p) => p == null ? child : SizedBox(width: w, height: w, child: const ShimmerBox(height: double.infinity, radius: 14)),
+            errorBuilder: (_, _, _) {
+              // Links last an hour: fetch the page again for fresh ones.
+              WidgetsBinding.instance.addPostFrameCallback((_) => onError());
+              return Container(
+                width: w,
+                height: w,
+                color: AppColors.surface2,
+                child: Icon(Icons.image_not_supported_outlined, color: AppColors.muted),
+              );
+            },
+          );
+    return Semantics(
+      image: true,
+      button: true,
+      label: 'Photo. Tap to open.',
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).push(fadeRoute(_PhotoViewer(m: m))),
+        child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Hero(tag: 'chat-${m.id}', child: img)),
+      ),
+    );
+  }
+}
+
+class _PhotoViewer extends StatelessWidget {
+  final ChatMessage m;
+  const _PhotoViewer({required this.m});
+
+  @override
+  Widget build(BuildContext context) {
+    final local = m.localBytes;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            maxScale: 4,
+            child: Center(
+              child: Hero(
+                tag: 'chat-${m.id}',
+                child: local != null && m.imageUrl == null
+                    ? Image.memory(Uint8List.fromList(local))
+                    : Image.network(m.imageUrl ?? '', errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_outlined, color: Colors.white54)),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 8,
+          left: 8,
+          child: IconButton(
+            tooltip: 'Close',
+            icon: const Icon(Icons.close_rounded, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
+          ),
         ),
       ]),
     );
   }
 }
 
-class _Bubble extends StatelessWidget {
-  final Message m;
-  final bool mine;
-  const _Bubble({super.key, required this.m, required this.mine});
+class _SheetRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _SheetRow(this.icon, this.label, this.onTap);
 
   @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-        decoration: BoxDecoration(
-          gradient: mine ? AppColors.gradient : null,
-          color: mine ? null : AppColors.surface,
-          border: mine ? null : Border.all(color: AppColors.border),
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(mine ? 20 : 6),
-            bottomRight: Radius.circular(mine ? 6 : 20),
-          ),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(m.text, style: Txt.body.copyWith(color: mine ? AppColors.onPrimary : AppColors.text, height: 1.4)),
-          const SizedBox(height: 3),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(timeLabel(m.time), style: Txt.tiny.copyWith(fontSize: 10, color: mine ? AppColors.onPrimary.withValues(alpha: 0.70) : AppColors.muted)),
-            if (mine) ...[
-              const SizedBox(width: 4),
-              Icon(Icons.done_all_rounded, size: 13, color: AppColors.onPrimary.withValues(alpha: 0.70)),
-            ],
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+          child: Row(children: [
+            Icon(icon, size: 20, color: AppColors.text),
+            const SizedBox(width: 14),
+            Text(label, style: Txt.body.copyWith(fontWeight: FontWeight.w500)),
           ]),
-        ]),
-      ),
-    )
-        .animate()
-        .fadeIn(duration: 250.ms)
-        .slideY(begin: 0.3, duration: 300.ms, curve: Curves.easeOutCubic)
-        .scale(begin: const Offset(0.95, 0.95), alignment: mine ? Alignment.bottomRight : Alignment.bottomLeft);
-  }
+        ),
+      );
 }
 
-class _TypingBubble extends StatelessWidget {
-  const _TypingBubble();
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(
-            3,
-            (i) => Container(
-              width: 7,
-              height: 7,
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              decoration: BoxDecoration(color: AppColors.muted, shape: BoxShape.circle),
-            )
-                .animate(onPlay: (c) => c.repeat(reverse: true), delay: (i * 150).ms)
-                .moveY(begin: 2, end: -3, duration: 400.ms)
-                .fade(begin: 0.4, end: 1),
-          ),
-        ),
-      ),
+/// Opens the chat of [bookingId] (the "Chat" button on a booking).
+Future<void> openBookingChat(BuildContext context, String bookingId) async {
+  final state = context.read<AppState>();
+  try {
+    final t = await state.openBookingChat(bookingId);
+    if (context.mounted) unawaited(Navigator.of(context).push(fadeRoute(ChatScreen(threadId: t.id))));
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    showToast(
+      context,
+      e.code == 'CHAT_NOT_AVAILABLE' ? 'Chat opens once the advance is paid.' : e.userMessage,
+      icon: Icons.chat_bubble_outline_rounded,
     );
   }
 }

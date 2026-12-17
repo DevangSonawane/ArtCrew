@@ -15,6 +15,7 @@ import '../shared/my_bookings_screen.dart';
 import 'earnings_screen.dart';
 import 'kyc_screen.dart';
 import 'packages_screen.dart';
+import '../shared/notifications_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   final VoidCallback onOpenCalendar;
@@ -59,7 +60,8 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(width: 8),
               IconBtn(
                 icon: Icons.notifications_none_rounded,
-                onTap: () => showComingSoon(context, 'Notifications'),
+                badge: context.select<AppState, int>((s) => s.unreadNotifications),
+                onTap: () => Navigator.of(context).push(fadeRoute(const NotificationsScreen())),
               ),
             ]),
             const SizedBox(height: 16),

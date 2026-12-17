@@ -240,6 +240,15 @@ class ApiClient {
     );
   }
 
+  /// Gets a fresh access token (the live socket closes with 4001 when it
+  /// expires). False when offline or when the session has ended.
+  Future<bool> refreshSession() async {
+    if (!tokens.hasSession) return false;
+    final ok = await _refresh();
+    if (!ok && !tokens.hasSession) onSessionExpired?.call();
+    return ok;
+  }
+
   /// One refresh at a time; concurrent 401s wait for the same result.
   Future<bool> _refresh() {
     return _refreshing ??= () async {

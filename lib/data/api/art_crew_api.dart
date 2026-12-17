@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../comms.dart';
 import '../kyc.dart';
 import '../models.dart';
 import 'api_client.dart';
@@ -35,12 +36,18 @@ class ApiSearchResult {
   const ApiSearchResult(this.packages, this.byType, this.packagesIndex);
 }
 
-/// Every Phase 1–4 endpoint the apps use, one method each.
+/// Every Phase 1–5 endpoint the apps use, one method each.
 /// Paths are relative to `/api/v1`.
 class ArtCrewApi {
   static ApiClient get _c => ApiClient.instance;
 
-  static const _platform = 'android';
+  static String get _platform {
+    try {
+      return Platform.isIOS ? 'ios' : 'android';
+    } catch (_) {
+      return 'android';
+    }
+  }
 
   // ───────────────────────── Auth ─────────────────────────
 
@@ -557,6 +564,83 @@ class ArtCrewApi {
     final m = r.map;
     return partnerKycFromJson(m['kyc'] ?? _unwrapPartner(m)['kyc']) ?? const PartnerKycRef(KycState.notSubmitted, null);
   }
+
+  // ───────────────────────── Notifications (Phase 5) ─────────────────────────
+
+  /// GET /notifications, newest first. `meta.unread` is the bell badge.
+  static Future<NotificationPage> notifications({bool unreadOnly = false, int page = 1, int limit = 20}) async {
+    final r = await _c.get('/notifications', query: {'unread': unreadOnly ? 'true' : null, 'page': page, 'limit': limit});
+    return NotificationPage(
+      [for (final j in r.list) if (j is Map<String, dynamic>) notificationFromJson(j)],
+      (r.meta?['page'] as num?)?.toInt() ?? page,
+      r.totalPages,
+      (r.meta?['unread'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static Future<void> readNotification(String id) => _c.post('/notifications/$id/read');
+  static Future<int> readAllNotifications() async => ((await _c.post('/notifications/read-all')).map['updated'] as num?)?.toInt() ?? 0;
+
+  // ───────────────────────── Chat (Phase 5) ─────────────────────────
+
+  /// The "Chat" button on a booking: returns the chat, creating it if needed.
+  /// 409 CHAT_NOT_AVAILABLE before the advance is paid.
+  static Future<ChatThread> bookingThread(String bookingId) async =>
+      chatThreadFromJson((await _c.get('/bookings/$bookingId/thread')).map);
+
+  static Future<ThreadPage> threads({int page = 1, int limit = 20}) async {
+    final r = await _c.get('/threads', query: {'page': page, 'limit': limit});
+    return ThreadPage(
+      [for (final j in r.list) if (j is Map<String, dynamic>) chatThreadFromJson(j)],
+      (r.meta?['page'] as num?)?.toInt() ?? page,
+      r.totalPages,
+      (r.meta?['unread_total'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static Future<ChatThread> thread(String id) async => chatThreadFromJson((await _c.get('/threads/$id')).map);
+
+  /// Newest first. Pass [before] = `created_at` of the oldest message you have.
+  static Future<MessagePage> messages(String threadId, {DateTime? before, int limit = 30}) async {
+    final r = await _c.get('/threads/$threadId/messages', query: {
+      'before': before?.toUtc().toIso8601String(),
+      'limit': limit,
+    });
+    return MessagePage(
+      [for (final j in r.list) if (j is Map<String, dynamic>) chatMessageFromJson(j, threadId: threadId)],
+      r.meta?['has_more'] == true,
+    );
+  }
+
+  static Future<ChatMessage> sendText(String threadId, String text) async =>
+      chatMessageFromJson((await _c.post('/threads/$threadId/messages', body: {'text': text})).map, threadId: threadId);
+
+  static Future<ChatMessage> sendImage(String threadId, String key) async =>
+      chatMessageFromJson((await _c.post('/threads/$threadId/messages', body: {'image_key': key})).map, threadId: threadId);
+
+  /// Upload ticket → PUT the bytes (no auth header) → the `key` to send.
+  /// The type is read from the bytes, never the file name.
+  static Future<String> uploadChatPhoto(String threadId, List<int> bytes) async {
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw const ApiException(status: 422, code: 'FILE_TOO_LARGE', message: 'Pick a photo under 10 MB.');
+    }
+    final type = imageTypeOf(bytes);
+    final r = await _c.post('/threads/$threadId/uploads', body: {'content_type': type, 'size_bytes': bytes.length});
+    final t = chatUploadFromJson(r.map);
+    await _c.putBytes(t.uploadUrl, bytes, t.headers['Content-Type'] ?? type, headers: t.headers);
+    return t.key;
+  }
+
+  static Future<DateTime?> markThreadRead(String threadId) async {
+    final r = await _c.post('/threads/$threadId/read');
+    return DateTime.tryParse('${r.map['read_at']}')?.toLocal();
+  }
+
+  // ───────────────────────── Masked calls (Phase 5) ─────────────────────────
+
+  /// Rings the caller from Art Crew's number, then connects the other side.
+  static Future<CallStart> callBooking(String bookingId) async =>
+      callStartFromJson((await _c.post('/bookings/$bookingId/call')).map);
 
   // ───────────────────────── helpers ─────────────────────────
 

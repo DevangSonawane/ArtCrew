@@ -12,6 +12,7 @@ import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../shared/booking_detail_screen.dart';
 import 'vendor_detail_screen.dart';
+import '../shared/notifications_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onSeeBookings;
@@ -339,7 +340,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         IconBtn(
                           icon: Icons.notifications_none_rounded,
-                          onTap: () => showComingSoon(context, 'Notifications'),
+                          badge: context.select<AppState, int>((s) => s.unreadNotifications),
+                          onTap: () => Navigator.of(context).push(fadeRoute(const NotificationsScreen())),
                         ),
                       ],
                     ),

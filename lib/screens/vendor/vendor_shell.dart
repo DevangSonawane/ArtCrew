@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../state/app_state.dart';
 import '../../widgets/nav_bar.dart';
 import '../shared/chat_list_screen.dart';
+import '../shared/push_router.dart';
 import '../shared/profile_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
@@ -20,17 +21,19 @@ class _VendorShellState extends State<VendorShell> {
   int _index = 0;
   bool _compact = false;
 
-  /// There are no push notifications yet, so catch up when the app comes back.
+  /// Catch up on bookings when the app comes back (pushes may have been missed).
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () => context.read<AppState>().loadBookings());
+    PushRouter.shellReady();
   }
 
   @override
   void dispose() {
+    PushRouter.shellGone();
     _lifecycle.dispose();
     super.dispose();
   }
