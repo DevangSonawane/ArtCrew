@@ -5,6 +5,9 @@ import '../../data/models.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
+import '../enquiries/client_enquiries_screens.dart';
+import '../enquiries/partner_enquiries_screens.dart';
+import '../enquiries/quotation_screen.dart';
 import '../vendor/kyc_screen.dart';
 import 'booking_detail_screen.dart';
 import 'chat_screen.dart';
@@ -12,7 +15,8 @@ import 'notifications_screen.dart';
 
 /// Opens the screen a push, banner or bell item points to.
 ///
-/// `data.screen`: `booking` (booking_id), `chat` (thread_id), `kyc`.
+/// `data.screen`: `booking` (booking_id), `chat` (thread_id), `kyc`,
+/// `enquiry` (enquiry_id), `quotation` (quotation_id).
 /// Non-chat pushes also carry `notification_id`, which is marked read.
 ///
 /// A tap that arrives before the signed-in shell is on screen (the app was
@@ -54,10 +58,20 @@ class PushRouter {
   static Widget target(Map<String, String> data, {required bool partner}) {
     final booking = data['booking_id'];
     final thread = data['thread_id'];
+    final enquiry = data['enquiry_id'];
+    final quotation = data['quotation_id'];
     return switch (data['screen']) {
       'chat' when thread != null && thread.isNotEmpty => ChatScreen(threadId: thread),
       'booking' when booking != null && booking.isNotEmpty => BookingDetailScreen(bookingId: booking),
       'kyc' when partner => const KycScreen(),
+      'enquiry' when enquiry != null && enquiry.isNotEmpty =>
+        partner ? PartnerEnquiryScreen(enquiryId: enquiry) : EnquiryDetailScreen(enquiryId: enquiry),
+      'quotation' when quotation != null && quotation.isNotEmpty => QuotationScreen(quotationId: quotation),
+      // A push that names only an id still opens the right screen.
+      _ when quotation != null && quotation.isNotEmpty => QuotationScreen(quotationId: quotation),
+      _ when enquiry != null && enquiry.isNotEmpty =>
+        partner ? PartnerEnquiryScreen(enquiryId: enquiry) : EnquiryDetailScreen(enquiryId: enquiry),
+      _ when booking != null && booking.isNotEmpty => BookingDetailScreen(bookingId: booking),
       _ => const NotificationsScreen(),
     };
   }

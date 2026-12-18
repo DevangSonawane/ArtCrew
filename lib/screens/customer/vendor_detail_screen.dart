@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
+import '../enquiries/send_enquiry_screen.dart';
 import '../../widgets/package_widgets.dart';
 import 'booking_flow_screen.dart';
 import 'reviews_screen.dart';
@@ -57,7 +58,16 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
 
   void _openChat(BuildContext context) => showComingSoon(context, 'Chat');
 
-  void _enquire(BuildContext context, Package p) => showComingSoon(context, 'Chat');
+  /// "Get quotes": a custom quotation instead of the listed price.
+  void _getQuotes(BuildContext context, Vendor v, {Package? package}) {
+    final state = context.read<AppState>();
+    if (state.user == null) return;
+    Navigator.of(context).push(fadeRoute(SendEnquiryScreen(
+      partners: [v],
+      shootType: package?.occasion,
+      details: package == null ? null : 'I\'m interested in your "${package.name}" package. ',
+    )));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -505,7 +515,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                         actionLabel: 'Book',
                                         onAction: () => book(p),
                                         secondaryLabel: 'Enquire',
-                                        onSecondary: () => _enquire(context, p),
+                                        onSecondary: () => _getQuotes(context, v, package: p),
                                       )
                                       .animate()
                                       .fadeIn(delay: (60 * i).ms)
@@ -669,7 +679,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                   ),
                   child: Row(
                     children: [
-                      Column(
+                      if (MediaQuery.sizeOf(context).width >= 360) ...[Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -688,13 +698,24 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(width: 18),
+                      const SizedBox(width: 12)],
                       Expanded(
-                        child: GradientButton(
-                          label: 'Book now',
-                          icon: Icons.arrow_forward_rounded,
-                          onTap: loaded ? () => book() : null,
-                        ),
+                        child: Row(children: [
+                          Expanded(
+                            child: OutlineBtn(
+                              label: 'Get quotes',
+                              height: 50,
+                              onTap: () => _getQuotes(context, v),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: GradientButton(
+                              label: 'Book now',
+                              onTap: loaded ? () => book() : null,
+                            ),
+                          ),
+                        ]),
                       ),
                     ],
                   ),

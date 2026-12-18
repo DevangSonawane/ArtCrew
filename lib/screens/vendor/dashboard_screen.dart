@@ -5,12 +5,14 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/kyc.dart';
+import '../../data/enquiries.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../auth/creator_signup_screen.dart';
 import '../customer/vendor_detail_screen.dart';
+import '../enquiries/partner_enquiries_screens.dart';
 import '../shared/my_bookings_screen.dart';
 import 'earnings_screen.dart';
 import 'kyc_screen.dart';
@@ -36,7 +38,7 @@ class DashboardScreen extends StatelessWidget {
       bottom: false,
       child: RefreshIndicator(
         color: AppColors.text,
-        onRefresh: () => Future.wait([state.loadMyPartner(), state.loadBookings(), state.loadKyc().catchError((_) {})]),
+        onRefresh: () => Future.wait([state.loadMyPartner(), state.loadBookings(), state.loadEnquiries(), state.loadKyc().catchError((_) {})]),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
@@ -168,7 +170,24 @@ class DashboardScreen extends StatelessWidget {
     void open(Widget w) => Navigator.of(context).push(fadeRoute(w));
     final requests = state.requests;
     final next = state.confirmed;
+    final enquiries = state.enquiries.where((e) => e.status.isActive).toList();
+    final fresh = state.newEnquiries;
     return [
+      const SizedBox(height: 24),
+      SectionTitle(
+        fresh > 0 ? 'Enquiries · $fresh new' : 'Enquiries',
+        action: 'Inbox',
+        onAction: () => open(const EnquiryInboxScreen()),
+      ),
+      const SizedBox(height: 10),
+      if (!state.enquiriesLoaded && state.enquiriesError != null)
+        ErrorRetry(message: state.enquiriesError!, onRetry: state.loadEnquiries)
+      else if (!state.enquiriesLoaded)
+        const ShimmerBox(height: 72, radius: 14)
+      else if (enquiries.isEmpty)
+        Text('No open enquiries. Clients who tap "Get quotes" on your profile show up here.', style: Txt.bodyMuted)
+      else
+        for (final e in enquiries.take(3)) Padding(padding: const EdgeInsets.only(bottom: 10), child: InboxTile(e)),
       if (requests.isNotEmpty) ...[
         const SizedBox(height: 24),
         SectionTitle(

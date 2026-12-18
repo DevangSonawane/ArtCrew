@@ -10,9 +10,12 @@ import '../../widgets/auth_widgets.dart';
 import '../auth/auth_screen.dart';
 import '../auth/creator_signup_screen.dart';
 import '../vendor/earnings_screen.dart';
+import '../vendor/payouts_screen.dart';
 import '../vendor/kyc_screen.dart';
 import '../vendor/packages_screen.dart';
 import 'my_bookings_screen.dart';
+import '../enquiries/client_enquiries_screens.dart';
+import '../enquiries/partner_enquiries_screens.dart';
 import 'account_screens.dart';
 import 'notifications_screen.dart';
 
@@ -49,8 +52,12 @@ class ProfileScreen extends StatelessWidget {
         (Icons.verified_user_outlined, 'Verification & payouts', () => push(const KycScreen())),
         (Icons.event_busy_outlined, 'Working hours', () => push(const CreatorSignupScreen(startAt: 'availability'))),
         (Icons.event_note_outlined, 'Bookings', () => push(const MyBookingsScreen(showBack: true, startOnUpcoming: true))),
+        (Icons.request_quote_outlined, 'Enquiries', () => push(const EnquiryInboxScreen())),
+        (Icons.people_outline_rounded, 'Customers', () => push(const CustomersScreen())),
         (Icons.account_balance_outlined, 'Earnings', () => push(const EarningsScreen())),
+        (Icons.payments_outlined, 'Payouts', () => push(const PayoutsScreen())),
       ] else ...[
+        (Icons.request_quote_outlined, 'Quote requests', () => push(const MyEnquiriesScreen())),
         (Icons.favorite_border_rounded, 'Saved', () => push(const SavedPartnersScreen())),
         (Icons.location_on_outlined, 'Saved addresses', () => push(const AddressesScreen())),
         (Icons.tune_rounded, 'Preferences', () => push(const PreferencesScreen())),

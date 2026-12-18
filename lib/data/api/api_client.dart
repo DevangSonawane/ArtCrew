@@ -31,13 +31,25 @@ class ApiException implements Exception {
   final List<FieldError> errors;
   final int? retryAfter;
 
+  /// The whole error body, for codes that carry extra fields.
+  final Map<String, dynamic> body;
+
   const ApiException({
     required this.status,
     required this.code,
     required this.message,
     this.errors = const [],
     this.retryAfter,
+    this.body = const {},
   });
+
+  /// `partner_ids` of ENQUIRY_EXISTS / PARTNER_UNAVAILABLE (top level or in `data`/`details`).
+  List<String> get partnerIds {
+    for (final src in [body, body['data'], body['details'], body['meta']]) {
+      if (src is Map && src['partner_ids'] is List) return [for (final id in src['partner_ids'] as List) '$id'];
+    }
+    return const [];
+  }
 
   /// No connection, DNS failure, timeout.
   bool get isNetwork => code == 'NETWORK_ERROR';
@@ -237,6 +249,7 @@ class ApiClient {
           if (e is Map) FieldError('${e['field'] ?? ''}', '${e['message'] ?? ''}'),
       ],
       retryAfter: (json?['retry_after'] as num?)?.toInt(),
+      body: json ?? const {},
     );
   }
 

@@ -7,6 +7,7 @@ import '../../data/api/api_client.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
+import 'payouts_screen.dart';
 
 /// Month totals from GET /partners/me/earnings.
 class EarningsScreen extends StatefulWidget {
@@ -84,6 +85,21 @@ class _EarningsScreenState extends State<EarningsScreen> {
               const SizedBox(height: 12),
               Text('Earnings', style: Txt.display),
               const SizedBox(height: 12),
+              Card2(
+                onTap: () => Navigator.of(context).push(fadeRoute(const PayoutsScreen())),
+                child: Row(children: [
+                  Icon(Icons.account_balance_outlined, size: 20, color: AppColors.accent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Payouts', style: Txt.h3),
+                      Text('What Art Crew owes you, and transfers sent', style: Txt.small),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                ]),
+              ),
+              const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: Text('${monthLong(_month.month)} ${_month.year}', style: Txt.h2)),
                 IconBtn(icon: Icons.chevron_left_rounded, onTap: () => _shift(-1)),

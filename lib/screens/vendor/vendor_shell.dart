@@ -27,7 +27,11 @@ class _VendorShellState extends State<VendorShell> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: () => context.read<AppState>().loadBookings());
+    _lifecycle = AppLifecycleListener(onResume: () {
+      final s = context.read<AppState>();
+      s.loadBookings();
+      s.loadEnquiries();
+    });
     PushRouter.shellReady();
   }
 
@@ -82,7 +86,7 @@ class _VendorShellState extends State<VendorShell> {
             Icons.space_dashboard_outlined,
             Icons.space_dashboard_rounded,
             'Home',
-            badge: state.requests.length,
+            badge: state.requests.length + state.newEnquiries,
           ),
           const NavItem(
             Icons.calendar_month_outlined,

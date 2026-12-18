@@ -47,3 +47,17 @@ Client brief from Dec 2026. Status as of 15 Dec 2026.
 - [ ] Server setup: KYC_ENCRYPTION_KEY in .env, S3/CloudFront policy, run migration 007_kyc.sql (backend team)
 - [ ] Try one real KYC submission and approval on the phone against the live server
 - [x] Push notification on approval / rejection (Phase 5)
+
+## Enquiries & quotations (18 Dec 2026, ENQUIRIES_APP_API.md)
+- [x] Client: "Get quotes" on every partner profile (and "Enquire" on packages) → one request to 1–5 partners: shoot type, dates, studio time, location, guests, budget, details, up to 10 reference photos
+- [x] Client: Quote requests (Bookings tab card + Profile), grouped by request, Compare (2–4 side by side), quotation screen with price-drop note, PDF, decline / ask for changes, accept → 10-minute hold → Razorpay (or mock) → booking **confirmed** at once
+- [x] Every error code handled: ENQUIRY_EXISTS / PARTNER_UNAVAILABLE (those partners are taken off), FOREIGN_IMAGE, ENQUIRY_LIMIT, QUOTATION_EXPIRED, NOT_AVAILABLE / SLOT_TAKEN, PHONE_NOT_VERIFIED, PAYMENTS_DISABLED
+- [x] Partner: Enquiries inbox (dashboard section, Bookings card, Profile, nav badge) with CRM tabs and search; enquiry detail with stage, private notes, follow-up reminders, decline with reason
+- [x] Partner: quotation editor (lines, discount, advance %, valid till, dates, studio hours / full day, terms), revise (changes only), renew expired, withdraw; Customers list
+- [x] Pushes: enquiry_received, quotation_received / revised / rejected, enquiry_declined / cancelled / closed, followup_due open the right screen and refresh the lists
+- [x] Partner Payouts screen (GET /partners/me/payouts, checked against Swagger): amount due per completed booking, transfers sent with bank/UPI reference; from Earnings and Profile
+- [x] Inbox status filter (open, quote sent, booked, …) next to search
+- [x] Payment orders kept on the phone, so a held booking or accepted quote can still be paid after the app is closed (until the 10-minute hold ends)
+- [x] After paying for a quote: "You're booked" screen with a Message button; the chat is created straight away
+- [ ] Try one full enquiry → quotation → payment on the phone against the live server
+- [ ] Not on the server yet: chat before booking, custom package builder

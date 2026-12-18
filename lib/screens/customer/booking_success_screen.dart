@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../shared/booking_detail_screen.dart';
+import '../shared/chat_screen.dart';
 
 class BookingSuccessScreen extends StatefulWidget {
   final Booking booking;
@@ -21,6 +25,26 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
   late final _confetti = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..forward();
   final _particles = List.generate(60, (i) => _Particle(Random(i)));
 
+  bool _openingChat = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A quote booking is confirmed at once and its chat opens: create the
+    // thread now so it is already in Chats.
+    if (widget.booking.status == BookingStatus.confirmed) {
+      final state = context.read<AppState>();
+      unawaited(state.openBookingChat(widget.booking.id).then<void>((_) {}, onError: (_) {}));
+    }
+  }
+
+  Future<void> _chat() async {
+    if (_openingChat) return;
+    setState(() => _openingChat = true);
+    await openBookingChat(context, widget.booking.id);
+    if (mounted) setState(() => _openingChat = false);
+  }
+
   @override
   void dispose() {
     _confetti.dispose();
@@ -32,6 +56,8 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
   @override
   Widget build(BuildContext context) {
     final b = widget.booking;
+    // Quote bookings are confirmed at once: the partner already agreed.
+    final confirmed = b.status == BookingStatus.confirmed;
     final by = b.respondBy == null ? 'within 24 hours' : 'by ${timeLabel(b.respondBy!)}, ${relativeDay(b.respondBy!).toLowerCase()}';
 
     return PopScope(
@@ -75,12 +101,15 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                   ]),
                 ),
                 const SizedBox(height: 24),
-                Text('Request sent', textAlign: TextAlign.center, style: Txt.h1)
+                Text(confirmed ? 'You\'re booked' : 'Request sent', textAlign: TextAlign.center, style: Txt.h1)
                     .animate()
                     .fadeIn(delay: 400.ms)
                     .slideY(begin: 0.3),
                 const SizedBox(height: 8),
-                Text('${money(b.advance)} paid. ${b.partnerName} will answer $by. If they can\'t make it, you get a full refund.',
+                Text(
+                        confirmed
+                            ? '${money(b.advance)} paid. Your booking with ${b.partnerName} is confirmed, and your chat with them is open.'
+                            : '${money(b.advance)} paid. ${b.partnerName} will answer $by. If they can\'t make it, you get a full refund.',
                         textAlign: TextAlign.center, style: Txt.bodyMuted)
                     .animate()
                     .fadeIn(delay: 500.ms),
@@ -125,12 +154,23 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                   ]),
                 ).animate().fadeIn(delay: 600.ms).slideY(begin: 0.2),
                 const SizedBox(height: 24),
+                if (confirmed) ...[
+                  GradientButton(
+                    label: 'Message ${b.partnerName.split(' ').first}',
+                    icon: Icons.chat_bubble_outline_rounded,
+                    loading: _openingChat,
+                    onTap: _chat,
+                  ).animate().fadeIn(delay: 700.ms),
+                  const SizedBox(height: 12),
+                ],
                 OutlineBtn(
                   label: 'View booking',
                   onTap: () => Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: b.id))),
                 ).animate().fadeIn(delay: 800.ms),
                 const SizedBox(height: 12),
-                GradientButton(label: 'Back to home', onTap: _home).animate().fadeIn(delay: 900.ms),
+                confirmed
+                    ? OutlineBtn(label: 'Back to home', onTap: _home).animate().fadeIn(delay: 900.ms)
+                    : GradientButton(label: 'Back to home', onTap: _home).animate().fadeIn(delay: 900.ms),
               ],
             ),
           ),

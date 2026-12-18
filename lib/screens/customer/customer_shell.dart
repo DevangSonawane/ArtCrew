@@ -28,7 +28,11 @@ class _CustomerShellState extends State<CustomerShell> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: () => context.read<AppState>().loadBookings());
+    _lifecycle = AppLifecycleListener(onResume: () {
+      final s = context.read<AppState>();
+      s.loadBookings();
+      s.loadEnquiries();
+    });
     PushRouter.shellReady();
   }
 
@@ -88,7 +92,7 @@ class _CustomerShellState extends State<CustomerShell> {
             Icons.event_note_outlined,
             Icons.event_note_rounded,
             'Bookings',
-            badge: state.upcoming.where((b) => b.status == BookingStatus.held).length,
+            badge: state.upcoming.where((b) => b.status == BookingStatus.held).length + state.quotesToReview,
           ),
           NavItem(
             Icons.chat_bubble_outline_rounded,

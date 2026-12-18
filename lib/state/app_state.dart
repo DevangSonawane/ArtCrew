@@ -12,8 +12,11 @@ import '../data/api/art_crew_api.dart';
 import '../data/api/live_socket.dart';
 import '../data/api/google_auth.dart';
 import '../data/comms.dart';
+import '../data/enquiries.dart';
+import '../data/payouts.dart';
 import '../data/kyc.dart';
 import '../data/models.dart';
+import '../data/order_store.dart';
 import '../data/payment_gateway.dart';
 import '../data/push.dart';
 
@@ -39,6 +42,9 @@ class AppState extends ChangeNotifier {
       unawaited(loadBookings().catchError((_) {}));
     }
     if (role == Role.vendor && (type.startsWith('kyc_') || type.isEmpty)) unawaited(loadKyc().catchError((_) {}));
+    if (type.startsWith('enquiry_') || type.startsWith('quotation_') || type == 'followup_due' || type == 'booking_confirmed' || type.isEmpty) {
+      unawaited(loadEnquiries().catchError((_) {}));
+    }
   }
 
   /// FCM message while the app is open. Bell items also arrive on the live
@@ -147,6 +153,7 @@ class AppState extends ChangeNotifier {
       partnerStatus = r.partnerStatus ?? PartnerStatus.draft;
       notifyListeners();
       unawaited(loadBookings());
+      unawaited(loadEnquiries());
       unawaited(loadKyc().catchError((_) {}));
       await loadMyPartner();
     } else {
@@ -155,6 +162,8 @@ class AppState extends ChangeNotifier {
       unawaited(loadVendors());
       unawaited(loadFavourites());
       unawaited(loadBookings());
+      unawaited(loadEnquiries());
+      unawaited(restoreOrders());
       PaymentGateway.instance.attach();
     }
   }
@@ -266,6 +275,10 @@ class AppState extends ChangeNotifier {
     bookingsLoaded = false;
     loadingBookings = false;
     bookingsError = null;
+    _enquiries = const [];
+    enquiriesLoaded = false;
+    loadingEnquiries = false;
+    enquiriesError = null;
     banner.value = null;
     notifyListeners();
   }
@@ -283,6 +296,7 @@ class AppState extends ChangeNotifier {
     PartnerStatus status = PartnerStatus.draft,
     Map<DateTime, String?> blocks = const {},
     List<Booking> bookings = const [],
+    List<Enquiry> enquiries = const [],
     KycStatus? kyc,
   }) {
     this.user = user;
@@ -299,6 +313,8 @@ class AppState extends ChangeNotifier {
     loadingVendors = false;
     _bookings = [...bookings];
     bookingsLoaded = true;
+    _enquiries = [...enquiries];
+    enquiriesLoaded = true;
     if (kyc != null) {
       this.kyc = kyc;
       kycLoaded = true;
@@ -715,8 +731,25 @@ class AppState extends ChangeNotifier {
   /// before it can't put the old status back.
   int _bookingRev = 0;
 
-  /// Orders for holds made in this session (the server only sends them once).
+  /// Orders for open holds (the server only sends them once). Kept on the
+  /// phone by [OrderStore], so a hold can still be paid after a restart.
   final Map<String, PaymentOrder> _orders = {};
+
+  void _persistOrders() {
+    final uid = user?.id;
+    if (uid == null) return;
+    unawaited(OrderStore.save(uid, Map.of(_orders), (id) => bookingById(id)?.holdExpiresAt));
+  }
+
+  /// Brings back the orders of holds made before the app was closed.
+  Future<void> restoreOrders() async {
+    final uid = user?.id;
+    if (uid == null) return;
+    final saved = await OrderStore.load(uid);
+    if (user?.id != uid) return;
+    saved.forEach((id, o) => _orders.putIfAbsent(id, () => o));
+    notifyListeners();
+  }
 
   List<Booking> get myBookings => List.unmodifiable(_bookings.where((b) => b.status != BookingStatus.expired));
 
@@ -772,7 +805,7 @@ class AppState extends ChangeNotifier {
     _bookingRev++;
     final i = _bookings.indexWhere((x) => x.id == b.id);
     _bookings = i < 0 ? [b, ..._bookings] : ([..._bookings]..[i] = b);
-    if (b.status != BookingStatus.held) _orders.remove(b.id);
+    if (b.status != BookingStatus.held && _orders.remove(b.id) != null) _persistOrders();
     notifyListeners();
     return b;
   }
@@ -791,7 +824,9 @@ class AppState extends ChangeNotifier {
     try {
       final (b, order) = await ArtCrewApi.createBooking(r);
       _orders[b.id] = order;
-      return _put(b);
+      final saved = _put(b);
+      _persistOrders();
+      return saved;
     } on ApiException catch (e) {
       if (e.isNetwork) _unsureHold = r;
       rethrow;
@@ -829,6 +864,207 @@ class AppState extends ChangeNotifier {
 
   Future<Uint8List> invoice(Booking b) => ArtCrewApi.invoice(b.id);
   Future<MonthEarnings> earnings(DateTime month) => ArtCrewApi.earnings(month);
+  Future<PartnerPayouts> payouts({int page = 1}) => ArtCrewApi.payouts(page: page);
+
+  // ───────────────────────── Enquiries & quotations ─────────────────────────
+  // Clients: their requests (GET /me/enquiries). Partners: the inbox
+  // (GET /partners/me/enquiries). One list, since a session has one role.
+
+  List<Enquiry> _enquiries = const [];
+  bool loadingEnquiries = false;
+  bool enquiriesLoaded = false;
+  String? enquiriesError;
+
+  /// Latest activity first.
+  List<Enquiry> get enquiries => List.unmodifiable(_enquiries);
+
+  /// Client: one entry per request, each with its partners (same `group_id`).
+  List<List<Enquiry>> get enquiryGroups {
+    final groups = <String, List<Enquiry>>{};
+    for (final e in _enquiries) {
+      groups.putIfAbsent(e.groupId, () => []).add(e);
+    }
+    return groups.values.toList();
+  }
+
+  /// Partner: enquiries still marked New (the badge).
+  int get newEnquiries => _enquiries.where((e) => e.crmStatus == CrmStatus.fresh && e.status.isActive).length;
+
+  /// Client: quotations waiting for an answer.
+  int get quotesToReview => _enquiries.where((e) => e.hasLiveQuote).length;
+
+  Enquiry? enquiryById(String id) => _enquiries.where((e) => e.id == id).firstOrNull;
+
+  Future<void> loadEnquiries() async {
+    if (loadingEnquiries || user == null || role == null) return;
+    final owner = user!.id;
+    final partner = role == Role.vendor;
+    loadingEnquiries = true;
+    enquiriesError = null;
+    notifyListeners();
+    try {
+      final out = <Enquiry>[];
+      var page = 1;
+      EnquiryPage<Enquiry> p;
+      do {
+        p = partner ? await ArtCrewApi.partnerEnquiries(page: page) : await ArtCrewApi.myEnquiries(page: page);
+        out.addAll(p.items);
+        page++;
+      } while (p.hasMore && page <= 10);
+      if (user?.id != owner) return;
+      // Keep the detail (notes, quotations) of anything already opened.
+      final known = {for (final e in _enquiries) e.id: e};
+      _enquiries = [
+        for (final e in out)
+          if (known[e.id] case final k? when k.notes.isNotEmpty || k.quotations.isNotEmpty || k.followups.isNotEmpty)
+            _mergeDetail(e, k)
+          else
+            e,
+      ]..sort((a, b) => b.activity.compareTo(a.activity));
+      enquiriesLoaded = true;
+    } on ApiException catch (e) {
+      if (user?.id == owner) enquiriesError = e.userMessage;
+    } finally {
+      loadingEnquiries = false;
+      notifyListeners();
+    }
+  }
+
+  /// A fresh list row, keeping the detail-only lists of the older copy.
+  Enquiry _mergeDetail(Enquiry row, Enquiry detail) => Enquiry(
+        id: row.id,
+        code: row.code,
+        groupId: row.groupId,
+        status: row.status,
+        shootType: row.shootType,
+        dates: row.dates,
+        startHour: row.startHour,
+        hours: row.hours,
+        location: row.location,
+        area: row.area,
+        guests: row.guests,
+        budgetMin: row.budgetMin,
+        budgetMax: row.budgetMax,
+        details: row.details,
+        referenceImages: row.referenceImages,
+        declineReason: row.declineReason,
+        closedReason: row.closedReason,
+        bookingId: row.bookingId,
+        quotation: row.quotation,
+        quotations: detail.quotations,
+        partner: row.partner ?? detail.partner,
+        client: row.client ?? detail.client,
+        crmStatus: row.crmStatus,
+        notes: detail.notes,
+        followups: detail.followups,
+        lastActivityAt: row.lastActivityAt,
+        createdAt: row.createdAt,
+      );
+
+  Enquiry _putEnquiry(Enquiry e) {
+    final i = _enquiries.indexWhere((x) => x.id == e.id);
+    _enquiries = (i < 0 ? [e, ..._enquiries] : ([..._enquiries]..[i] = e))..sort((a, b) => b.activity.compareTo(a.activity));
+    notifyListeners();
+    return e;
+  }
+
+  /// The full enquiry: client → with quotations; partner → with notes and follow-ups.
+  Future<Enquiry> refreshEnquiry(String id) async =>
+      _putEnquiry(role == Role.vendor ? await ArtCrewApi.partnerEnquiry(id) : await ArtCrewApi.enquiry(id));
+
+  /// Refreshes [id] when known, ignoring failures (the screen shows its own).
+  Future<void> _touchEnquiry(String id) async {
+    if (id.isEmpty) return;
+    try {
+      await refreshEnquiry(id);
+    } on ApiException {
+      // The next list load catches up.
+    }
+  }
+
+  // Client
+
+  /// Reference photo for an enquiry → its public `file_url`.
+  Future<String> uploadReferencePhoto(File file) => ArtCrewApi.uploadImage(file, kind: 'reference');
+
+  Future<List<Enquiry>> sendEnquiry(EnquiryRequest r) async {
+    final sent = await ArtCrewApi.sendEnquiry(r);
+    for (final e in sent) {
+      _putEnquiry(e);
+    }
+    if (sent.isEmpty) unawaited(loadEnquiries());
+    return sent;
+  }
+
+  Future<void> cancelEnquiry(Enquiry e, {String? reason}) async {
+    await ArtCrewApi.cancelEnquiry(e.id, reason: reason);
+    await _touchEnquiry(e.id);
+  }
+
+  Future<Quotation> quotation(String id) => ArtCrewApi.quotation(id);
+  Future<Uint8List> quotationPdf(String id) => ArtCrewApi.quotationPdf(id);
+  Future<List<Quotation>> compareQuotations(List<String> ids) => ArtCrewApi.compareQuotations(ids);
+
+  Future<void> rejectQuotation(Quotation q, String reason) async {
+    await ArtCrewApi.rejectQuotation(q.id, reason);
+    await _touchEnquiry(q.enquiryId);
+  }
+
+  /// Holds the quoted dates for 10 minutes. Pay the booking with [orderFor].
+  Future<AcceptedQuote> acceptQuotation(Quotation q) async {
+    final a = await ArtCrewApi.acceptQuotation(q.id);
+    _orders[a.booking.id] = a.order;
+    _put(a.booking);
+    _persistOrders();
+    return a;
+  }
+
+  // Partner
+
+  Future<void> setCrmStatus(Enquiry e, CrmStatus s) async {
+    await ArtCrewApi.setCrmStatus(e.id, s);
+    await _touchEnquiry(e.id);
+  }
+
+  Future<void> addEnquiryNote(Enquiry e, String note) async {
+    await ArtCrewApi.addEnquiryNote(e.id, note);
+    await _touchEnquiry(e.id);
+  }
+
+  Future<void> addFollowup(Enquiry e, DateTime dueAt, {String? note}) async {
+    await ArtCrewApi.addFollowup(e.id, dueAt, note: note);
+    await _touchEnquiry(e.id);
+  }
+
+  Future<void> completeFollowup(Enquiry e, FollowUp f) async {
+    await ArtCrewApi.completeFollowup(e.id, f.id);
+    await _touchEnquiry(e.id);
+  }
+
+  Future<void> declineEnquiry(Enquiry e, String reason) async {
+    await ArtCrewApi.declineEnquiry(e.id, reason);
+    await _touchEnquiry(e.id);
+  }
+
+  Future<Quotation> createQuotation(Enquiry e, QuotationDraft d) async {
+    final q = await ArtCrewApi.createQuotation(e.id, d);
+    await _touchEnquiry(e.id);
+    return q;
+  }
+
+  Future<Quotation> reviseQuotation(Quotation q, Map<String, dynamic> changes) async {
+    final saved = await ArtCrewApi.reviseQuotation(q.id, changes);
+    await _touchEnquiry(q.enquiryId.isNotEmpty ? q.enquiryId : saved.enquiryId);
+    return saved;
+  }
+
+  Future<Quotation> withdrawQuotation(Quotation q) async {
+    final saved = await ArtCrewApi.withdrawQuotation(q.id);
+    await _touchEnquiry(q.enquiryId.isNotEmpty ? q.enquiryId : saved.enquiryId);
+    return saved;
+  }
+
+  Future<EnquiryPage<PartnerCustomer>> customers({String? q, int page = 1}) => ArtCrewApi.customers(q: q, page: page);
 
   // ───────────────────────── Notifications (Phase 5) ─────────────────────────
 

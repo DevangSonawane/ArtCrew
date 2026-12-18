@@ -17,17 +17,39 @@ Future<String?> askReason(
   required String body,
   required String confirm,
   bool withReason = true,
+  String hint = 'Reason (optional)',
+
+  /// The confirm button waits for at least 3 characters.
+  bool requireReason = false,
+  int maxLength = 200,
 }) =>
     showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _ReasonSheet(title: title, body: body, confirm: confirm, withReason: withReason),
+      builder: (_) => _ReasonSheet(
+        title: title,
+        body: body,
+        confirm: confirm,
+        withReason: withReason,
+        hint: hint,
+        requireReason: requireReason,
+        maxLength: maxLength,
+      ),
     );
 
 class _ReasonSheet extends StatefulWidget {
-  final String title, body, confirm;
-  final bool withReason;
-  const _ReasonSheet({required this.title, required this.body, required this.confirm, required this.withReason});
+  final String title, body, confirm, hint;
+  final bool withReason, requireReason;
+  final int maxLength;
+  const _ReasonSheet({
+    required this.title,
+    required this.body,
+    required this.confirm,
+    required this.withReason,
+    this.hint = 'Reason (optional)',
+    this.requireReason = false,
+    this.maxLength = 200,
+  });
 
   @override
   State<_ReasonSheet> createState() => _ReasonSheetState();
@@ -54,14 +76,21 @@ class _ReasonSheetState extends State<_ReasonSheet> {
               const SizedBox(height: 14),
               TextField(
                 controller: _reason,
-                maxLength: 200,
+                maxLength: widget.maxLength,
+                minLines: widget.requireReason ? 2 : 1,
+                maxLines: widget.requireReason ? 4 : 1,
+                autofocus: widget.requireReason,
+                onChanged: (_) => setState(() {}),
                 style: Txt.body,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Reason (optional)', counterText: ''),
+                decoration: InputDecoration(hintText: widget.hint, counterText: ''),
               ),
             ],
             const SizedBox(height: 16),
-            GradientButton(label: widget.confirm, onTap: () => Navigator.pop(context, _reason.text.trim())),
+            GradientButton(
+              label: widget.confirm,
+              onTap: widget.requireReason && _reason.text.trim().length < 3 ? null : () => Navigator.pop(context, _reason.text.trim()),
+            ),
             const SizedBox(height: 10),
             OutlineBtn(label: 'Go back', onTap: () => Navigator.pop(context)),
           ]),

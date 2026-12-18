@@ -29,7 +29,7 @@ extension VendorTypeX on VendorType {
 /// `pending`: paid, waiting for the partner. See API phase 3.
 enum BookingStatus { held, expired, pending, confirmed, completed, cancelled }
 
-enum NotifKind { booking, payment, reminder, message, offer, review, kyc }
+enum NotifKind { booking, payment, reminder, message, offer, review, kyc, enquiry }
 
 class Review {
   final String name;
@@ -600,6 +600,7 @@ class AppNotification {
     NotifKind.offer => Icons.local_offer_rounded,
     NotifKind.review => Icons.star_rounded,
     NotifKind.kyc => Icons.verified_user_rounded,
+    NotifKind.enquiry => Icons.request_quote_rounded,
   };
 
   /// Monochrome on purpose: icons carry the meaning, colour stays on-brand.

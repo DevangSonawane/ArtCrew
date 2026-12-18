@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../comms.dart';
+import '../enquiries.dart';
+import '../payouts.dart';
 import '../kyc.dart';
 import '../models.dart';
 import 'api_client.dart';
@@ -488,6 +490,12 @@ class ArtCrewApi {
 
   static Future<Uint8List> invoice(String id) => _c.getBytes('/bookings/$id/invoice');
 
+  /// What Art Crew owes now, and the transfers already sent (paged).
+  static Future<PartnerPayouts> payouts({int page = 1, int limit = 20}) async {
+    final r = await _c.get('/partners/me/payouts', query: {'page': page, 'limit': limit});
+    return partnerPayoutsFromJson(r.map, meta: r.meta, page: page);
+  }
+
   static Future<MonthEarnings> earnings(DateTime month) async {
     final r = await _c.get('/partners/me/earnings', query: {'month': apiDate(month).substring(0, 7)});
     return monthEarningsFromJson(r.map);
@@ -642,7 +650,115 @@ class ArtCrewApi {
   static Future<CallStart> callBooking(String bookingId) async =>
       callStartFromJson((await _c.post('/bookings/$bookingId/call')).map);
 
+  // ───────────────────────── Enquiries & quotations ─────────────────────────
+
+  /// POST /enquiries → one enquiry per partner, sharing a `group_id`.
+  /// Errors: ENQUIRY_EXISTS / PARTNER_UNAVAILABLE (with `partner_ids`),
+  /// FOREIGN_IMAGE, VALIDATION_ERROR, ENQUIRY_LIMIT.
+  static Future<List<Enquiry>> sendEnquiry(EnquiryRequest req) async {
+    final r = await _c.post('/enquiries', body: req.toJson());
+    final raw = r.data is List ? r.list : (r.map['enquiries'] as List? ?? r.list);
+    return [for (final e in raw) if (e is Map<String, dynamic>) enquiryFromJson(e)];
+  }
+
+  /// GET /me/enquiries, latest activity first.
+  static Future<EnquiryPage<Enquiry>> myEnquiries({String? status, int page = 1, int limit = 50}) async {
+    final r = await _c.get('/me/enquiries', query: {'status': status, 'page': page, 'limit': limit});
+    return EnquiryPage([for (final e in r.list) if (e is Map<String, dynamic>) enquiryFromJson(e)], page, r.totalPages);
+  }
+
+  /// GET /enquiries/{id} (client): the enquiry plus every quotation.
+  static Future<Enquiry> enquiry(String id) async => enquiryFromJson((await _c.get('/enquiries/$id')).map);
+
+  /// Only while open or quoted; otherwise 409.
+  static Future<Enquiry> cancelEnquiry(String id, {String? reason}) async =>
+      enquiryFromJson(_unwrap((await _c.post('/enquiries/$id/cancel', body: {'reason': ?reason})).map, 'enquiry'));
+
+  static Future<Quotation> quotation(String id) async => quotationFromJson((await _c.get('/quotations/$id')).map, fallbackId: id);
+
+  static Future<Uint8List> quotationPdf(String id) => _c.getBytes('/quotations/$id/pdf');
+
+  /// 2–4 of the client's quotations, in the given order.
+  static Future<List<Quotation>> compareQuotations(List<String> ids) async {
+    final r = await _c.get('/me/quotations/compare', query: {'ids': ids.join(',')});
+    final raw = r.data is List ? r.list : (r.map['quotations'] as List? ?? r.list);
+    return [
+      for (final (i, q) in raw.indexed)
+        if (q is Map<String, dynamic>) quotationFromJson(q, fallbackId: i < ids.length ? ids[i] : null),
+    ];
+  }
+
+  /// Decline or negotiate: the partner sees [reason] and can revise.
+  static Future<Quotation> rejectQuotation(String id, String reason) async =>
+      quotationFromJson(_unwrap((await _c.post('/quotations/$id/reject', body: {'reason': reason})).map, 'quotation'), fallbackId: id);
+
+  /// Holds the dates for 10 minutes and returns the order to pay.
+  static Future<AcceptedQuote> acceptQuotation(String id) async {
+    final m = (await _c.post('/quotations/$id/accept')).map;
+    return AcceptedQuote(
+      quotationFromJson(m['quotation'] as Map<String, dynamic>? ?? const {}, fallbackId: id),
+      bookingFromJson(m['booking'] as Map<String, dynamic>? ?? const {}),
+      paymentOrderFromJson(m['payment'] as Map<String, dynamic>? ?? const {}),
+    );
+  }
+
+  // Partner side
+
+  /// GET /partners/me/enquiries: the inbox, latest activity first.
+  static Future<EnquiryPage<Enquiry>> partnerEnquiries({String? status, CrmStatus? crm, String? q, int page = 1, int limit = 50}) async {
+    final r = await _c.get('/partners/me/enquiries', query: {
+      'status': status,
+      'crm_status': crm?.api,
+      'q': q,
+      'page': page,
+      'limit': limit,
+    });
+    return EnquiryPage([for (final e in r.list) if (e is Map<String, dynamic>) enquiryFromJson(e)], page, r.totalPages);
+  }
+
+  /// The enquiry plus notes, follow-ups and quotation summaries.
+  static Future<Enquiry> partnerEnquiry(String id) async => enquiryFromJson((await _c.get('/partners/me/enquiries/$id')).map);
+
+  static Future<void> setCrmStatus(String id, CrmStatus s) => _c.patch('/partners/me/enquiries/$id', body: {'crm_status': s.api});
+
+  static Future<void> addEnquiryNote(String id, String note) => _c.post('/partners/me/enquiries/$id/notes', body: {'note': note});
+
+  /// [dueAt] must be in the future; a `followup_due` push arrives then, once.
+  static Future<void> addFollowup(String id, DateTime dueAt, {String? note}) => _c.post(
+        '/partners/me/enquiries/$id/followups',
+        body: {'due_at': istIso(dueAt), if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+      );
+
+  static Future<void> completeFollowup(String id, String followupId) =>
+      _c.post('/partners/me/enquiries/$id/followups/$followupId/done');
+
+  /// The client sees [reason]; any sent quotation is withdrawn.
+  static Future<void> declineEnquiry(String id, String reason) =>
+      _c.post('/partners/me/enquiries/$id/decline', body: {'reason': reason});
+
+  static Future<Quotation> createQuotation(String enquiryId, QuotationDraft d) async =>
+      quotationFromJson(_unwrap((await _c.post('/quotations', body: d.toCreateJson(enquiryId))).map, 'quotation'));
+
+  /// Send only what changes. An expired quotation is renewed with a new `valid_until`.
+  static Future<Quotation> reviseQuotation(String id, Map<String, dynamic> changes) async =>
+      quotationFromJson(_unwrap((await _c.patch('/quotations/$id', body: changes)).map, 'quotation'), fallbackId: id);
+
+  /// Only while sent. The enquiry goes back to open.
+  static Future<Quotation> withdrawQuotation(String id) async =>
+      quotationFromJson(_unwrap((await _c.post('/quotations/$id/withdraw')).map, 'quotation'), fallbackId: id);
+
+  static Future<EnquiryPage<PartnerCustomer>> customers({String? q, int page = 1, int limit = 50}) async {
+    final r = await _c.get('/partners/me/customers', query: {'q': q, 'page': page, 'limit': limit});
+    return EnquiryPage([for (final c in r.list) if (c is Map<String, dynamic>) partnerCustomerFromJson(c)], page, r.totalPages);
+  }
+
   // ───────────────────────── helpers ─────────────────────────
+
+  /// Some actions return the object itself, others `{key: {...}}`.
+  static Map<String, dynamic> _unwrap(Map<String, dynamic> m, String key) {
+    final inner = m[key];
+    return inner is Map<String, dynamic> ? inner : m;
+  }
 
   /// Some endpoints return `{partner: {...}, packages, addons}`; others the partner itself.
   static Map<String, dynamic> _unwrapPartner(Map<String, dynamic> m) {
