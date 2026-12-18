@@ -61,3 +61,13 @@ Client brief from Dec 2026. Status as of 15 Dec 2026.
 - [x] After paying for a quote: "You're booked" screen with a Message button; the chat is created straight away
 - [ ] Try one full enquiry → quotation → payment on the phone against the live server
 - [ ] Not on the server yet: chat before booking, custom package builder
+
+## Home, categories & autocomplete (18 Dec 2026)
+- [x] Home from one call (`GET /home`): banners, categories, partner rows with "See all"; the last answer is saved for offline launches
+- [x] Language & city screen on first launch, and in Profile. The city picker hides while there is a single city; a removed city falls back to the default
+- [x] Categories screen by partner type, and partner lists with type, area, price, sort and endless scrolling
+- [x] Search screen with autocomplete (2+ characters, 250 ms), then full results
+- [x] Partner sign-up and client preferences use the server's categories
+- [ ] Try it on the phone, with a banner of each link type and some live partners
+- [ ] Translate the rest of the app (only server content follows the language today)
+- [ ] Backend: `GET /search` ignores `city`

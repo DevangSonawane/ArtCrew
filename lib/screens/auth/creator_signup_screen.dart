@@ -90,6 +90,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   final List<String> _portfolio = [];
   int _uploading = 0;
   final Set<String> _specialties = {};
+  static const _niches = ['Food', 'Fashion', 'Beauty', 'Lifestyle', 'Travel', 'Fitness', 'Tech', 'Comedy', 'Events', 'Local guides'];
   int _experience = 3;
   final _bio = TextEditingController();
   final _tagline = TextEditingController();
@@ -143,6 +144,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   void initState() {
     super.initState();
     _app.refreshAuthConfig();
+    _app.loadCategories();
     if (_signedIn) _prefill();
     final start = _Step.values.where((s) => s.name == widget.startAt).firstOrNull;
     if (start != null && _steps.contains(start)) {
@@ -881,12 +883,18 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
         Text('${_portfolio.length} added${_portfolio.length < 3 ? ' · ${3 - _portfolio.length} more needed' : ''}', style: Txt.small),
         _label(_isStudio ? 'Best suited for' : _isCreator ? 'Your niches' : 'What do you shoot?', trailing: '${_specialties.length} selected'),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in _isStudio
-              ? const ['Fashion', 'Product', 'Portrait', 'Reels', 'Video', 'Podcast', 'Maternity', 'Event']
-              : _isCreator
-                  ? const ['Food', 'Fashion', 'Beauty', 'Lifestyle', 'Travel', 'Fitness', 'Tech', 'Comedy', 'Events', 'Local guides']
-                  : shootTypes)
-            _chip(t, _specialties.contains(t), () => setState(() => _specialties.contains(t) ? _specialties.remove(t) : _specialties.add(t))),
+          // The categories clients browse by, so partners are found under them.
+          // Creators also keep finer niches that aren't categories.
+          for (final (t, label) in context.watch<AppState>().categoryTags(
+                type: _type,
+                fallback: _isStudio
+                    ? const ['Fashion', 'Product', 'Portrait', 'Reels', 'Video', 'Podcast', 'Maternity', 'Event']
+                    : _isCreator
+                        ? _niches
+                        : shootTypes,
+                keep: [if (_isCreator) ..._niches, ...?_app.myVendor?.specialties, ..._specialties],
+              ))
+            _chip(label, _specialties.contains(t), () => setState(() => _specialties.contains(t) ? _specialties.remove(t) : _specialties.add(t))),
         ]),
         _label('Experience'),
         Card2(

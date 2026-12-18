@@ -448,6 +448,14 @@ class _PartnerPickerState extends State<_PartnerPicker> {
   String _q = '';
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AppState>().loadVendors();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final seen = <String>{};
@@ -482,7 +490,9 @@ class _PartnerPickerState extends State<_PartnerPicker> {
             ]),
           ),
           Expanded(
-            child: list.isEmpty
+            child: list.isEmpty && state.loadingVendors
+                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                : list.isEmpty
                 ? const EmptyState(icon: Icons.search_off_rounded, title: 'No partners found', subtitle: 'Try another name, or save partners you like.')
                 : ListView(
                     controller: scroll,

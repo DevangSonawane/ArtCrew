@@ -168,11 +168,14 @@ class VendorListCard extends StatelessWidget {
                   Row(
                     children: [
                       Icon(Icons.star_rounded, color: AppColors.text, size: 13),
-                      Text(' ${v.ratingLabel}', style: Txt.small.copyWith(fontSize: 11.5, color: AppColors.text, fontWeight: FontWeight.w700)),
                       Flexible(
-                        child: Text(
-                          '  ·  ${v.area}',
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: ' ${v.ratingLabel}', style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w700)),
+                            TextSpan(text: '  ·  ${v.area}'),
+                          ]),
                           style: Txt.small.copyWith(fontSize: 11.5),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -185,8 +188,10 @@ class VendorListCard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(money(context.read<AppState>().startingPrice(v)), style: Txt.h3),
-                Text(v.isStudio ? 'per hour' : 'starting', style: Txt.small.copyWith(fontSize: 11)),
+                if (context.read<AppState>().startingPrice(v) case final p when p > 0) ...[
+                  Text(money(p), style: Txt.h3),
+                  Text(v.isStudio ? 'per hour' : 'starting', style: Txt.small.copyWith(fontSize: 11)),
+                ],
               ],
             ),
           ],

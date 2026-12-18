@@ -796,6 +796,9 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   bool _saving = false;
   String? _error;
   final Set<String> _cats = {};
+
+  /// Saved earlier; stays on offer even if it is no longer a category.
+  List<String> _initialCats = const [];
   RangeValues _budget = const RangeValues(5000, 50000);
   bool _budgetSet = false;
   Map<String, bool> _channels = const {'push': true, 'sms': true, 'email': true, 'whatsapp': false};
@@ -813,12 +816,13 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     setState(() => _error = null);
     final state = context.read<AppState>();
     try {
-      await state.loadPreferences();
+      await Future.wait([state.loadPreferences(), state.loadCategories()]);
       final p = state.preferences;
       if (p != null) {
         _cats
           ..clear()
           ..addAll(p.categories);
+        _initialCats = p.categories;
         if (p.budgetMin != null || p.budgetMax != null) {
           _budgetSet = true;
           _budget = RangeValues(
@@ -867,11 +871,11 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           Text('We\'ll show these first.', style: Txt.small),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final c in shootTypes)
+            for (final (tag, label) in context.watch<AppState>().categoryTags(fallback: shootTypes, keep: _initialCats))
               FilterChip(
-                label: Text(c),
-                selected: _cats.contains(c),
-                onSelected: (v) => setState(() => v ? _cats.add(c) : _cats.remove(c)),
+                label: Text(label),
+                selected: _cats.contains(tag),
+                onSelected: (v) => setState(() => v ? _cats.add(tag) : _cats.remove(tag)),
               ),
           ]),
           const SizedBox(height: 26),

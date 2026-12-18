@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../comms.dart';
+import '../discovery.dart';
 import '../enquiries.dart';
 import '../payouts.dart';
 import '../kyc.dart';
@@ -345,21 +346,46 @@ class ArtCrewApi {
 
   // ───────────────────────── Discovery (public) ─────────────────────────
 
-  /// Every live partner, all pages. Optional server-side filters.
-  static Future<List<Vendor>> partners({VendorType? type, String? area, String? category, String sort = 'rating'}) async {
+  /// The whole home screen in one call; also the raw JSON, for the cache.
+  static Future<(HomeFeed, Map<String, dynamic>)> home({String? city, required String lang}) async {
+    final r = await _c.get('/home', auth: false, query: {'city': city, 'lang': lang});
+    return (HomeFeed.fromJson(r.map), r.map);
+  }
+
+  /// Active categories, in display order.
+  static Future<List<ServiceCategory>> categories({String? city, required String lang, VendorType? type}) async {
+    final r = await _c.get('/categories', auth: false, query: {
+      'city': city,
+      'lang': lang,
+      'type': type == null ? null : partnerTypeToApi(type),
+    });
+    return ServiceCategory.listFrom(r.list);
+  }
+
+  static Future<List<AppCity>> cities() async => [for (final c in (await _c.get('/cities', auth: false)).list) ?AppCity.fromJson(c)];
+
+  /// Autocomplete; [q] needs two characters or more.
+  static Future<Suggestions> suggest(String q, {String? city, required String lang}) async =>
+      Suggestions.fromJson((await _c.get('/search/suggest', auth: false, query: {'q': q, 'city': city, 'lang': lang})).map);
+
+  /// One page of live partners.
+  static Future<PartnersPage> partnersPage(PartnerQuery q, {String? city, int page = 1, int limit = 20}) async {
+    final r = await _c.get('/partners', auth: false, query: {...q.toQuery(), 'city': city, 'page': page, 'limit': limit});
+    return PartnersPage(
+      [for (final v in r.list) if (v is Map<String, dynamic>) vendorFromJson(v)],
+      r.totalPages,
+      (r.meta?['total'] as num?)?.toInt(),
+    );
+  }
+
+  /// Every live partner in the city, all pages.
+  static Future<List<Vendor>> partners({String? city}) async {
     final out = <Vendor>[];
     var page = 1;
     var pages = 1;
     do {
-      final r = await _c.get('/partners', auth: false, query: {
-        'type': type == null ? null : partnerTypeToApi(type),
-        'area': area,
-        'category': category,
-        'sort': sort,
-        'page': page,
-        'limit': 100,
-      });
-      out.addAll([for (final v in r.list) if (v is Map<String, dynamic>) vendorFromJson(v)]);
+      final r = await partnersPage(const PartnerQuery(sort: PartnerSort.rating), city: city, page: page, limit: 100);
+      out.addAll(r.partners);
       pages = r.totalPages;
       page++;
     } while (page <= pages && page <= 20);
@@ -379,8 +405,8 @@ class ArtCrewApi {
     return [for (final d in raw) ?dayAvailabilityFromJson(d)];
   }
 
-  static Future<ApiSearchResult> search(String q, {String? area}) async {
-    final r = await _c.get('/search', auth: false, query: {'q': q, 'area': area});
+  static Future<ApiSearchResult> search(String q, {String? city, String? lang}) async {
+    final r = await _c.get('/search', auth: false, query: {'q': q, 'city': city, 'lang': lang});
     final m = r.map;
 
     List<Vendor> group(List<String> keys) {

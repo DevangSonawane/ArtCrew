@@ -18,6 +18,7 @@ import '../enquiries/client_enquiries_screens.dart';
 import '../enquiries/partner_enquiries_screens.dart';
 import 'account_screens.dart';
 import 'notifications_screen.dart';
+import 'place_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -62,6 +63,7 @@ class ProfileScreen extends StatelessWidget {
         (Icons.location_on_outlined, 'Saved addresses', () => push(const AddressesScreen())),
         (Icons.tune_rounded, 'Preferences', () => push(const PreferencesScreen())),
       ],
+      (Icons.language_rounded, state.canPickCity ? 'Language & city' : 'Language', () => push(const PlaceScreen())),
       (Icons.notifications_none_rounded, 'Notifications', () => push(const NotificationsScreen())),
       (Icons.shield_outlined, 'Password & security', () => push(const SecurityScreen())),
       (Icons.help_outline_rounded, 'Help & support', () => showComingSoon(context, 'Support')),

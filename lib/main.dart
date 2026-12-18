@@ -8,6 +8,7 @@ import 'data/push.dart';
 import 'screens/admin/admin_kyc_screens.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/customer_shell.dart';
+import 'screens/shared/place_screen.dart';
 import 'screens/shared/push_router.dart';
 import 'screens/vendor/vendor_shell.dart';
 import 'state/app_state.dart';
@@ -119,6 +120,9 @@ class _StartGateState extends State<StartGate> {
         Landing.customer => const CustomerShell(),
         Landing.partner => const VendorShell(),
         Landing.admin => const AdminShell(),
+        Landing.auth when !context.read<AppState>().placeChosen => PlaceScreen(
+            onDone: () => navKey.currentState?.pushReplacement(fadeRoute(const AuthScreen())),
+          ),
         Landing.auth => const AuthScreen(),
       };
       Navigator.of(context).pushReplacement(fadeRoute(page));

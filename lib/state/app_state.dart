@@ -12,6 +12,7 @@ import '../data/api/art_crew_api.dart';
 import '../data/api/live_socket.dart';
 import '../data/api/google_auth.dart';
 import '../data/comms.dart';
+import '../data/discovery.dart';
 import '../data/enquiries.dart';
 import '../data/payouts.dart';
 import '../data/kyc.dart';
@@ -94,6 +95,8 @@ class AppState extends ChangeNotifier {
   /// Reads the stored session and the server's sign-in options.
   Future<Landing> bootstrap() async {
     final api = ApiClient.instance;
+    await loadPlace();
+    unawaited(loadCities());
     await api.tokens.load();
     // Config is best-effort: the defaults (password, no OTP) are safe.
     unawaited(ArtCrewApi.authConfig().then((c) {
@@ -159,7 +162,7 @@ class AppState extends ChangeNotifier {
     } else {
       role = Role.customer;
       notifyListeners();
-      unawaited(loadVendors());
+      unawaited(loadHome());
       unawaited(loadFavourites());
       unawaited(loadBookings());
       unawaited(loadEnquiries());
@@ -298,6 +301,7 @@ class AppState extends ChangeNotifier {
     List<Booking> bookings = const [],
     List<Enquiry> enquiries = const [],
     KycStatus? kyc,
+    HomeFeed? home,
   }) {
     this.user = user;
     this.role = role;
@@ -311,6 +315,7 @@ class AppState extends ChangeNotifier {
     this.vendors = [...vendors];
     _packages.addAll(packages);
     loadingVendors = false;
+    this.home = home;
     _bookings = [...bookings];
     bookingsLoaded = true;
     _enquiries = [...enquiries];
@@ -581,6 +586,158 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ───────────────────────── Language & city ─────────────────────────
+  AppLang lang = AppLang.en;
+
+  /// Null until chosen or until the server names its default city.
+  AppCity? city;
+
+  /// False on a first launch: the app then asks for language and city.
+  bool placeChosen = false;
+  List<AppCity> cities = const [];
+
+  /// With a single city there is nothing to pick.
+  bool get canPickCity => cities.length > 1;
+
+  Future<void> loadPlace() async {
+    final saved = await DiscoveryStore.loadPlace();
+    if (saved == null) return;
+    lang = saved.$1;
+    city = saved.$2;
+    placeChosen = true;
+    notifyListeners();
+  }
+
+  Future<void> loadCities() async {
+    try {
+      cities = await ArtCrewApi.cities();
+      notifyListeners();
+    } catch (_) {
+      // The picker stays hidden; the server's default city is used.
+    }
+  }
+
+  /// Saves the choice and reloads what depends on it.
+  void setPlace({AppLang? lang, AppCity? city}) {
+    final moved = city != null && city.slug != this.city?.slug;
+    final changed = moved || (lang != null && lang != this.lang);
+    this.lang = lang ?? this.lang;
+    this.city = city ?? this.city;
+    placeChosen = true;
+    unawaited(DiscoveryStore.savePlace(this.lang, this.city));
+    if (moved) {
+      _forgetCity();
+      _vendorsSeq++; // drop a list still loading for the old city
+      loadingVendors = false;
+    }
+    if (changed) _categories = const [];
+    notifyListeners();
+    // Before sign-in this warms the home screen up.
+    if (role != Role.vendor && (changed || home == null)) unawaited(loadHome());
+  }
+
+  void _forgetCity() {
+    home = null;
+    vendors = [];
+  }
+
+  /// Runs a call for the chosen city. If the server no longer has that city,
+  /// goes back to the default one and tries again.
+  Future<T> _inCity<T>(Future<T> Function(String? slug) call, {bool reloadHome = true}) async {
+    final slug = city?.slug;
+    try {
+      return await call(slug);
+    } on ApiException catch (e) {
+      if (e.code != 'CITY_NOT_FOUND' || slug == null) rethrow;
+      if (city?.slug == slug) {
+        city = null;
+        _forgetCity();
+        _categories = const [];
+        if (placeChosen) unawaited(DiscoveryStore.savePlace(lang, null));
+        unawaited(loadCities());
+        if (reloadHome) unawaited(loadHome());
+      }
+      return call(city?.slug);
+    }
+  }
+
+  // ───────────────────────── Home ─────────────────────────
+  HomeFeed? home;
+  bool loadingHome = false;
+  String? homeError;
+  int _homeSeq = 0;
+
+  /// Shows the saved home screen at once, then refreshes it. Throws nothing:
+  /// [homeError] is set, and an older feed stays on screen.
+  Future<void> loadHome() async {
+    final seq = ++_homeSeq;
+    loadingHome = true;
+    homeError = null;
+    notifyListeners();
+    final forLang = lang;
+    if (home == null) {
+      final saved = await DiscoveryStore.loadHome(forLang, city?.slug);
+      if (seq != _homeSeq) return;
+      if (saved != null) {
+        home = saved;
+        notifyListeners();
+      }
+    }
+    try {
+      final (feed, raw) = await _inCity((c) => ArtCrewApi.home(city: c, lang: forLang.code), reloadHome: false);
+      if (seq != _homeSeq) return;
+      home = feed;
+      if (city == null && feed.city != null) {
+        city = feed.city;
+        if (placeChosen) unawaited(DiscoveryStore.savePlace(lang, city));
+      }
+      unawaited(DiscoveryStore.saveHome(forLang, raw));
+    } on ApiException catch (e) {
+      if (seq == _homeSeq) homeError = e.userMessage;
+    } finally {
+      if (seq == _homeSeq) {
+        loadingHome = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  List<ServiceCategory> _categories = const [];
+
+  /// Every active category, from the home screen or `GET /categories`.
+  List<ServiceCategory> get categories => home?.categories.isNotEmpty ?? false ? home!.categories : _categories;
+
+  ServiceCategory? categoryBySlug(String slug) => categories.where((c) => c.slug == slug).firstOrNull;
+
+  /// For screens that show categories without the home feed (partner sign-up, preferences).
+  Future<void> loadCategories() async {
+    if (categories.isNotEmpty) return;
+    try {
+      _categories = await fetchCategories();
+      notifyListeners();
+    } catch (_) {
+      // Callers have a fallback list.
+    }
+  }
+
+  /// Choices for "what do you shoot?": (value to save, label to show). The
+  /// value is the English category name, which is what the server matches on.
+  /// [fallback] is used until categories load; [keep] is always offered too.
+  List<(String, String)> categoryTags({VendorType? type, required List<String> fallback, Iterable<String> keep = const []}) {
+    final own = [for (final c in categories) if (type == null || c.partnerTypes.contains(type)) (c.tag, c.nameIn(lang))];
+    final out = own.isEmpty ? [for (final t in fallback) (t, t)] : own;
+    final seen = {for (final (t, _) in out) t};
+    return [...out, for (final t in keep) if (seen.add(t)) (t, t)];
+  }
+
+  Future<List<ServiceCategory>> fetchCategories({VendorType? type}) =>
+      _inCity((c) => ArtCrewApi.categories(city: c, lang: lang.code, type: type));
+
+  Future<PartnersPage> fetchPartners(PartnerQuery q, {int page = 1}) =>
+      _inCity((c) => ArtCrewApi.partnersPage(q, city: c, page: page));
+
+  Future<Suggestions> suggest(String q) => _inCity((c) => ArtCrewApi.suggest(q, city: c, lang: lang.code));
+
   // ───────────────────────── Discovery ─────────────────────────
   bool loadingVendors = false;
   String? vendorsError;
@@ -591,18 +748,25 @@ class AppState extends ChangeNotifier {
   final Map<String, List<Package>> _packages = {};
   final Map<String, List<AddOn>> _addOns = {};
 
+  int _vendorsSeq = 0;
+
+  /// Every partner in the city, for the "ask more partners" picker.
   Future<void> loadVendors({bool force = false}) async {
     if (loadingVendors || (vendors.isNotEmpty && !force)) return;
+    final seq = ++_vendorsSeq;
     loadingVendors = true;
     vendorsError = null;
     notifyListeners();
     try {
-      vendors = await ArtCrewApi.partners();
+      final list = await _inCity((c) => ArtCrewApi.partners(city: c));
+      if (seq == _vendorsSeq) vendors = list;
     } on ApiException catch (e) {
-      vendorsError = e.userMessage;
+      if (seq == _vendorsSeq) vendorsError = e.userMessage;
     } finally {
-      loadingVendors = false;
-      notifyListeners();
+      if (seq == _vendorsSeq) {
+        loadingVendors = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -657,7 +821,7 @@ class AppState extends ChangeNotifier {
   int _searchSeq = 0;
 
   /// Server-side search ("kids photographer", "haldi"…). Older answers are dropped.
-  Future<void> search(String raw, {String? area}) async {
+  Future<void> search(String raw) async {
     final q = raw.trim();
     final seq = ++_searchSeq;
     searchQuery = q;
@@ -671,7 +835,7 @@ class AppState extends ChangeNotifier {
     searchError = null;
     notifyListeners();
     try {
-      final r = await ArtCrewApi.search(q, area: area);
+      final r = await ArtCrewApi.search(q, city: city?.slug, lang: lang.code);
       if (seq != _searchSeq) return;
       searchResults = SearchResults(
         packages: [for (final h in r.packages) PackageHit(h.vendor, h.package, h.part, h.displayPrice)],
