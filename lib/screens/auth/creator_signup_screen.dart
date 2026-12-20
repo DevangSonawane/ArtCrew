@@ -1000,7 +1000,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
       _heading('Pricing & add-ons',
           !_isStudio ? 'Set your full-day rate. Add-ons are offered to clients in the booking details step.' : 'Set your hourly and full-day rates, plus optional add-ons.'),
       if (_isStudio) ...[
-        _label('Hourly rate'),
+        _label('Hourly rate', trailing: 'Required'),
         _rupeeField(_hourlyRate, 'Per hour, e.g. 1500'),
         _label('Minimum booking'),
         Card2(
@@ -1009,7 +1009,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
               max: 12, format: (v) => '$v hr${v > 1 ? 's' : ''}'),
         ),
       ],
-      _label('Full-day rate'),
+      _label('Full-day rate', trailing: 'Required'),
       _rupeeField(_dayRate, 'Whole-day coverage, e.g. 16000'),
       _label('Add-ons', trailing: addOns.isEmpty ? 'Optional' : '${addOns.length} added'),
       for (final a in addOns)
@@ -1216,6 +1216,9 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
               ? 'Add at least 3 photos'
               : (_specialties.isEmpty ? 'Pick what you shoot' : null),
       _Step.packages => 'Add at least one package',
+      _Step.pricing => _isStudio && (int.tryParse(_hourlyRate.text) ?? 0) <= 0
+          ? 'Enter your hourly rate to continue'
+          : 'Enter your full-day rate to continue',
       _Step.review => _editing ? null : 'Tick the box to agree to the partner terms',
       _ => null,
     };

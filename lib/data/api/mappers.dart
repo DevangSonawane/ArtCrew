@@ -269,9 +269,11 @@ AddOn addOnFromJson(Map<String, dynamic> j) => AddOn(
       kind: _addOnKind(_strOrNull(j, const ['kind'])),
     );
 
-Map<String, dynamic> addOnToJson(AddOn a) => {
+/// The description is optional: a blank one is left out rather than
+/// sent as an empty string. [clearDescription] sends null to remove a saved one.
+Map<String, dynamic> addOnToJson(AddOn a, {bool clearDescription = false}) => {
       'name': a.name,
-      'description': a.description,
+      if (a.description.trim().isNotEmpty) 'description': a.description.trim() else if (clearDescription) 'description': null,
       'price': a.price,
       'kind': a.kind.name,
     };

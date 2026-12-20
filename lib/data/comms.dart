@@ -25,6 +25,7 @@ NotifKind notifKindOf(String? type) => switch (type) {
       'kyc_approved' || 'kyc_rejected' => NotifKind.kyc,
       'message' || 'chat' || 'chat_message' => NotifKind.message,
       'followup_due' => NotifKind.reminder,
+      _ when type != null && (type.startsWith('gallery_') || type.startsWith('selection_') || type.startsWith('album_')) => NotifKind.gallery,
       _ when type != null && (type.startsWith('enquiry_') || type.startsWith('quotation_')) => NotifKind.enquiry,
       _ => NotifKind.booking,
     };

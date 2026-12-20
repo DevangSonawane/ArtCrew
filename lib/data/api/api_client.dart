@@ -170,6 +170,10 @@ class ApiClient {
   Future<ApiResponse> get(String path, {Map<String, dynamic>? query, bool auth = true}) =>
       _send('GET', path, query: query, auth: auth);
   Future<ApiResponse> post(String path, {Object? body, bool auth = true}) => _send('POST', path, body: body, auth: auth);
+
+  /// The body is the file itself (the face-search selfie): not JSON, not multipart.
+  Future<ApiResponse> postBytes(String path, List<int> bytes, String contentType) async =>
+      _parse(await _raw('POST', path, bytes: bytes, contentType: contentType));
   Future<ApiResponse> patch(String path, {Object? body}) => _send('PATCH', path, body: body);
   Future<ApiResponse> put(String path, {Object? body}) => _send('PUT', path, body: body);
   Future<ApiResponse> delete(String path, {Object? body}) => _send('DELETE', path, body: body);
@@ -196,6 +200,8 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? query,
     Object? body,
+    List<int>? bytes,
+    String? contentType,
     bool auth = true,
     bool retried = false,
   }) async {
@@ -204,13 +210,16 @@ class ApiClient {
     if (body != null) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
+    } else if (bytes != null) {
+      req.headers['Content-Type'] = contentType ?? 'application/octet-stream';
+      req.bodyBytes = bytes;
     }
     final token = tokens.access;
     if (auth && token != null) req.headers['Authorization'] = 'Bearer $token';
 
     http.Response res;
     try {
-      res = await http.Response.fromStream(await _http.send(req).timeout(_timeout));
+      res = await http.Response.fromStream(await _http.send(req).timeout(bytes == null ? _timeout : const Duration(seconds: 90)));
     } on TimeoutException {
       throw const ApiException(status: 0, code: 'NETWORK_ERROR', message: 'The server is taking too long. Please try again.');
     } on SocketException {
@@ -221,7 +230,7 @@ class ApiClient {
 
     if (res.statusCode == 401 && auth && !retried && tokens.hasSession && path != '/auth/refresh') {
       if (await _refresh()) {
-        return _raw(method, path, query: query, body: body, auth: auth, retried: true);
+        return _raw(method, path, query: query, body: body, bytes: bytes, contentType: contentType, auth: auth, retried: true);
       }
       // Only a rejected refresh token ends the session, not a dropped connection.
       if (!tokens.hasSession) onSessionExpired?.call();
@@ -282,6 +291,9 @@ class ApiClient {
       }
     }();
   }
+
+  /// A request to a full URL (signed media links), never with our auth header.
+  Future<http.StreamedResponse> fetchUrl(String url) => _http.send(http.Request('GET', Uri.parse(url)));
 
   /// PUT raw bytes to a pre-signed upload URL (no auth header).
   Future<void> putBytes(String url, List<int> bytes, String contentType, {Map<String, String>? headers}) async {

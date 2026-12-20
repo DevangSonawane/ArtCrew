@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/common.dart';
 import '../customer/customer_shell.dart';
+import '../galleries/shared_gallery_screen.dart';
 import '../admin/admin_kyc_screens.dart';
 import '../vendor/vendor_shell.dart';
 import 'creator_signup_screen.dart';
@@ -66,6 +67,7 @@ class AuthScreen extends StatelessWidget {
               action: 'Join as a partner',
               onTap: () => Navigator.of(context).push(fadeRoute(const PartnerAuthScreen())),
             ),
+            InlineLink(lead: 'Got a gallery link?  ', action: 'Open it', onTap: () => openPastedLink(context)),
           ]),
         ),
       ),

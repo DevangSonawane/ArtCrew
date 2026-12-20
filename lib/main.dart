@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -5,9 +7,11 @@ import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'data/api/api_client.dart';
 import 'data/push.dart';
+import 'data/transfers.dart';
 import 'screens/admin/admin_kyc_screens.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/customer_shell.dart';
+import 'screens/shared/deep_links.dart';
 import 'screens/shared/place_screen.dart';
 import 'screens/shared/push_router.dart';
 import 'screens/vendor/vendor_shell.dart';
@@ -21,6 +25,8 @@ final navKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Push.init();
+  // Downloads that finished while the app was closed are saved now.
+  unawaited(Transfers.instance.start().catchError((Object e) => debugPrint('[transfers] $e')));
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final state = AppState();
   applySystemBars();
@@ -46,6 +52,8 @@ class _ArtCrewAppState extends State<ArtCrewApp> {
     _lifecycle = AppLifecycleListener(onResume: state.appResumed, onPause: state.appPaused);
     // A tap on a notification in the tray opens what it's about.
     Push.onOpened = PushRouter.open;
+    // Family links to a shared gallery: …/g/{token}.
+    DeepLinks.listen();
     // Refresh token rejected (expired, reused, or signed out elsewhere).
     context.read<AppState>().sessionExpired.addListener(_onSessionExpired);
   }
@@ -125,7 +133,8 @@ class _StartGateState extends State<StartGate> {
           ),
         Landing.auth => const AuthScreen(),
       };
-      Navigator.of(context).pushReplacement(fadeRoute(page));
+      unawaited(Navigator.of(context).pushReplacement(fadeRoute(page)));
+      DeepLinks.appReady();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.userMessage);
     }

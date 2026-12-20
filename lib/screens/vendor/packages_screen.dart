@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api/api_client.dart' show ApiException;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
@@ -259,6 +260,9 @@ class _AddOnEditorState extends State<_AddOnEditor> {
 
   bool _busy = false;
 
+  /// Shown inside the sheet: a toast would be hidden behind it.
+  String? _error;
+
   Future<void> _save() async {
     final a = AddOn(
       id: widget.existing?.id ?? 'a${DateTime.now().millisecondsSinceEpoch}',
@@ -272,7 +276,10 @@ class _AddOnEditorState extends State<_AddOnEditor> {
       Navigator.pop(context);
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await context.read<AppState>().saveAddOn(a);
       if (!mounted) return;
@@ -280,8 +287,10 @@ class _AddOnEditorState extends State<_AddOnEditor> {
       showToast(context, widget.existing == null ? '${a.name} added' : '${a.name} updated');
     } catch (e) {
       if (!mounted) return;
-      setState(() => _busy = false);
-      showError(context, e);
+      setState(() {
+        _busy = false;
+        _error = e is ApiException ? e.userMessage : 'Something went wrong. Please try again.';
+      });
     }
   }
 
@@ -347,6 +356,10 @@ class _AddOnEditorState extends State<_AddOnEditor> {
               prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
             ),
           ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: Txt.small.copyWith(color: AppColors.danger)),
+          ],
           const SizedBox(height: 20),
           GradientButton(
             label: widget.existing == null ? 'Add to my packages' : 'Save changes',

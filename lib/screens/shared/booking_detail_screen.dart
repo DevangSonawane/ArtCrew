@@ -11,6 +11,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../customer/booking_success_screen.dart';
+import '../galleries/delivery_section.dart';
 import 'booking_sheets.dart';
 import 'call_screen.dart';
 import 'chat_screen.dart';
@@ -225,6 +226,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                           ('Collect from client', money(b.earnings!.balanceToCollect)),
                         ],
                       ),
+                    ],
+                    if (b.status == BookingStatus.confirmed || b.status == BookingStatus.completed) ...[
+                      const SizedBox(height: 16),
+                      DeliverySection(booking: b, partner: partner),
                     ],
                     const SizedBox(height: 18),
                     // Chat opens once the advance is paid and stays readable after a cancellation.

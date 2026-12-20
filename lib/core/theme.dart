@@ -186,11 +186,10 @@ ThemeData buildTheme() {
       color: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? AppColors.primary : AppColors.surface,
       ),
-      labelStyle: WidgetStateTextStyle.resolveWith(
-        (s) => Txt.body.copyWith(
-          fontSize: 14,
-          color: s.contains(WidgetState.selected) ? AppColors.onPrimary : AppColors.text,
-        ),
+      // Chips resolve only the colour by state, not a whole text style.
+      labelStyle: Txt.body.copyWith(
+        fontSize: 14,
+        color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.onPrimary : AppColors.text),
       ),
       checkmarkColor: AppColors.onPrimary,
       side: BorderSide(color: AppColors.border),

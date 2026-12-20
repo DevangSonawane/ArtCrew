@@ -71,3 +71,16 @@ Client brief from Dec 2026. Status as of 15 Dec 2026.
 - [ ] Try it on the phone, with a banner of each link type and some live partners
 - [ ] Translate the rest of the app (only server content follows the language today)
 - [ ] Backend: `GET /search` ignores `city`
+
+## Galleries, face search & albums (20 Dec 2026, GALLERY_APP_API.md)
+- [x] Delivery tracker on confirmed / completed bookings, for client and partner
+- [x] Partner: create gallery, folders (add, rename, reorder, delete), background uploads with per-file progress and retry, face status, settings, deliver, client's picks
+- [x] Client: folders, grid, full screen + video, My picks with album limit, submit, background download to the phone, family links
+- [x] Guests: `/g/{token}` without an account; also "Open a gallery link" on Welcome and Profile
+- [x] Find my photos: consent, selfie, results, withdraw, every error code
+- [x] Albums: partner versions and page order; client flip view, comments, history, approve
+- [x] The five pushes open the right screen and refresh it
+- [ ] Try it all on the phone against the live server: big uploads with the app minimised, a video, saving to the phone gallery, a selfie
+- [ ] Website: host `/.well-known/assetlinks.json` (package in.tangoproduction.artcrew + release SHA-256) and `apple-app-site-association` on the share-link domain; confirm that domain is tangoproduction.in
+- [ ] iOS: set the team and Runner.entitlements (Associated Domains) in Xcode
+- [ ] Not on the server yet: thumbnails, zip download, guest QR code

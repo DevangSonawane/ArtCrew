@@ -339,8 +339,8 @@ class ArtCrewApi {
   static Future<AddOn> createAddOn(AddOn a) async =>
       addOnFromJson((await _c.post('/partners/me/addons', body: addOnToJson(a))).map);
 
-  static Future<AddOn> updateAddOn(AddOn a) async =>
-      addOnFromJson((await _c.patch('/partners/me/addons/${a.id}', body: addOnToJson(a))).map);
+  static Future<AddOn> updateAddOn(AddOn a, {bool clearDescription = false}) async => addOnFromJson(
+      (await _c.patch('/partners/me/addons/${a.id}', body: addOnToJson(a, clearDescription: clearDescription))).map);
 
   static Future<void> deleteAddOn(String id) => _c.delete('/partners/me/addons/$id');
 

@@ -19,6 +19,7 @@ import '../../state/app_state.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/common.dart';
 import '../auth/auth_screen.dart';
+import '../shared/deep_links.dart';
 import '../vendor/kyc_screen.dart' show KycChip, KycInfoRow;
 
 // ───────────────────────── Queue ─────────────────────────
@@ -53,6 +54,7 @@ class _AdminShellState extends State<AdminShell> {
   @override
   void initState() {
     super.initState();
+    DeepLinks.signedIn();
     _reload();
   }
 

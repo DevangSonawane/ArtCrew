@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../galleries/shared_gallery_screen.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -60,6 +61,7 @@ class ProfileScreen extends StatelessWidget {
       ] else ...[
         (Icons.request_quote_outlined, 'Quote requests', () => push(const MyEnquiriesScreen())),
         (Icons.favorite_border_rounded, 'Saved', () => push(const SavedPartnersScreen())),
+        (Icons.photo_library_outlined, 'Open a gallery link', () => openPastedLink(context)),
         (Icons.location_on_outlined, 'Saved addresses', () => push(const AddressesScreen())),
         (Icons.tune_rounded, 'Preferences', () => push(const PreferencesScreen())),
       ],

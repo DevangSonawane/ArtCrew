@@ -16,10 +16,13 @@ import '../data/discovery.dart';
 import '../data/enquiries.dart';
 import '../data/payouts.dart';
 import '../data/kyc.dart';
+import '../data/media_cache.dart';
 import '../data/models.dart';
 import '../data/order_store.dart';
 import '../data/payment_gateway.dart';
 import '../data/push.dart';
+import '../data/uploads.dart';
+import 'gallery_state.dart';
 
 /// Where the app should open after start-up.
 enum Landing { auth, customer, partner, admin }
@@ -42,6 +45,7 @@ class AppState extends ChangeNotifier {
     if (type.startsWith('booking_') || type == 'shoot_reminder' || type.startsWith('review_') || type == 'refund_processed' || type.isEmpty) {
       unawaited(loadBookings().catchError((_) {}));
     }
+    if (type.startsWith('gallery_') || type.startsWith('selection_') || type.startsWith('album_')) galleryRev.value++;
     if (role == Role.vendor && (type.startsWith('kyc_') || type.isEmpty)) unawaited(loadKyc().catchError((_) {}));
     if (type.startsWith('enquiry_') || type.startsWith('quotation_') || type == 'followup_due' || type == 'booking_confirmed' || type.isEmpty) {
       unawaited(loadEnquiries().catchError((_) {}));
@@ -158,6 +162,7 @@ class AppState extends ChangeNotifier {
       unawaited(loadBookings());
       unawaited(loadEnquiries());
       unawaited(loadKyc().catchError((_) {}));
+      unawaited(UploadQueue.instance.restore(r.user.id));
       await loadMyPartner();
     } else {
       role = Role.customer;
@@ -256,6 +261,10 @@ class AppState extends ChangeNotifier {
   void _clear() {
     unawaited(Push.disable());
     _clearComms();
+    unawaited(UploadQueue.instance.signOut());
+    unawaited(MediaCache.clear());
+    PickController.forgetAll();
+    faceSearchOff.value = false;
     role = null;
     user = null;
     partnerId = null;
@@ -571,7 +580,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<AddOn> saveAddOn(AddOn a) async {
-    final saved = _isMine(a.id, myAddOns) ? await ArtCrewApi.updateAddOn(a) : await ArtCrewApi.createAddOn(a);
+    final old = myAddOns.where((x) => x.id == a.id).firstOrNull;
+    final saved = _isMine(a.id, myAddOns)
+        ? await ArtCrewApi.updateAddOn(a, clearDescription: a.description.isEmpty && (old?.description.isNotEmpty ?? false))
+        : await ArtCrewApi.createAddOn(a);
     final list = [...myAddOns];
     final i = list.indexWhere((x) => x.id == a.id);
     i >= 0 ? list[i] = saved : list.add(saved);
@@ -1587,6 +1599,7 @@ class AppState extends ChangeNotifier {
   void appResumed() {
     if (role == null || isStaff) return;
     startLive();
+    UploadQueue.instance.resume();
     unawaited(loadNotifications().catchError((_) {}));
     unawaited(loadThreads().catchError((_) {}));
   }
