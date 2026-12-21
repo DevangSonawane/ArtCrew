@@ -19,14 +19,16 @@ Map<String, dynamic> _map(dynamic v) => v is Map ? v.map((k, v) => MapEntry('$k'
 
 /// Server `type` → the icon family used in the list and the banner.
 NotifKind notifKindOf(String? type) => switch (type) {
-      'booking_paid' || 'refund_processed' => NotifKind.payment,
+      'booking_paid' || 'refund_initiated' || 'refund_processed' || 'payout_sent' => NotifKind.payment,
       'shoot_reminder' => NotifKind.reminder,
-      'review_request' || 'review_received' => NotifKind.review,
+      'review_request' || 'review_received' || 'review_reply' => NotifKind.review,
+      'shortlist_vote' => NotifKind.shortlist,
       'kyc_approved' || 'kyc_rejected' => NotifKind.kyc,
       'message' || 'chat' || 'chat_message' => NotifKind.message,
       'followup_due' => NotifKind.reminder,
       _ when type != null && (type.startsWith('gallery_') || type.startsWith('selection_') || type.startsWith('album_')) => NotifKind.gallery,
       _ when type != null && (type.startsWith('enquiry_') || type.startsWith('quotation_')) => NotifKind.enquiry,
+      _ when type != null && (type.startsWith('ticket_') || type.startsWith('dispute_')) => NotifKind.support,
       _ => NotifKind.booking,
     };
 
@@ -69,12 +71,20 @@ class ChatPeer {
   const ChatPeer({required this.id, this.partnerId, required this.name, this.avatar, this.role = ''});
 }
 
-/// One chat: one per paid booking.
+enum ChatKind { booking, enquiry }
+
+/// One chat: either a paid booking or an enquiry before booking.
 class ChatThread {
   final String id;
+  final ChatKind kind;
   final String bookingId;
   final String bookingCode;
   final BookingStatus bookingStatus;
+  final String enquiryId;
+  final String enquiryCode;
+  final String enquiryStatus;
+  final String enquiryShootType;
+  final String? enquiryBookingId;
   final List<DateTime> dates;
   final ChatPeer other;
   String? lastPreview;
@@ -90,9 +100,15 @@ class ChatThread {
 
   ChatThread({
     required this.id,
-    required this.bookingId,
-    required this.bookingCode,
-    required this.bookingStatus,
+    this.kind = ChatKind.booking,
+    this.bookingId = '',
+    this.bookingCode = '',
+    this.bookingStatus = BookingStatus.confirmed,
+    this.enquiryId = '',
+    this.enquiryCode = '',
+    this.enquiryStatus = '',
+    this.enquiryShootType = '',
+    this.enquiryBookingId,
     required this.dates,
     required this.other,
     this.lastPreview,
@@ -103,13 +119,24 @@ class ChatThread {
     this.otherReadAt,
   });
 
-  /// Calls work for upcoming bookings only.
-  bool get canCall => bookingStatus == BookingStatus.pending || bookingStatus == BookingStatus.confirmed;
+  bool get isEnquiry => kind == ChatKind.enquiry;
+  bool get isBooking => kind == ChatKind.booking;
 
-  String get subtitle => [
-        bookingCode,
-        if (dates.isNotEmpty) dates.map((d) => '${d.day}/${d.month}').join(', '),
+  /// Calls work for upcoming booking chats only (not enquiry chats).
+  bool get canCall => !isEnquiry && (bookingStatus == BookingStatus.pending || bookingStatus == BookingStatus.confirmed);
+
+  String get subtitle {
+    if (isEnquiry) {
+      return [
+        if (enquiryCode.isNotEmpty) 'Enquiry $enquiryCode' else 'Enquiry',
+        if (enquiryShootType.isNotEmpty) enquiryShootType,
       ].join(' · ');
+    }
+    return [
+      bookingCode,
+      if (dates.isNotEmpty) dates.map((d) => '${d.day}/${d.month}').join(', '),
+    ].join(' · ');
+  }
 }
 
 BookingStatus _bookingStatus(String? s) => switch (s) {
@@ -123,15 +150,24 @@ BookingStatus _bookingStatus(String? s) => switch (s) {
 
 ChatThread chatThreadFromJson(Map<String, dynamic> j) {
   final b = _map(j['booking']);
+  final e = _map(j['enquiry']);
+  final isEnquiry = j['kind'] == 'enquiry' || (b.isEmpty && e.isNotEmpty);
   final o = _map(j['other']);
   final last = _map(j['last_message']);
+  final dateSrc = isEnquiry ? e : b;
   return ChatThread(
     id: _s(j['id']),
+    kind: isEnquiry ? ChatKind.enquiry : ChatKind.booking,
     bookingId: _s(b['id'] ?? j['booking_id']),
     bookingCode: _s(b['code']),
     bookingStatus: _bookingStatus(_sn(b['status'])),
+    enquiryId: _s(e['id'] ?? j['enquiry_id']),
+    enquiryCode: _s(e['code']),
+    enquiryStatus: _s(e['status']),
+    enquiryShootType: _s(e['shoot_type']),
+    enquiryBookingId: _sn(e['booking_id']),
     dates: [
-      for (final d in (b['dates'] as List? ?? const []))
+      for (final d in (dateSrc['dates'] as List? ?? const []))
         if (DateTime.tryParse('$d') case final x?) DateTime(x.year, x.month, x.day),
     ]..sort(),
     other: ChatPeer(

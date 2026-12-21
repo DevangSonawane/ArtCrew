@@ -39,8 +39,7 @@
             </intent-filter>
             <!-- Links are read by app_links (lib/data/deep_links.dart), not by Flutter's own router. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
-            <!-- Shared galleries: https://…/g/{token}. Opens the app directly once
-                 /.well-known/assetlinks.json is hosted on these domains. -->
+            <!-- Shared galleries & shortlists: https://…/g/{token}, /s/{code}. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -49,13 +48,16 @@
                 <data android:host="tangoproduction.in"/>
                 <data android:host="www.tangoproduction.in"/>
                 <data android:pathPrefix="/g/"/>
+                <data android:pathPrefix="/s/"/>
+                <data android:pathPrefix="/api/v1/public/shortlists/"/>
             </intent-filter>
-            <!-- artcrew://g/{token}: works without any hosting. -->
+            <!-- artcrew://g/{token} and artcrew://s/{code}: works without any hosting. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="artcrew" android:host="g"/>
+                <data android:scheme="artcrew" android:host="s"/>
             </intent-filter>
         </activity>
         <!-- Runs gallery transfers as a data-sync foreground service. -->
@@ -78,6 +80,22 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="http"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="tel"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="mailto"/>
         </intent>
     </queries>
 </manifest>

@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../shared/booking_detail_screen.dart';
 import '../shared/booking_sheets.dart';
+import '../shared/chat_screen.dart';
 import 'enquiry_widgets.dart';
 import 'quotation_screen.dart';
 
@@ -254,6 +255,17 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
                     const SizedBox(height: 10),
                     ActionRow(Icons.event_available_rounded, 'View booking', onTap: () => open(BookingDetailScreen(bookingId: e.bookingId!))),
                   ],
+                  const SizedBox(height: 10),
+                  ActionRow(
+                    Icons.chat_bubble_outline_rounded,
+                    'Chat with ${p?.name ?? 'partner'}',
+                    busy: _busy,
+                    onTap: () async {
+                      setState(() => _busy = true);
+                      await openEnquiryChat(context, e.id);
+                      if (mounted) setState(() => _busy = false);
+                    },
+                  ),
                   const SizedBox(height: 18),
                   KvSection(title: 'Your request', rows: _requestRows(e)),
                   if (e.details.isNotEmpty) ...[

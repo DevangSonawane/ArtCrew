@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../shared/booking_detail_screen.dart';
 import '../shared/booking_sheets.dart';
+import '../shared/chat_screen.dart';
 import 'client_enquiries_screens.dart' show enquiryRequestRows;
 import 'enquiry_widgets.dart';
 import 'quotation_editor_screen.dart';
@@ -397,6 +398,18 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                     ),
                   ]),
                   if (_statusNote(e) case final n?) ...[const SizedBox(height: 14), Text(n, style: Txt.bodyMuted)],
+                  const SizedBox(height: 12),
+                  ActionRow(
+                    Icons.chat_bubble_outline_rounded,
+                    'Chat with $name',
+                    busy: _busy == 'chat',
+                    onTap: () async {
+                      if (_busy != null) return;
+                      setState(() => _busy = 'chat');
+                      await openEnquiryChat(context, e.id);
+                      if (mounted) setState(() => _busy = null);
+                    },
+                  ),
                   const SizedBox(height: 18),
                   Text('Stage', style: Txt.h3),
                   const SizedBox(height: 8),

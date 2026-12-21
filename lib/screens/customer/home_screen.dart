@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/discovery_widgets.dart';
+import '../auth/auth_screen.dart';
 import '../shared/booking_detail_screen.dart';
 import '../shared/notifications_screen.dart';
 import '../shared/place_screen.dart';
@@ -164,6 +165,12 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
           ],
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
+              child: _PartnerCta(),
+            ),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: 120)),
         ],
       ),
@@ -302,6 +309,71 @@ class _UpcomingRow extends StatelessWidget {
             Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Small, quiet entry point for creators/partners from the customer home.
+class _PartnerCta extends StatelessWidget {
+  const _PartnerCta();
+
+  @override
+  Widget build(BuildContext context) {
+    void openPartner({bool login = false}) {
+      Navigator.of(context).push(
+        fadeRoute(login ? const LoginScreen(role: Role.vendor) : const SignupRoleScreen(partner: true)),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.accentSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(Icons.storefront_outlined, size: 18, color: AppColors.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Are you a photographer, studio or creator?', style: Txt.h3.copyWith(fontSize: 13)),
+                const SizedBox(height: 4),
+                Text('List your work and get bookings on Art Crew.', style: Txt.small),
+                const SizedBox(height: 10),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Pressable(
+                      onTap: () => openPartner(),
+                      child: Text('Join as partner', style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700)),
+                    ),
+                    Text('·', style: Txt.small),
+                    Pressable(
+                      onTap: () => openPartner(login: true),
+                      child: Text('Partner login', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

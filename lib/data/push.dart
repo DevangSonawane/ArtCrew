@@ -115,7 +115,11 @@ class Push {
     onForeground?.call(AppNotification(
       id: data['notification_id'] ?? m.messageId ?? DateTime.now().microsecondsSinceEpoch.toString(),
       type: type,
-      kind: data['screen'] == 'chat' ? NotifKind.message : notifKindOf(type),
+      kind: data['screen'] == 'chat'
+          ? NotifKind.message
+          : (data['screen'] == 'ticket' || data['screen'] == 'dispute')
+              ? NotifKind.support
+              : notifKindOf(type),
       title: title ?? 'Art Crew',
       body: body,
       data: data,

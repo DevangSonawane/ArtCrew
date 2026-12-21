@@ -29,15 +29,52 @@ extension VendorTypeX on VendorType {
 /// `pending`: paid, waiting for the partner. See API phase 3.
 enum BookingStatus { held, expired, pending, confirmed, completed, cancelled }
 
-enum NotifKind { booking, payment, reminder, message, offer, review, kyc, enquiry, gallery }
+enum NotifKind { booking, payment, reminder, message, offer, review, kyc, enquiry, gallery, support, shortlist }
+
+class ReviewReply {
+  final String text;
+  final DateTime? at;
+  final DateTime? editedAt;
+  const ReviewReply({required this.text, this.at, this.editedAt});
+
+  bool get isEdited => editedAt != null;
+}
 
 class Review {
+  final String id;
   final String name;
   final String? avatar;
   final double rating;
   final String text;
   final String when;
-  const Review(this.name, this.avatar, this.rating, this.text, this.when);
+  final ReviewReply? reply;
+  final bool canEditReply;
+  const Review(
+    this.name,
+    this.avatar,
+    this.rating,
+    this.text,
+    this.when, {
+    this.id = '',
+    this.reply,
+    this.canEditReply = false,
+  });
+
+  Review copyWith({
+    ReviewReply? reply,
+    bool clearReply = false,
+    bool? canEditReply,
+  }) =>
+      Review(
+        name,
+        avatar,
+        rating,
+        text,
+        when,
+        id: id,
+        reply: clearReply ? null : (reply ?? this.reply),
+        canEditReply: canEditReply ?? this.canEditReply,
+      );
 }
 
 class Vendor {
@@ -602,6 +639,8 @@ class AppNotification {
     NotifKind.kyc => Icons.verified_user_rounded,
     NotifKind.enquiry => Icons.request_quote_rounded,
     NotifKind.gallery => Icons.photo_library_rounded,
+    NotifKind.support => Icons.support_agent_rounded,
+    NotifKind.shortlist => Icons.playlist_add_check_rounded,
   };
 
   /// Monochrome on purpose: icons carry the meaning, colour stays on-brand.
@@ -641,6 +680,8 @@ class AppUser {
   });
 
   bool get isPartner => role == 'vendor_owner' || role == 'vendor_member';
+  bool get isVendorOwner => role == 'vendor_owner';
+  bool get isVendorMember => role == 'vendor_member';
 
   /// Art Crew staff who can open the KYC review queue.
   bool get isStaff => role == 'admin' || role == 'support';
@@ -750,5 +791,12 @@ class AuthConfig {
   final bool otpRequired;
   final bool otpAvailable;
   final bool google;
-  const AuthConfig({this.passwordLogin = true, this.otpRequired = false, this.otpAvailable = false, this.google = false});
+  final bool apple;
+  const AuthConfig({
+    this.passwordLogin = true,
+    this.otpRequired = false,
+    this.otpAvailable = false,
+    this.google = false,
+    this.apple = false,
+  });
 }

@@ -101,6 +101,7 @@ AuthConfig authConfigFromJson(Map<String, dynamic> j) => AuthConfig(
       otpRequired: _bool(j, const ['signup_phone_otp_required', 'otp_required']),
       otpAvailable: _bool(j, const ['phone_otp_available', 'otp_available']),
       google: _bool(j, const ['google_sign_in', 'google']),
+      apple: _bool(j, const ['apple_sign_in', 'apple']),
     );
 
 Address addressFromJson(Map<String, dynamic> j) => Address(
@@ -278,6 +279,17 @@ Map<String, dynamic> addOnToJson(AddOn a, {bool clearDescription = false}) => {
       'kind': a.kind.name,
     };
 
+ReviewReply? reviewReplyFromJson(dynamic v) {
+  if (v is! Map) return null;
+  final text = _str(v, const ['text']);
+  if (text.isEmpty) return null;
+  return ReviewReply(
+    text: text,
+    at: _date(v['at']),
+    editedAt: _date(v['edited_at']),
+  );
+}
+
 Review reviewFromJson(Map<String, dynamic> j) {
   final author = _map(j['user'] ?? j['client'] ?? j['customer'] ?? j['author']);
   return Review(
@@ -286,6 +298,9 @@ Review reviewFromJson(Map<String, dynamic> j) {
     _double(j, const ['rating', 'stars']),
     _str(j, const ['text', 'comment', 'body']),
     _str(j, const ['when', 'created_at']).split('T').first,
+    id: _str(j, const ['id', 'review_id']),
+    reply: reviewReplyFromJson(j['reply']),
+    canEditReply: _bool(j, const ['can_edit_reply']),
   );
 }
 

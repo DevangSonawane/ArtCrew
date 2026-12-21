@@ -178,11 +178,21 @@ class ApiClient {
   Future<ApiResponse> put(String path, {Object? body}) => _send('PUT', path, body: body);
   Future<ApiResponse> delete(String path, {Object? body}) => _send('DELETE', path, body: body);
 
-  /// A binary response (the invoice PDF). Errors are the usual JSON envelope.
-  Future<Uint8List> getBytes(String path) async {
-    final res = await _raw('GET', path);
+  /// A binary response (PDF / Excel). Errors are the usual JSON envelope.
+  Future<Uint8List> getBytes(String path, {Map<String, dynamic>? query}) async =>
+      (await getFile(path, query: query)).bytes;
+
+  /// Binary download plus optional filename from `Content-Disposition`.
+  Future<({Uint8List bytes, String? filename})> getFile(String path, {Map<String, dynamic>? query}) async {
+    final res = await _raw('GET', path, query: query);
     if (res.statusCode < 200 || res.statusCode >= 300) _parse(res); // throws
-    return res.bodyBytes;
+    final cd = res.headers['content-disposition'];
+    String? name;
+    if (cd != null) {
+      final m = RegExp(r'filename="?([^";]+)"?', caseSensitive: false).firstMatch(cd);
+      name = m?.group(1)?.trim();
+    }
+    return (bytes: res.bodyBytes, filename: name);
   }
 
   Future<ApiResponse> _send(

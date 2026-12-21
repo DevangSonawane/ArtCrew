@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/api_client.dart';
+import '../data/api/apple_auth.dart';
 import '../data/api/art_crew_api.dart';
 import '../data/api/live_socket.dart';
 import '../data/api/google_auth.dart';
@@ -15,12 +16,15 @@ import '../data/comms.dart';
 import '../data/discovery.dart';
 import '../data/enquiries.dart';
 import '../data/payouts.dart';
+import '../data/payments.dart';
 import '../data/kyc.dart';
 import '../data/media_cache.dart';
 import '../data/models.dart';
 import '../data/order_store.dart';
 import '../data/payment_gateway.dart';
 import '../data/push.dart';
+import '../data/shortlists.dart';
+import '../data/support.dart';
 import '../data/uploads.dart';
 import 'gallery_state.dart';
 
@@ -39,23 +43,60 @@ class AppState extends ChangeNotifier {
 
   // ───────────────────────── Push notifications ─────────────────────────
 
-  /// A push or live event usually means a booking, payment or KYC changed.
-  void _refreshFor(String type) {
+  /// A push or live event usually means a booking, payment, KYC or support ticket changed.
+  void _refreshFor(String type, {Map<String, String> data = const {}}) {
     if (role == null) return;
-    if (type.startsWith('booking_') || type == 'shoot_reminder' || type.startsWith('review_') || type == 'refund_processed' || type.isEmpty) {
+    if (type.startsWith('booking_') ||
+        type == 'shoot_reminder' ||
+        type.startsWith('review_') ||
+        type == 'refund_initiated' ||
+        type == 'refund_processed' ||
+        type.isEmpty) {
       unawaited(loadBookings().catchError((_) {}));
+    }
+    if (type == 'refund_initiated' || type == 'refund_processed' || type == 'booking_paid' || type.isEmpty) {
+      paymentsRev.value++;
+    }
+    if (type == 'payout_sent' || type == 'booking_completed' || type == 'booking_paid' || type.isEmpty) {
+      payoutsRev.value++;
+    }
+    if (type == 'review_reply' || type == 'review_received' || type.isEmpty) {
+      reviewsRev.value++;
+    }
+    if (type == 'shortlist_vote' || type.isEmpty) {
+      shortlistsRev.value++;
+      if (role == Role.customer) unawaited(loadShortlists().catchError((_) {}));
     }
     if (type.startsWith('gallery_') || type.startsWith('selection_') || type.startsWith('album_')) galleryRev.value++;
     if (role == Role.vendor && (type.startsWith('kyc_') || type.isEmpty)) unawaited(loadKyc().catchError((_) {}));
     if (type.startsWith('enquiry_') || type.startsWith('quotation_') || type == 'followup_due' || type == 'booking_confirmed' || type.isEmpty) {
       unawaited(loadEnquiries().catchError((_) {}));
     }
+    if (type.startsWith('ticket_') || data['screen'] == 'ticket' || type.isEmpty) {
+      final tid = data['ticket_id'];
+      if (openTicketId != null && (tid == null || tid.isEmpty || tid == openTicketId)) {
+        unawaited(refreshTicket(openTicketId!).catchError((_) {}));
+      }
+      unawaited(loadTickets().catchError((_) {}));
+    }
+    if (type.startsWith('dispute_') || data['screen'] == 'dispute' || type.isEmpty) {
+      final did = data['dispute_id'];
+      if (openDisputeId != null && (did == null || did.isEmpty || did == openDisputeId)) {
+        unawaited(refreshDispute(openDisputeId!).catchError((_) {}));
+      }
+      unawaited(loadDisputes().catchError((_) {}));
+      if (type == 'dispute_closed') {
+        paymentsRev.value++;
+        final bid = data['booking_id'];
+        if (bid != null && bid.isNotEmpty) unawaited(refreshBooking(bid).then<void>((_) {}, onError: (_) {}));
+      }
+    }
   }
 
   /// FCM message while the app is open. Bell items also arrive on the live
   /// socket, so the banner is shown once (deduplicated by notification id).
   void _onPushForeground(AppNotification n) {
-    _refreshFor(n.type);
+    _refreshFor(n.type, data: n.data);
     final chat = n.data['screen'] == 'chat';
     if (chat) {
       final tid = n.data['thread_id'];
@@ -95,6 +136,7 @@ class AppState extends ChangeNotifier {
 
   String? get userAvatar => user?.avatar;
   bool get googleEnabled => authConfig.google && GoogleAuth.configured;
+  bool get appleEnabled => authConfig.apple && AppleAuth.isSupported;
 
   /// Reads the stored session and the server's sign-in options.
   Future<Landing> bootstrap() async {
@@ -132,6 +174,9 @@ class AppState extends ChangeNotifier {
   /// Art Crew staff (admin, support) open the KYC review queue.
   bool get isStaff => user?.isStaff ?? false;
 
+  /// Only vendor owners (not team members) see partner money/earnings/payouts.
+  bool get isVendorOwner => role == Role.vendor && (user?.isVendorOwner ?? false);
+
   /// Only admins may approve or reject; support can look.
   bool get isAdmin => user?.role == 'admin';
 
@@ -148,6 +193,8 @@ class AppState extends ChangeNotifier {
       startLive();
       unawaited(loadNotifications().catchError((_) {}));
       unawaited(loadThreads().catchError((_) {}));
+      unawaited(loadTickets().catchError((_) {}));
+      unawaited(loadDisputes().catchError((_) {}));
     }
     if (r.user.isStaff) {
       // Staff accounts have no client or partner data to load.
@@ -229,6 +276,20 @@ class AppState extends ChangeNotifier {
     return _landing;
   }
 
+  /// Continue with Apple. Returns null when the user canceled.
+  Future<Landing?> signInWithApple({VendorType? partnerType}) async {
+    final cred = await AppleAuth.signIn();
+    if (cred == null) return null;
+    final (r, _) = await ArtCrewApi.apple(
+      identityToken: cred.identityToken,
+      nonce: cred.rawNonce,
+      name: cred.name,
+      partnerType: partnerType,
+    );
+    await _signedIn(r);
+    return _landing;
+  }
+
   Future<void> logout({bool allDevices = false}) async {
     // This phone stops getting the account's pushes. The server also drops
     // the session's token on logout; this covers a token it doesn't know.
@@ -291,6 +352,9 @@ class AppState extends ChangeNotifier {
     enquiriesLoaded = false;
     loadingEnquiries = false;
     enquiriesError = null;
+    _clearTickets();
+    _clearDisputes();
+    _clearShortlists();
     banner.value = null;
     notifyListeners();
   }
@@ -309,6 +373,7 @@ class AppState extends ChangeNotifier {
     Map<DateTime, String?> blocks = const {},
     List<Booking> bookings = const [],
     List<Enquiry> enquiries = const [],
+    List<SupportTicket> tickets = const [],
     KycStatus? kyc,
     HomeFeed? home,
   }) {
@@ -329,6 +394,13 @@ class AppState extends ChangeNotifier {
     bookingsLoaded = true;
     _enquiries = [...enquiries];
     enquiriesLoaded = true;
+    _tickets
+      ..clear()
+      ..addAll(tickets);
+    for (final t in tickets) {
+      if (t.messages.isNotEmpty) _ticketDetails[t.id] = t;
+    }
+    ticketsLoaded = true;
     if (kyc != null) {
       this.kyc = kyc;
       kycLoaded = true;
@@ -1039,8 +1111,43 @@ class AppState extends ChangeNotifier {
   }
 
   Future<Uint8List> invoice(Booking b) => ArtCrewApi.invoice(b.id);
+  final paymentsRev = ValueNotifier<int>(0);
+  final payoutsRev = ValueNotifier<int>(0);
+
   Future<MonthEarnings> earnings(DateTime month) => ArtCrewApi.earnings(month);
+  Future<PartnerEarningsSummary> earningsSummary() => ArtCrewApi.earningsSummary();
+  Future<PartnerTransactionPage> partnerTransactions({
+    PartnerPayoutStatus? payoutStatus,
+    DateTime? from,
+    DateTime? to,
+    int page = 1,
+  }) =>
+      ArtCrewApi.partnerTransactions(payoutStatus: payoutStatus, from: from, to: to, page: page);
   Future<PartnerPayouts> payouts({int page = 1}) => ArtCrewApi.payouts(page: page);
+  Future<PayoutDetail> payoutDetail(String id) => ArtCrewApi.payoutDetail(id);
+  Future<MonthlyStatement> monthlyStatementJson(String month) => ArtCrewApi.monthlyStatementJson(month);
+  Future<({Uint8List bytes, String? filename})> monthlyStatementFile(String month, {required String format}) =>
+      ArtCrewApi.monthlyStatementFile(month, format: format);
+
+  Future<ClientPaymentsSummary> clientPaymentsSummary() => ArtCrewApi.clientPaymentsSummary();
+  Future<ClientPaymentsPage> clientPayments({
+    PaymentKind? kind,
+    String? status,
+    DateTime? from,
+    DateTime? to,
+    int page = 1,
+  }) =>
+      ArtCrewApi.clientPayments(kind: kind, status: status, from: from, to: to, page: page);
+  Future<ClientPaymentsPage> clientRefunds({
+    String? status,
+    DateTime? from,
+    DateTime? to,
+    int page = 1,
+  }) =>
+      ArtCrewApi.clientRefunds(status: status, from: from, to: to, page: page);
+  Future<ClientPaymentItem> clientPayment(String id) => ArtCrewApi.clientPayment(id);
+  Future<({Uint8List bytes, String? filename})> paymentReceipt(String id, {String? receiptUrl}) =>
+      ArtCrewApi.paymentReceipt(id, receiptUrl: receiptUrl);
 
   // ───────────────────────── Enquiries & quotations ─────────────────────────
   // Clients: their requests (GET /me/enquiries). Partners: the inbox
@@ -1359,7 +1466,8 @@ class AppState extends ChangeNotifier {
   ChatLog logFor(String threadId) => _logs.putIfAbsent(threadId, ChatLog.new);
 
   ChatThread? threadById(String id) => _threads.where((t) => t.id == id).firstOrNull;
-  ChatThread? threadForBooking(String bookingId) => _threads.where((t) => t.bookingId == bookingId).firstOrNull;
+  ChatThread? threadForBooking(String bookingId) => _threads.where((t) => !t.isEnquiry && t.bookingId == bookingId).firstOrNull;
+  ChatThread? threadForEnquiry(String enquiryId) => _threads.where((t) => t.isEnquiry && t.enquiryId == enquiryId).firstOrNull;
 
   Future<void> loadThreads({bool more = false}) async {
     if (role == null || isStaff) return;
@@ -1393,6 +1501,9 @@ class AppState extends ChangeNotifier {
 
   /// The "Chat" button on a booking. 409 CHAT_NOT_AVAILABLE before payment.
   Future<ChatThread> openBookingChat(String bookingId) async => _upsertThread(await ArtCrewApi.bookingThread(bookingId));
+
+  /// The "Chat" button on an enquiry (before booking).
+  Future<ChatThread> openEnquiryChat(String enquiryId) async => _upsertThread(await ArtCrewApi.enquiryThread(enquiryId));
 
   /// One chat header, e.g. when a push opens a chat that isn't loaded.
   Future<ChatThread> loadThread(String id) async => _upsertThread(await ArtCrewApi.thread(id));
@@ -1602,6 +1713,12 @@ class AppState extends ChangeNotifier {
     UploadQueue.instance.resume();
     unawaited(loadNotifications().catchError((_) {}));
     unawaited(loadThreads().catchError((_) {}));
+    unawaited(loadTickets().catchError((_) {}));
+    if (openTicketId != null) unawaited(refreshTicket(openTicketId!).catchError((_) {}));
+    unawaited(loadDisputes().catchError((_) {}));
+    if (openDisputeId != null) unawaited(refreshDispute(openDisputeId!).catchError((_) {}));
+    paymentsRev.value++;
+    payoutsRev.value++;
   }
 
   /// App in the background: pushes take over.
@@ -1612,8 +1729,16 @@ class AppState extends ChangeNotifier {
     if (_reconnects++ == 0) return; // the first connect follows a fresh load
     unawaited(loadNotifications().catchError((_) {}));
     unawaited(loadThreads().catchError((_) {}));
+    unawaited(loadTickets().catchError((_) {}));
     final open = openThreadId;
     if (open != null) unawaited(loadMessages(open).catchError((_) {}));
+    final openT = openTicketId;
+    if (openT != null) unawaited(refreshTicket(openT).catchError((_) {}));
+    unawaited(loadDisputes().catchError((_) {}));
+    final openD = openDisputeId;
+    if (openD != null) unawaited(refreshDispute(openD).catchError((_) {}));
+    paymentsRev.value++;
+    payoutsRev.value++;
   }
 
   int _reconnects = 0;
@@ -1640,7 +1765,7 @@ class AppState extends ChangeNotifier {
           _notifications.insert(0, n);
           if (!n.read) unreadNotifications++;
         }
-        _refreshFor(n.type);
+        _refreshFor(n.type, data: n.data);
         _banner(n);
         notifyListeners();
     }
@@ -1733,6 +1858,406 @@ class AppState extends ChangeNotifier {
   void hideBanner() {
     _bannerTimer?.cancel();
     banner.value = null;
+  }
+
+  // ───────────────────────── Help & Support ─────────────────────────
+
+  final List<SupportTicket> _tickets = [];
+  List<SupportTicket> get tickets => List.unmodifiable(_tickets);
+
+  final Map<String, SupportTicket> _ticketDetails = {};
+
+  bool ticketsLoaded = false;
+  bool ticketsLoading = false;
+  String? ticketsError;
+  int _ticketPage = 0;
+  int _ticketPages = 1;
+  bool get ticketsHasMore => _ticketPage < _ticketPages;
+  TicketStatus? ticketsStatusFilter;
+
+  /// Ticket detail currently on screen; live/push updates refresh it in place.
+  String? openTicketId;
+
+  int get unreadTickets => _tickets.where((t) => t.unread).length;
+
+  SupportTicket? ticketById(String id) => _ticketDetails[id] ?? _tickets.where((t) => t.id == id).firstOrNull;
+
+  void ticketOpened(String id) {
+    openTicketId = id;
+  }
+
+  void ticketClosed(String id) {
+    if (openTicketId == id) openTicketId = null;
+  }
+
+  Future<void> loadTickets({bool more = false, TicketStatus? status, bool clearFilter = false}) async {
+    if (role == null || isStaff) return;
+    if (clearFilter) {
+      if (ticketsStatusFilter != null) {
+        ticketsStatusFilter = null;
+        more = false;
+        _tickets.clear();
+        ticketsLoaded = false;
+      }
+    } else if (status != null && status != ticketsStatusFilter) {
+      ticketsStatusFilter = status;
+      more = false;
+      _tickets.clear();
+      ticketsLoaded = false;
+    }
+    if (more && (ticketsLoading || !ticketsHasMore)) return;
+    ticketsLoading = true;
+    notifyListeners();
+    try {
+      final r = await ArtCrewApi.myTickets(status: ticketsStatusFilter, page: more ? _ticketPage + 1 : 1);
+      if (!more) _tickets.clear();
+      for (final t in r.items) {
+        _upsertTicket(t, notify: false);
+      }
+      _sortTickets();
+      _ticketPage = r.page;
+      _ticketPages = r.totalPages;
+      ticketsLoaded = true;
+      ticketsError = null;
+    } on ApiException catch (e) {
+      ticketsError = e.userMessage;
+      rethrow;
+    } finally {
+      ticketsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// `GET /tickets/{id}` (also marks support replies as read).
+  Future<SupportTicket> loadTicket(String id) async {
+    final t = await ArtCrewApi.ticket(id);
+    _upsertTicket(t, detail: true);
+    return t;
+  }
+
+  Future<void> refreshTicket(String id) async {
+    await loadTicket(id);
+  }
+
+  Future<SupportTicket> createTicket({
+    required TicketCategory category,
+    required String subject,
+    required String description,
+    String? bookingId,
+    List<({List<int> bytes, String contentType})> attachments = const [],
+  }) async {
+    final keys = attachments.isEmpty ? const <String>[] : await ArtCrewApi.uploadTicketAttachments(attachments);
+    final t = await ArtCrewApi.createTicket(
+      category: category,
+      subject: subject,
+      description: description,
+      bookingId: bookingId,
+      attachments: keys,
+    );
+    _upsertTicket(t, detail: true);
+    return t;
+  }
+
+  Future<SupportTicket> replyTicket(
+    String id, {
+    String? body,
+    List<({List<int> bytes, String contentType})> attachments = const [],
+  }) async {
+    final keys = attachments.isEmpty ? const <String>[] : await ArtCrewApi.uploadTicketAttachments(attachments);
+    final t = await ArtCrewApi.replyTicket(id, body: body, attachments: keys);
+    _upsertTicket(t, detail: true);
+    return t;
+  }
+
+  Future<SupportTicket> closeTicket(String id) async {
+    final t = await ArtCrewApi.closeTicket(id);
+    _upsertTicket(t, detail: true);
+    return t;
+  }
+
+  Future<SupportTicket> reopenTicket(String id, {String? reason}) async {
+    final t = await ArtCrewApi.reopenTicket(id, reason: reason);
+    _upsertTicket(t, detail: true);
+    return t;
+  }
+
+  Future<SupportTicket> rateTicket(String id, {required int rating, String? comment}) async {
+    final t = await ArtCrewApi.rateTicket(id, rating: rating, comment: comment);
+    _upsertTicket(t, detail: true);
+    return t;
+  }
+
+  void _upsertTicket(SupportTicket t, {bool detail = false, bool notify = true}) {
+    if (detail) {
+      _ticketDetails[t.id] = t;
+    }
+    final summary = t.copyWith(unread: detail ? false : t.unread);
+    final i = _tickets.indexWhere((x) => x.id == t.id);
+    if (i >= 0) {
+      _tickets[i] = summary;
+    } else if (ticketsStatusFilter == null || ticketsStatusFilter == summary.status) {
+      _tickets.add(summary);
+    }
+    if (notify) {
+      _sortTickets();
+      notifyListeners();
+    }
+  }
+
+  void _sortTickets() => _tickets.sort((a, b) => b.activityAt.compareTo(a.activityAt));
+
+  void _clearTickets() {
+    _tickets.clear();
+    _ticketDetails.clear();
+    ticketsLoaded = false;
+    ticketsLoading = false;
+    ticketsError = null;
+    _ticketPage = 0;
+    _ticketPages = 1;
+    ticketsStatusFilter = null;
+    openTicketId = null;
+  }
+
+  // ───────────────────────── Disputes (SUPPORT_APP_API.md §8) ─────────────────────────
+
+  final List<BookingDispute> _disputes = [];
+  List<BookingDispute> get disputes => List.unmodifiable(_disputes);
+  bool disputesLoaded = false;
+  bool disputesLoading = false;
+  String? disputesError;
+  int _disputePage = 0;
+  int _disputePages = 1;
+  bool get disputesHasMore => _disputePage < _disputePages;
+
+  /// Dispute detail currently on screen; live/push updates refresh it in place.
+  String? openDisputeId;
+
+  BookingDispute? disputeById(String id) => _disputes.where((d) => d.id == id).firstOrNull;
+
+  BookingDispute? openDisputeForBooking(String bookingId) =>
+      _disputes.where((d) => d.booking?.id == bookingId && d.raisedByMe && d.isOpen).firstOrNull;
+
+  void disputeOpened(String id) {
+    openDisputeId = id;
+  }
+
+  void disputeClosed(String id) {
+    if (openDisputeId == id) openDisputeId = null;
+  }
+
+  Future<void> loadDisputes({bool more = false}) async {
+    if (role == null || isStaff) return;
+    if (more && (disputesLoading || !disputesHasMore)) return;
+    disputesLoading = true;
+    notifyListeners();
+    try {
+      final r = await ArtCrewApi.myDisputes(page: more ? _disputePage + 1 : 1);
+      if (!more) _disputes.clear();
+      for (final d in r.items) {
+        _upsertDispute(d, notify: false);
+      }
+      _sortDisputes();
+      _disputePage = r.page;
+      _disputePages = r.totalPages;
+      disputesLoaded = true;
+      disputesError = null;
+    } on ApiException catch (e) {
+      disputesError = e.userMessage;
+      rethrow;
+    } finally {
+      disputesLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<BookingDispute> loadDispute(String id) async {
+    final d = await ArtCrewApi.dispute(id);
+    _upsertDispute(d);
+    return d;
+  }
+
+  Future<void> refreshDispute(String id) async {
+    await loadDispute(id);
+  }
+
+  Future<BookingDispute> createDispute(
+    String bookingId, {
+    required DisputeCategory category,
+    required String description,
+  }) async {
+    final d = await ArtCrewApi.createDispute(bookingId, category: category, description: description);
+    _upsertDispute(d);
+    return d;
+  }
+
+  void _upsertDispute(BookingDispute d, {bool notify = true}) {
+    final i = _disputes.indexWhere((x) => x.id == d.id);
+    if (i >= 0) {
+      _disputes[i] = d;
+    } else {
+      _disputes.add(d);
+    }
+    if (notify) {
+      _sortDisputes();
+      notifyListeners();
+    }
+  }
+
+  void _sortDisputes() => _disputes.sort((a, b) => b.activityAt.compareTo(a.activityAt));
+
+  void _clearDisputes() {
+    _disputes.clear();
+    disputesLoaded = false;
+    disputesLoading = false;
+    disputesError = null;
+    _disputePage = 0;
+    _disputePages = 1;
+    openDisputeId = null;
+  }
+
+  // ───────────────────────── Reviews & Shortlists (Set 5) ─────────────────────────
+
+  final reviewsRev = ValueNotifier<int>(0);
+  final shortlistsRev = ValueNotifier<int>(0);
+
+  final List<Shortlist> _shortlists = [];
+  List<Shortlist> get shortlists => List.unmodifiable(_shortlists);
+  final Map<String, Shortlist> _shortlistDetails = {};
+  bool shortlistsLoaded = false;
+  bool shortlistsLoading = false;
+  String? shortlistsError;
+
+  Shortlist? shortlistById(String id) => _shortlistDetails[id] ?? _shortlists.where((s) => s.id == id).firstOrNull;
+
+  Future<void> loadShortlists() async {
+    if (role != Role.customer) return;
+    shortlistsLoading = true;
+    notifyListeners();
+    try {
+      final list = await ArtCrewApi.myShortlists();
+      _shortlists
+        ..clear()
+        ..addAll(list);
+      shortlistsLoaded = true;
+      shortlistsError = null;
+    } on ApiException catch (e) {
+      shortlistsError = e.userMessage;
+      rethrow;
+    } finally {
+      shortlistsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Shortlist> loadShortlist(String id) async {
+    final s = await ArtCrewApi.shortlist(id);
+    _upsertShortlist(s, detail: true);
+    return s;
+  }
+
+  Future<Shortlist> createShortlist({required String name, DateTime? eventDate, String? category}) async {
+    final s = await ArtCrewApi.createShortlist(name: name, eventDate: eventDate, category: category);
+    _upsertShortlist(s, detail: true);
+    return s;
+  }
+
+  Future<Shortlist> updateShortlist(
+    String id, {
+    String? name,
+    DateTime? eventDate,
+    bool clearDate = false,
+    String? category,
+    bool clearCategory = false,
+  }) async {
+    final s = await ArtCrewApi.updateShortlist(
+      id,
+      name: name,
+      eventDate: eventDate,
+      clearDate: clearDate,
+      category: category,
+      clearCategory: clearCategory,
+    );
+    _upsertShortlist(s, detail: true);
+    return s;
+  }
+
+  Future<void> deleteShortlist(String id) async {
+    await ArtCrewApi.deleteShortlist(id);
+    _shortlists.removeWhere((s) => s.id == id);
+    _shortlistDetails.remove(id);
+    notifyListeners();
+  }
+
+  Future<Shortlist> addPartnerToShortlist(String shortlistId, String partnerId, {String? note}) async {
+    final s = await ArtCrewApi.addShortlistPartner(shortlistId, partnerId, note: note);
+    _upsertShortlist(s, detail: true);
+    return s;
+  }
+
+  Future<Shortlist> removePartnerFromShortlist(String shortlistId, String partnerId) async {
+    final s = await ArtCrewApi.removeShortlistPartner(shortlistId, partnerId);
+    _upsertShortlist(s, detail: true);
+    return s;
+  }
+
+  Future<ShortlistShare> shareShortlist(String shortlistId) async {
+    final share = await ArtCrewApi.shareShortlist(shortlistId);
+    final cur = shortlistById(shortlistId);
+    if (cur != null) {
+      _upsertShortlist(
+        Shortlist(
+          id: cur.id,
+          name: cur.name,
+          eventDate: cur.eventDate,
+          category: cur.category,
+          share: share,
+          partnerCount: cur.partnerCount,
+          previewAvatars: cur.previewAvatars,
+          partners: cur.partners,
+        ),
+        detail: _shortlistDetails.containsKey(shortlistId),
+      );
+    }
+    return share;
+  }
+
+  Future<void> unshareShortlist(String shortlistId) async {
+    await ArtCrewApi.unshareShortlist(shortlistId);
+    final cur = shortlistById(shortlistId);
+    if (cur != null) {
+      _upsertShortlist(
+        Shortlist(
+          id: cur.id,
+          name: cur.name,
+          eventDate: cur.eventDate,
+          category: cur.category,
+          share: null,
+          partnerCount: cur.partnerCount,
+          previewAvatars: cur.previewAvatars,
+          partners: cur.partners,
+        ),
+        detail: _shortlistDetails.containsKey(shortlistId),
+      );
+    }
+  }
+
+  void _upsertShortlist(Shortlist s, {bool detail = false}) {
+    if (detail) _shortlistDetails[s.id] = s;
+    final i = _shortlists.indexWhere((x) => x.id == s.id);
+    if (i >= 0) {
+      _shortlists[i] = s;
+    } else {
+      _shortlists.insert(0, s);
+    }
+    notifyListeners();
+  }
+
+  void _clearShortlists() {
+    _shortlists.clear();
+    _shortlistDetails.clear();
+    shortlistsLoaded = false;
+    shortlistsLoading = false;
+    shortlistsError = null;
   }
 }
 

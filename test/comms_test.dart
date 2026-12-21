@@ -392,9 +392,13 @@ void main() {
       expect(find.text(maskedNote), findsOneWidget);
       expect(find.byTooltip('Close'), findsNothing);
       await tester.enterText(find.byType(TextField), 'See you at 10');
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send'));
       await tester.pumpAndSettle();
       expect(find.text('See you at 10'), findsOneWidget);
+      // Sent bubbles sit on the right edge; received bubbles sit on the left edge.
+      expect(tester.getTopRight(find.text('See you at 10')).dx, greaterThan(280));
+      expect(tester.getTopLeft(find.text('Call me on •••')).dx, lessThan(40));
 
       await pump(tester, s, const ChatScreen(threadId: 't2'));
       expect(find.textContaining('This chat is for booking ACb2'), findsOneWidget);

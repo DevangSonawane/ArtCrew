@@ -13,9 +13,11 @@ import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/kyc.dart';
 import '../../data/models.dart';
+import '../../data/support.dart';
 import '../../state/app_state.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/common.dart';
+import '../shared/raise_ticket_screen.dart';
 
 // ───────────────────────── Status screen ─────────────────────────
 
@@ -118,6 +120,18 @@ class _KycScreenState extends State<KycScreen> {
           if (kyc.status == KycState.approved) ...[
             const SizedBox(height: 16),
             Text('To change your details, such as a new bank account, contact Art Crew support.', style: Txt.small),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlineBtn(
+                label: 'Contact support',
+                icon: Icons.support_agent_rounded,
+                height: 38,
+                onTap: () => Navigator.of(context).push(
+                  fadeRoute(const RaiseTicketScreen(initialCategory: TicketCategory.account)),
+                ),
+              ),
+            ),
           ],
           if (kyc.submittedAt != null) ...[
             const SizedBox(height: 16),

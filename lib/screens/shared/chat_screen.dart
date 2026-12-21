@@ -9,9 +9,13 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
+import '../../data/api/art_crew_api.dart';
 import '../../data/comms.dart';
+import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
+import '../enquiries/client_enquiries_screens.dart';
+import '../enquiries/partner_enquiries_screens.dart';
 import 'booking_detail_screen.dart';
 import 'call_screen.dart';
 
@@ -131,7 +135,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _explain(ApiException e) {
     final msg = switch (e.code) {
-      'CHAT_CLOSED' => 'This booking was cancelled, so the chat is closed.',
+      'CHAT_CLOSED' => 'This ${tIsEnquiry ? 'enquiry' : 'booking'} is closed.',
       'ALREADY_SENT' => 'That photo was already sent.',
       'INVALID_IMAGE' => 'Please choose a JPEG, PNG, WebP or HEIC photo.',
       _ => e.userMessage,
@@ -196,7 +200,16 @@ class _ChatScreenState extends State<ChatScreen> {
           t: t,
           showCall: t.canCall && state.callsAvailable,
           onCall: () => startBookingCall(context, bookingId: t.bookingId, name: t.other.name, avatar: t.other.avatar),
-          onBooking: () => Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: t.bookingId))),
+          onOpenParent: () {
+            if (t.isEnquiry) {
+              final partner = state.role == Role.vendor;
+              Navigator.of(context).push(
+                fadeRoute(partner ? PartnerEnquiryScreen(enquiryId: t.enquiryId) : EnquiryDetailScreen(enquiryId: t.enquiryId)),
+              );
+            } else {
+              Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: t.bookingId)));
+            }
+          },
         ),
         Expanded(
           child: !log.loaded
@@ -209,7 +222,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   controller: _scroll,
                   reverse: true,
                   physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                   itemCount: msgs.length + 1,
                   itemBuilder: (_, i) {
                     if (i == msgs.length) {
@@ -221,17 +234,21 @@ class _ChatScreenState extends State<ChatScreen> {
                           : _Intro(t: t);
                     }
                     final m = msgs[i];
-                    // Newest first: a day header goes above the first message of each day.
+                    // Newest first: index i+1 is older (above), index i-1 is newer (below).
                     final older = i + 1 < msgs.length ? msgs[i + 1] : null;
+                    final newer = i > 0 ? msgs[i - 1] : null;
                     final newDay = older == null || !sameDay(older.createdAt, m.createdAt);
+                    final sameNext = newer != null && sameDay(newer.createdAt, m.createdAt) && newer.isMine == m.isMine;
                     final seen = m.isMine && m.state == MsgState.sent && t.otherReadAt != null && !m.createdAt.isAfter(t.otherReadAt!);
                     return Column(
                       key: ValueKey(m.id),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (newDay) _DayLabel(m.createdAt),
                         _Bubble(
                           m: m,
                           seen: seen,
+                          groupedWithNext: sameNext,
                           onFailedTap: () => _failedOptions(t, m),
                           onImageError: _relink,
                         ),
@@ -241,23 +258,33 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
         ),
         if (!t.canSend)
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + MediaQuery.of(context).padding.bottom),
-            decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
-            child: Row(children: [
-              Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.muted),
-              const SizedBox(width: 10),
-              Expanded(child: Text('This booking was cancelled. You can still read the chat.', style: Txt.small)),
-            ]),
+          _ClosedBar(
+            t: t,
+            onOpenBookingChat: () => _openBookedChat(context, state, t),
           )
         else
           Container(
-            padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + MediaQuery.of(context).padding.bottom),
-            decoration: BoxDecoration(color: AppColors.bg, border: Border(top: BorderSide(color: AppColors.border))),
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 8 + MediaQuery.of(context).padding.bottom),
+            decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Semantics(label: 'Send a photo', button: true, child: IconBtn(icon: Icons.add_photo_alternate_outlined, onTap: () => _attach(t))),
-              const SizedBox(width: 6),
+              Semantics(
+                label: 'Send a photo',
+                button: true,
+                child: Pressable(
+                  onTap: () => _attach(t),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.bg,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Icon(Icons.add_photo_alternate_outlined, size: 20, color: AppColors.text),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _input,
@@ -273,10 +300,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   decoration: InputDecoration(
                     hintText: 'Message…',
                     counterText: '',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: AppColors.border)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: AppColors.text)),
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppColors.bg,
+                    constraints: const BoxConstraints(minHeight: 44),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: AppColors.border)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: AppColors.text)),
                   ),
                 ),
               ),
@@ -288,10 +319,10 @@ class _ChatScreenState extends State<ChatScreen> {
                   onTap: _hasText ? () => _send(t) : null,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: _hasText ? AppColors.text : AppColors.surface2),
-                    child: Icon(Icons.arrow_upward_rounded, size: 22, color: _hasText ? AppColors.bg : AppColors.muted),
+                    child: Icon(Icons.arrow_upward_rounded, size: 20, color: _hasText ? AppColors.bg : AppColors.muted),
                   ),
                 ),
               ),
@@ -300,17 +331,92 @@ class _ChatScreenState extends State<ChatScreen> {
       ]),
     );
   }
+  bool get tIsEnquiry => _state.threadById(widget.threadId)?.isEnquiry ?? false;
+
+  Future<void> _openBookedChat(BuildContext context, AppState state, ChatThread t) async {
+    var bookingId = t.enquiryBookingId ?? (t.bookingId.isNotEmpty ? t.bookingId : null);
+    bookingId ??= state.enquiryById(t.enquiryId)?.bookingId;
+    if (bookingId == null || bookingId.isEmpty) {
+      try {
+        final enq = state.role == Role.vendor
+            ? await ArtCrewApi.partnerEnquiry(t.enquiryId)
+            : await ArtCrewApi.enquiry(t.enquiryId);
+        bookingId = enq.bookingId;
+      } catch (e) {
+        if (context.mounted) showError(context, e);
+        return;
+      }
+    }
+    if (!context.mounted) return;
+    if (bookingId == null || bookingId.isEmpty) {
+      showToast(context, 'Booking chat is not ready yet.', icon: Icons.info_outline_rounded);
+      return;
+    }
+    await openBookingChat(context, bookingId);
+  }
+}
+
+class _ClosedBar extends StatelessWidget {
+  final ChatThread t;
+  final VoidCallback onOpenBookingChat;
+  const _ClosedBar({required this.t, required this.onOpenBookingChat});
+
+  @override
+  Widget build(BuildContext context) {
+    final booked = t.isEnquiry && t.enquiryStatus == 'booked';
+    final msg = !t.isEnquiry
+        ? 'This booking was cancelled. You can still read the chat.'
+        : booked
+            ? 'This enquiry was booked. Continue in the booking chat.'
+            : 'This enquiry is closed.';
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + MediaQuery.of(context).padding.bottom),
+      decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.muted),
+            const SizedBox(width: 10),
+            Expanded(child: Text(msg, style: Txt.small)),
+          ]),
+          if (booked) ...[
+            const SizedBox(height: 10),
+            OutlineBtn(
+              label: 'Open booking chat',
+              icon: Icons.chat_bubble_outline_rounded,
+              height: 40,
+              onTap: onOpenBookingChat,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
   final ChatThread t;
   final bool showCall;
   final VoidCallback onCall;
-  final VoidCallback onBooking;
-  const _Header({required this.t, required this.showCall, required this.onCall, required this.onBooking});
+  final VoidCallback onOpenParent;
+  const _Header({required this.t, required this.showCall, required this.onCall, required this.onOpenParent});
 
   @override
   Widget build(BuildContext context) {
+    final subLabel = t.isEnquiry
+        ? [
+            if (t.enquiryCode.isNotEmpty) 'Enquiry ${t.enquiryCode}' else 'Enquiry',
+            if (t.enquiryShootType.isNotEmpty) t.enquiryShootType,
+            if (t.dates.isNotEmpty) dateLabel(t.dates.first),
+          ].join(' · ')
+        : [
+            'Booking ${t.bookingCode}',
+            if (t.dates.isNotEmpty) dateLabel(t.dates.first),
+          ].join(' · ');
+
     return Container(
       padding: EdgeInsets.fromLTRB(8, MediaQuery.of(context).padding.top + 6, 12, 10),
       decoration: BoxDecoration(color: AppColors.surface, border: Border(bottom: BorderSide(color: AppColors.border))),
@@ -320,9 +426,9 @@ class _Header extends StatelessWidget {
         Expanded(
           child: Semantics(
             button: true,
-            label: 'Open booking ${t.bookingCode}',
+            label: t.isEnquiry ? 'Open enquiry ${t.enquiryCode}' : 'Open booking ${t.bookingCode}',
             child: InkWell(
-              onTap: onBooking,
+              onTap: onOpenParent,
               borderRadius: BorderRadius.circular(12),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -333,10 +439,7 @@ class _Header extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(t.other.name, style: Txt.h3, overflow: TextOverflow.ellipsis),
                       Text(
-                        [
-                          'Booking ${t.bookingCode}',
-                          if (t.dates.isNotEmpty) dateLabel(t.dates.first),
-                        ].join(' · '),
+                        subLabel,
                         style: Txt.small.copyWith(fontSize: 11.5),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -360,7 +463,7 @@ class _Intro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 18),
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
@@ -369,7 +472,9 @@ class _Intro extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'This chat is for booking ${t.bookingCode}. Phone numbers, emails and UPI IDs are hidden to keep your booking protected.',
+                t.isEnquiry
+                    ? 'This chat is for enquiry ${t.enquiryCode}. Phone numbers, emails and UPI IDs are hidden to keep your enquiry protected.'
+                    : 'This chat is for booking ${t.bookingCode}. Phone numbers, emails and UPI IDs are hidden to keep your booking protected.',
                 style: Txt.small.copyWith(height: 1.4),
               ),
             ),
@@ -385,22 +490,40 @@ class _DayLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Center(child: Text(relativeDay(d).toUpperCase(), style: Txt.tiny.copyWith(letterSpacing: 1))),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Text(relativeDay(d).toUpperCase(), style: Txt.tiny.copyWith(letterSpacing: 0.9, fontSize: 10)),
+          ),
+        ),
       );
 }
 
 class _Bubble extends StatelessWidget {
   final ChatMessage m;
   final bool seen;
+  final bool groupedWithNext;
   final VoidCallback onFailedTap;
   final VoidCallback onImageError;
-  const _Bubble({required this.m, required this.seen, required this.onFailedTap, required this.onImageError});
+  const _Bubble({
+    required this.m,
+    required this.seen,
+    this.groupedWithNext = false,
+    required this.onFailedTap,
+    required this.onImageError,
+  });
 
   @override
   Widget build(BuildContext context) {
     final mine = m.isMine;
     final fg = mine ? AppColors.bg : AppColors.text;
     final failed = m.state == MsgState.failed;
+    final maxBubbleWidth = MediaQuery.of(context).size.width * 0.76;
 
     final meta = Row(mainAxisSize: MainAxisSize.min, children: [
       Text(timeLabel(m.createdAt), style: Txt.tiny.copyWith(fontSize: 10, color: fg.withValues(alpha: 0.65))),
@@ -428,7 +551,7 @@ class _Bubble extends StatelessWidget {
         : Text(m.text ?? '', style: Txt.body.copyWith(color: fg, height: 1.4));
 
     final bubble = Container(
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+      constraints: BoxConstraints(maxWidth: maxBubbleWidth),
       padding: m.isImage ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 10, 14, 8),
       decoration: BoxDecoration(
         color: mine ? AppColors.text : AppColors.surface,
@@ -440,35 +563,53 @@ class _Bubble extends StatelessWidget {
           bottomRight: Radius.circular(mine ? 6 : 18),
         ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        content,
-        const SizedBox(height: 3),
-        Padding(padding: m.isImage ? const EdgeInsets.fromLTRB(0, 0, 8, 4) : EdgeInsets.zero, child: meta),
-      ]),
+      child: IntrinsicWidth(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(alignment: Alignment.centerLeft, child: content),
+            const SizedBox(height: 3),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(padding: m.isImage ? const EdgeInsets.fromLTRB(0, 0, 8, 4) : EdgeInsets.zero, child: meta),
+            ),
+          ],
+        ),
+      ),
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-        Opacity(
-          opacity: m.state == MsgState.sending ? 0.7 : 1,
-          child: failed ? GestureDetector(onTap: onFailedTap, child: bubble) : bubble,
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: groupedWithNext ? 4 : 10),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+          child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+            Opacity(
+              opacity: m.state == MsgState.sending ? 0.7 : 1,
+              child: failed ? GestureDetector(onTap: onFailedTap, child: bubble) : bubble,
+            ),
+            if (failed)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 4),
+                child: GestureDetector(onTap: onFailedTap, child: Text('Not sent. Tap to retry.', style: Txt.tiny.copyWith(color: AppColors.danger))),
+              ),
+            if (m.masked)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1.5),
+                    child: Icon(Icons.shield_outlined, size: 12, color: AppColors.muted),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(maskedNote, style: Txt.tiny.copyWith(fontSize: 10.5))),
+                ]),
+              ),
+          ]),
         ),
-        if (failed)
-          Padding(
-            padding: const EdgeInsets.only(top: 4, right: 4),
-            child: GestureDetector(onTap: onFailedTap, child: Text('Not sent. Tap to retry.', style: Txt.tiny.copyWith(color: AppColors.danger))),
-          ),
-        if (m.masked)
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.shield_outlined, size: 12, color: AppColors.muted),
-              const SizedBox(width: 4),
-              Flexible(child: Text(maskedNote, style: Txt.tiny.copyWith(fontSize: 10.5))),
-            ]),
-          ),
-      ]),
+      ),
     ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.15, duration: 250.ms, curve: Curves.easeOutCubic);
   }
 }
@@ -584,5 +725,17 @@ Future<void> openBookingChat(BuildContext context, String bookingId) async {
       e.code == 'CHAT_NOT_AVAILABLE' ? 'Chat opens once the advance is paid.' : e.userMessage,
       icon: Icons.chat_bubble_outline_rounded,
     );
+  }
+}
+
+/// Opens the pre-booking chat of [enquiryId] (the "Chat" button on an enquiry).
+Future<void> openEnquiryChat(BuildContext context, String enquiryId) async {
+  final state = context.read<AppState>();
+  try {
+    final t = await state.openEnquiryChat(enquiryId);
+    if (context.mounted) unawaited(Navigator.of(context).push(fadeRoute(ChatScreen(threadId: t.id))));
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    showError(context, e);
   }
 }

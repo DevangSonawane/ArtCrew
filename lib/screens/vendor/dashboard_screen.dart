@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/kyc.dart';
 import '../../data/enquiries.dart';
 import '../../data/models.dart';
+import '../../data/support.dart';
 import '../../state/app_state.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
@@ -14,6 +15,7 @@ import '../auth/creator_signup_screen.dart';
 import '../customer/vendor_detail_screen.dart';
 import '../enquiries/partner_enquiries_screens.dart';
 import '../shared/my_bookings_screen.dart';
+import '../shared/raise_ticket_screen.dart';
 import 'earnings_screen.dart';
 import 'kyc_screen.dart';
 import 'packages_screen.dart';
@@ -209,16 +211,18 @@ class DashboardScreen extends StatelessWidget {
         Text('Nothing booked yet.', style: Txt.bodyMuted)
       else
         for (final b in next.take(3)) Padding(padding: const EdgeInsets.only(bottom: 10), child: BookingCard(b)),
-      const SizedBox(height: 14),
-      Card2(
-        onTap: () => open(const EarningsScreen()),
-        child: Row(children: [
-          Icon(Icons.account_balance_wallet_outlined, size: 20, color: AppColors.accent),
-          const SizedBox(width: 12),
-          Expanded(child: Text('Earnings', style: Txt.h3)),
-          Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-        ]),
-      ),
+      if (state.isVendorOwner) ...[
+        const SizedBox(height: 14),
+        Card2(
+          onTap: () => open(const EarningsScreen()),
+          child: Row(children: [
+            Icon(Icons.account_balance_wallet_outlined, size: 20, color: AppColors.accent),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Earnings', style: Txt.h3)),
+            Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          ]),
+        ),
+      ],
     ];
   }
 }
@@ -290,7 +294,20 @@ class _StatusCard extends StatelessWidget {
             ),
           const SizedBox(height: 14),
           GradientButton(label: missing.isEmpty ? 'Review & submit' : 'Continue setup', height: 46, onTap: onFinish),
-        ] else if (status != PartnerStatus.suspended) ...[
+        ] else if (status == PartnerStatus.suspended) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlineBtn(
+              label: 'Contact support',
+              icon: Icons.support_agent_rounded,
+              height: 40,
+              onTap: () => Navigator.of(context).push(
+                fadeRoute(const RaiseTicketScreen(initialCategory: TicketCategory.account)),
+              ),
+            ),
+          ),
+        ] else ...[
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../data/api/api_client.dart';
+import '../data/api/art_crew_api.dart';
 import '../data/models.dart';
 import '../screens/customer/vendor_detail_screen.dart';
 import '../screens/shared/booking_detail_screen.dart';
@@ -242,13 +244,17 @@ class BookingCard extends StatelessWidget {
   }
 }
 
-/// One client review.
+/// One client review, with optional partner response and "⋮ → Report" menu.
 class ReviewTile extends StatelessWidget {
   final Review r;
-  const ReviewTile(this.r, {super.key});
+  final String? partnerName;
+  final Widget? footer;
+  const ReviewTile(this.r, {super.key, this.partnerName, this.footer});
 
   @override
   Widget build(BuildContext context) {
+    final reply = r.reply;
+    final who = (partnerName != null && partnerName!.trim().isNotEmpty) ? partnerName!.trim() : 'partner';
     return Card2(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,13 +286,187 @@ class ReviewTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (r.id.isNotEmpty)
+                PopupMenuButton<String>(
+                  tooltip: 'Review options',
+                  color: AppColors.surface,
+                  icon: Icon(Icons.more_vert_rounded, size: 18, color: AppColors.muted),
+                  onSelected: (v) {
+                    if (v == 'report') showReportReviewSheet(context, r.id);
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'report',
+                      child: Row(
+                        children: [
+                          Icon(Icons.flag_outlined, size: 18, color: AppColors.text),
+                          const SizedBox(width: 8),
+                          Text('Report', style: Txt.body),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
           if (r.text.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(r.text, style: Txt.bodyMuted.copyWith(height: 1.5)),
           ],
+          if (reply != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(left: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Response from $who${reply.isEdited ? ' (edited)' : ''}',
+                    style: Txt.tiny.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(reply.text, style: Txt.small.copyWith(color: AppColors.text, height: 1.45)),
+                ],
+              ),
+            ),
+          ],
+          if (footer != null) ...[
+            const SizedBox(height: 10),
+            footer!,
+          ],
         ],
+      ),
+    );
+  }
+}
+
+const _reportReasons = <(String, String)>[
+  ('fake', 'Fake review'),
+  ('abusive', 'Abusive or offensive'),
+  ('spam', 'Spam or advertising'),
+  ('personal_info', 'Shares personal information'),
+  ('other', 'Something else'),
+];
+
+/// Reports a review via `POST /reviews/{id}/report`.
+Future<void> showReportReviewSheet(BuildContext context, String reviewId) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ReportReviewSheet(reviewId: reviewId),
+    );
+
+class _ReportReviewSheet extends StatefulWidget {
+  final String reviewId;
+  const _ReportReviewSheet({required this.reviewId});
+
+  @override
+  State<_ReportReviewSheet> createState() => _ReportReviewSheetState();
+}
+
+class _ReportReviewSheetState extends State<_ReportReviewSheet> {
+  String _reason = 'fake';
+  final _note = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  bool get _canSubmit => !_busy && (_reason != 'other' || _note.text.trim().isNotEmpty);
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ArtCrewApi.reportReview(widget.reviewId, reason: _reason, note: _note.text.trim());
+      if (!mounted) return;
+      Navigator.pop(context);
+      showToast(context, 'Thanks, our team will look at this review');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'ALREADY_REPORTED') {
+        Navigator.pop(context);
+        showToast(context, 'Thanks, our team will look at this review');
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _error = e.userMessage;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SheetContainer(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Report review', style: Txt.h1),
+              const SizedBox(height: 4),
+              Text('Why are you reporting this review?', style: Txt.bodyMuted),
+              const SizedBox(height: 12),
+              for (final r in _reportReasons)
+                InkWell(
+                  onTap: () => setState(() {
+                    _reason = r.$1;
+                    _error = null;
+                  }),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _reason == r.$1 ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                          size: 20,
+                          color: _reason == r.$1 ? AppColors.text : AppColors.muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(r.$2, style: Txt.body)),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _note,
+                maxLength: 500,
+                maxLines: 3,
+                onChanged: (_) => setState(() => _error = null),
+                style: Txt.body,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  hintText: _reason == 'other' ? 'Tell us what\'s wrong (required)' : 'Additional note (optional)',
+                  counterText: '',
+                  errorText: _error,
+                ),
+              ),
+              const SizedBox(height: 14),
+              GradientButton(
+                label: 'Submit report',
+                loading: _busy,
+                onTap: _canSubmit ? _submit : null,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

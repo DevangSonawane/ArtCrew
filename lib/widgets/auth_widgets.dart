@@ -11,12 +11,14 @@ import 'common.dart';
 /// "Art Crew" wordmark in Fraunces; "Crew" set in italics.
 class ArtCrewWordmark extends StatelessWidget {
   final double size;
-  const ArtCrewWordmark({super.key, this.size = 30});
+  /// Override for "Art" (e.g. light ink on a dark hero).
+  final Color? color;
+  const ArtCrewWordmark({super.key, this.size = 30, this.color});
 
   @override
   Widget build(BuildContext context) {
     final base = GoogleFonts.fraunces(
-        fontSize: size, fontWeight: FontWeight.w500, color: AppColors.text, height: 1, letterSpacing: -0.6);
+        fontSize: size, fontWeight: FontWeight.w500, color: color ?? AppColors.text, height: 1, letterSpacing: -0.6);
     return Text.rich(TextSpan(children: [
       TextSpan(text: 'Art ', style: base),
       TextSpan(text: 'Crew', style: base.copyWith(fontStyle: FontStyle.italic, color: AppColors.accent)),

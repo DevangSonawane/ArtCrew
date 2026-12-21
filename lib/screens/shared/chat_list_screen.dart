@@ -104,7 +104,7 @@ class _ThreadTile extends StatelessWidget {
     final unread = t.unread > 0;
     return Semantics(
       button: true,
-      label: '${t.other.name}, booking ${t.bookingCode}. ${unread ? '${t.unread} unread. ' : ''}${t.lastPreview ?? ''}',
+      label: '${t.other.name}, ${t.isEnquiry ? t.subtitle : 'booking ${t.bookingCode}'}. ${unread ? '${t.unread} unread. ' : ''}${t.lastPreview ?? ''}',
       excludeSemantics: true,
       child: InkWell(
         onTap: () => Navigator.of(context).push(fadeRoute(ChatScreen(threadId: t.id))),
@@ -128,8 +128,10 @@ class _ThreadTile extends StatelessWidget {
                 ]),
                 const SizedBox(height: 2),
                 Text(
-                  [t.bookingCode, if (!t.canSend) 'closed'].join(' · '),
+                  [t.isEnquiry ? t.subtitle : t.bookingCode, if (!t.canSend) 'closed'].where((s) => s.isNotEmpty).join(' · '),
                   style: Txt.tiny,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 3),
                 Row(children: [

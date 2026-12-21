@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'api_client.dart';
@@ -11,12 +12,20 @@ const googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 class GoogleAuth {
   static bool _ready = false;
 
+  /// Tests only: overrides [configured] and token retrieval.
+  @visibleForTesting
+  static bool? debugConfigured;
+
+  @visibleForTesting
+  static Future<String?> Function()? debugIdToken;
+
   /// The button shows only when the server has Google on and the app was built with a client ID.
-  static bool get configured => googleServerClientId.isNotEmpty;
+  static bool get configured => debugConfigured ?? googleServerClientId.isNotEmpty;
 
   /// Opens the Google account picker and returns the ID token,
   /// or null if the user closed it.
   static Future<String?> idToken() async {
+    if (debugIdToken != null) return debugIdToken!();
     final g = GoogleSignIn.instance;
     if (!_ready) {
       await g.initialize(serverClientId: googleServerClientId);

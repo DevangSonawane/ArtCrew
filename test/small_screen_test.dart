@@ -13,6 +13,7 @@ import 'package:tangoproductions/data/models.dart';
 import 'package:tangoproductions/screens/admin/admin_kyc_screens.dart';
 import 'package:tangoproductions/screens/auth/auth_screen.dart';
 import 'package:tangoproductions/screens/auth/creator_signup_screen.dart';
+import 'package:tangoproductions/screens/auth/welcome_widgets.dart';
 import 'package:tangoproductions/screens/customer/booking_flow_screen.dart';
 import 'package:tangoproductions/screens/customer/booking_success_screen.dart';
 import 'package:tangoproductions/screens/customer/customer_shell.dart';
@@ -142,6 +143,11 @@ void main() {
       await _render(tester, s, const ForgotPasswordScreen(), 'Forgot password');
       await _render(tester, s, const UserSignupFlow(), 'User signup');
       await _render(tester, s, const PartnerAuthScreen(), 'Partner auth');
+      await _render(tester, s, const SignupRoleScreen(), 'Signup role');
+      await _render(tester, s, const SignupRoleScreen(partner: true), 'Signup role (partner)');
+      for (final j in Joiner.values) {
+        await _render(tester, s, SignupMethodScreen(joiner: j), 'Signup method ${j.name}');
+      }
       for (final t in VendorType.values) {
         await _render(tester, s, CreatorSignupScreen(type: t), 'Signup ${t.name}');
       }

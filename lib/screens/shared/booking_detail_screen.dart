@@ -8,15 +8,19 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/models.dart';
+import '../../data/support.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../customer/booking_success_screen.dart';
+import '../customer/payments_screen.dart';
 import '../galleries/delivery_section.dart';
 import 'booking_sheets.dart';
 import 'call_screen.dart';
 import 'chat_screen.dart';
+import 'dispute_screens.dart';
 import 'invoice.dart';
 import 'pay_booking.dart';
+import 'raise_ticket_screen.dart';
 
 /// One booking, for the client or the partner. Buttons come from the server's
 /// `actions`, so the rules live in one place.
@@ -267,6 +271,33 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                         await openInvoice(context, b);
                         if (mounted) setState(() => _busy = null);
                       }),
+                    if (!partner && b.paidAt != null)
+                      _LinkRow(
+                        Icons.payments_outlined,
+                        'Payments & receipts',
+                        onTap: () => Navigator.of(context).push(fadeRoute(const ClientPaymentsScreen())),
+                      ),
+                    _LinkRow(
+                      Icons.help_outline_rounded,
+                      'Help & support',
+                      onTap: () => Navigator.of(context).push(
+                        fadeRoute(RaiseTicketScreen(initialBookingId: b.id, initialCategory: TicketCategory.booking)),
+                      ),
+                    ),
+                    if (_canAccessDispute(state, b, partner)) ...[
+                      if (state.openDisputeForBooking(b.id) case final existing?)
+                        _LinkRow(
+                          Icons.flag_outlined,
+                          'View dispute (${existing.code})',
+                          onTap: () => Navigator.of(context).push(fadeRoute(DisputeDetailScreen(disputeId: existing.id))),
+                        )
+                      else if (_withinDisputeWindow(b))
+                        _LinkRow(
+                          Icons.flag_outlined,
+                          'Report a problem',
+                          onTap: () => Navigator.of(context).push(fadeRoute(RaiseDisputeScreen(booking: b))),
+                        ),
+                    ],
                     if (a.cancel)
                       _LinkRow(
                         Icons.close_rounded,
@@ -352,6 +383,20 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       case BookingStatus.held || BookingStatus.confirmed:
         return null;
     }
+  }
+
+  bool _canAccessDispute(AppState state, Booking b, bool partner) {
+    if (state.isStaff) return false;
+    if (partner && !state.isVendorOwner) return false;
+    return b.paidAt != null || const [BookingStatus.pending, BookingStatus.confirmed, BookingStatus.completed].contains(b.status);
+  }
+
+  bool _withinDisputeWindow(Booking b) {
+    final last = b.dates.isNotEmpty
+        ? b.dates.reduce((a, c) => a.isAfter(c) ? a : c)
+        : b.createdAt;
+    final cutoff = DateTime(last.year, last.month, last.day, 23, 59, 59).add(const Duration(days: disputeWindowDays));
+    return !DateTime.now().isAfter(cutoff);
   }
 }
 

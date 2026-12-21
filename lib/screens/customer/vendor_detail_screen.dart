@@ -12,6 +12,7 @@ import '../enquiries/send_enquiry_screen.dart';
 import '../../widgets/package_widgets.dart';
 import 'booking_flow_screen.dart';
 import 'reviews_screen.dart';
+import 'shortlists_screen.dart';
 import '../../data/api/api_client.dart';
 
 class VendorDetailScreen extends StatefulWidget {
@@ -101,8 +102,17 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                   ),
                 ),
                 actions: [
-                  const GlassButton(icon: Icons.ios_share_rounded),
-                  const SizedBox(width: 8),
+                  if (state.role != Role.vendor) ...[
+                    Semantics(
+                      label: 'Save to list',
+                      button: true,
+                      child: GlassButton(
+                        icon: Icons.playlist_add_rounded,
+                        onTap: () => showSaveToShortlistSheet(context, v),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   FavButton(v.id, size: 44),
                   const SizedBox(width: 12),
                 ],
@@ -639,7 +649,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           style: Txt.bodyMuted,
                         ),
                       for (final r in v.reviews) ...[
-                        ReviewTile(r),
+                        ReviewTile(r, partnerName: v.name),
                         const SizedBox(height: 10),
                       ],
                       if (!loaded && _error != null) ...[

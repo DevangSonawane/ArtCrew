@@ -9,6 +9,7 @@ import '../../data/payouts.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../shared/booking_detail_screen.dart';
+import 'payout_detail_screen.dart';
 
 /// Partner: money Art Crew owes now, and transfers already sent
 /// (GET /partners/me/payouts).
@@ -24,11 +25,23 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
   final _payouts = <Payout>[];
   String? _error;
   bool _loadingMore = false;
+  late final AppState _state = context.read<AppState>();
 
   @override
   void initState() {
     super.initState();
+    _state.payoutsRev.addListener(_onRev);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _state.payoutsRev.removeListener(_onRev);
+    super.dispose();
+  }
+
+  void _onRev() {
+    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -161,7 +174,15 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
                       subtitle: 'Transfers from Art Crew show up here with their bank or UPI reference.',
                     )
                   else
-                    for (final p in _payouts) Padding(padding: const EdgeInsets.only(bottom: 10), child: _PayoutTile(p, onBooking: _open)),
+                    for (final p in _payouts)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _PayoutTile(
+                          p,
+                          onBooking: _open,
+                          onTap: () => Navigator.of(context).push(fadeRoute(PayoutDetailScreen(payoutId: p.id))),
+                        ),
+                      ),
                   if (_loadingMore)
                     Center(child: Padding(padding: const EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.text))),
                 ],
@@ -177,10 +198,12 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
 class _PayoutTile extends StatelessWidget {
   final Payout p;
   final ValueChanged<String> onBooking;
-  const _PayoutTile(this.p, {required this.onBooking});
+  final VoidCallback onTap;
+  const _PayoutTile(this.p, {required this.onBooking, required this.onTap});
 
   @override
   Widget build(BuildContext context) => Card2(
+        onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(

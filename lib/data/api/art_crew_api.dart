@@ -5,8 +5,12 @@ import '../comms.dart';
 import '../discovery.dart';
 import '../enquiries.dart';
 import '../payouts.dart';
+import '../payments.dart';
+import '../push.dart';
+import '../shortlists.dart';
 import '../kyc.dart';
 import '../models.dart';
+import '../support.dart';
 import 'api_client.dart';
 import 'mappers.dart';
 
@@ -138,6 +142,27 @@ class ArtCrewApi {
       if (partnerType != null) 'partner_type': partnerTypeToApi(partnerType),
       'platform': _platform,
       'device_name': _deviceName,
+    });
+    return (await _auth(r), r.map['is_new_user'] == true);
+  }
+
+  /// Continue with Apple (SET5_APP_API.md Part 4).
+  static Future<(AuthResult, bool isNew)> apple({
+    required String identityToken,
+    required String nonce,
+    String? name,
+    VendorType? partnerType,
+  }) async {
+    final fcm = Push.token;
+    final r = await _c.post('/auth/apple', auth: false, body: {
+      'identity_token': identityToken,
+      'nonce': nonce,
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      if (partnerType != null) 'role': 'partner',
+      if (partnerType != null) 'partner_type': partnerTypeToApi(partnerType),
+      'platform': _platform,
+      'device_name': _deviceName,
+      if (fcm != null && fcm.isNotEmpty) 'fcm_token': fcm,
     });
     return (await _auth(r), r.map['is_new_user'] == true);
   }
@@ -522,15 +547,259 @@ class ArtCrewApi {
     return partnerPayoutsFromJson(r.map, meta: r.meta, page: page);
   }
 
+  static Future<PayoutDetail> payoutDetail(String id) async {
+    final r = await _c.get('/partners/me/payouts/$id');
+    return PayoutDetail.fromJson(_unwrap(r.map, 'payout'));
+  }
+
   static Future<MonthEarnings> earnings(DateTime month) async {
     final r = await _c.get('/partners/me/earnings', query: {'month': apiDate(month).substring(0, 7)});
     return monthEarningsFromJson(r.map);
+  }
+
+  /// `GET /partners/me/earnings/summary` (PAYMENTS_APP_API.md B2).
+  static Future<PartnerEarningsSummary> earningsSummary() async {
+    final r = await _c.get('/partners/me/earnings/summary');
+    return PartnerEarningsSummary.fromJson(r.map);
+  }
+
+  /// `GET /partners/me/transactions` (PAYMENTS_APP_API.md B3).
+  static Future<PartnerTransactionPage> partnerTransactions({
+    PartnerPayoutStatus? payoutStatus,
+    DateTime? from,
+    DateTime? to,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final r = await _c.get('/partners/me/transactions', query: {
+      if (payoutStatus != null) 'payout_status': payoutStatus.api,
+      if (from != null) 'from': apiDate(from),
+      if (to != null) 'to': apiDate(to),
+      'page': page,
+      'limit': limit,
+    });
+    final raw = r.data is List ? r.list : (r.map['transactions'] as List? ?? r.list);
+    return PartnerTransactionPage(
+      [for (final x in raw) if (x is Map<String, dynamic>) PartnerTransaction.fromJson(x)],
+      (r.meta?['page'] as num?)?.toInt() ?? page,
+      r.totalPages,
+      (r.meta?['total'] as num?)?.toInt() ?? raw.length,
+    );
+  }
+
+  /// `GET /partners/me/statements?month=&format=json` (PAYMENTS_APP_API.md B6).
+  static Future<MonthlyStatement> monthlyStatementJson(String month) async {
+    final r = await _c.get('/partners/me/statements', query: {'month': month, 'format': 'json'});
+    return MonthlyStatement.fromJson(r.map);
+  }
+
+  /// `GET /partners/me/statements?month=&format=pdf|xlsx` (with Bearer auth).
+  static Future<({Uint8List bytes, String? filename})> monthlyStatementFile(String month, {required String format}) =>
+      _c.getFile('/partners/me/statements', query: {'month': month, 'format': format});
+
+  // ───────────────────────── Client Payments & Refunds ─────────────────────────
+
+  /// `GET /me/payments/summary` (PAYMENTS_APP_API.md A2).
+  static Future<ClientPaymentsSummary> clientPaymentsSummary() async {
+    final r = await _c.get('/me/payments/summary');
+    return ClientPaymentsSummary.fromJson(r.map);
+  }
+
+  /// `GET /me/payments` (PAYMENTS_APP_API.md A2).
+  static Future<ClientPaymentsPage> clientPayments({
+    PaymentKind? kind,
+    String? status,
+    DateTime? from,
+    DateTime? to,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final r = await _c.get('/me/payments', query: {
+      if (kind != null) 'kind': kind.api,
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (from != null) 'from': apiDate(from),
+      if (to != null) 'to': apiDate(to),
+      'page': page,
+      'limit': limit,
+    });
+    return _paymentsPage(r, page);
+  }
+
+  /// `GET /me/refunds` (PAYMENTS_APP_API.md A4).
+  static Future<ClientPaymentsPage> clientRefunds({
+    String? status,
+    DateTime? from,
+    DateTime? to,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final r = await _c.get('/me/refunds', query: {
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (from != null) 'from': apiDate(from),
+      if (to != null) 'to': apiDate(to),
+      'page': page,
+      'limit': limit,
+    });
+    return _paymentsPage(r, page);
+  }
+
+  static ClientPaymentsPage _paymentsPage(ApiResponse r, int page) {
+    final raw = r.data is List ? r.list : (r.map['payments'] as List? ?? r.map['refunds'] as List? ?? r.list);
+    return ClientPaymentsPage(
+      [for (final x in raw) if (x is Map<String, dynamic>) ClientPaymentItem.fromJson(x)],
+      (r.meta?['page'] as num?)?.toInt() ?? page,
+      r.totalPages,
+      (r.meta?['total'] as num?)?.toInt() ?? raw.length,
+    );
+  }
+
+  /// `GET /me/payments/{id}` (PAYMENTS_APP_API.md A6).
+  static Future<ClientPaymentItem> clientPayment(String id) async {
+    final r = await _c.get('/me/payments/$id');
+    return ClientPaymentItem.fromJson(_unwrap(r.map, 'payment'));
+  }
+
+  /// `GET /payments/{id}/receipt` (PAYMENTS_APP_API.md A5, sends Bearer auth).
+  static Future<({Uint8List bytes, String? filename})> paymentReceipt(String id, {String? receiptUrl}) {
+    var path = '/payments/$id/receipt';
+    if (receiptUrl != null && receiptUrl.isNotEmpty) {
+      final raw = receiptUrl.startsWith('http') ? Uri.parse(receiptUrl).path : receiptUrl;
+      const prefix = '/api/v1';
+      path = raw.startsWith(prefix) ? raw.substring(prefix.length) : raw;
+      if (!path.startsWith('/')) path = '/$path';
+    }
+    return _c.getFile(path);
   }
 
   /// One page of a partner's reviews, newest first, and whether more follow.
   static Future<(List<Review>, bool more)> partnerReviews(String partnerId, {int page = 1}) async {
     final r = await _c.get('/partners/$partnerId/reviews', auth: false, query: {'page': page, 'limit': 20});
     return ([for (final x in r.list) if (x is Map<String, dynamic>) reviewFromJson(x)], page < r.totalPages);
+  }
+
+  // ───────────────────────── Reviews: replies & reports (Set 5) ─────────────────────────
+
+  static Future<({List<Review> items, int page, int totalPages, int total})> myReviews({
+    bool? replied,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final r = await _c.get('/partners/me/reviews', query: {
+      if (replied != null) 'replied': replied ? 'true' : 'false',
+      'page': page,
+      'limit': limit,
+    });
+    final raw = r.data is List ? r.list : (r.map['reviews'] as List? ?? r.list);
+    return (
+      items: [for (final x in raw) if (x is Map<String, dynamic>) reviewFromJson(x)],
+      page: (r.meta?['page'] as num?)?.toInt() ?? page,
+      totalPages: r.totalPages,
+      total: (r.meta?['total'] as num?)?.toInt() ?? raw.length,
+    );
+  }
+
+  static Future<Review> replyReview(String reviewId, String text) async =>
+      reviewFromJson((await _c.post('/reviews/$reviewId/reply', body: {'text': text.trim()})).map);
+
+  static Future<Review> editReviewReply(String reviewId, String text) async =>
+      reviewFromJson((await _c.patch('/reviews/$reviewId/reply', body: {'text': text.trim()})).map);
+
+  static Future<Review> deleteReviewReply(String reviewId) async =>
+      reviewFromJson((await _c.delete('/reviews/$reviewId/reply')).map);
+
+  static Future<void> reportReview(String reviewId, {required String reason, String? note}) async {
+    final n = note?.trim();
+    await _c.post('/reviews/$reviewId/report', body: {
+      'reason': reason,
+      if (n != null && n.isNotEmpty) 'note': n,
+    });
+  }
+
+  // ───────────────────────── Chat before booking & Shortlists (Set 5) ─────────────────────────
+
+  /// `GET /enquiries/{id}/thread`: creates or returns the pre-booking enquiry chat.
+  static Future<ChatThread> enquiryThread(String enquiryId) async =>
+      chatThreadFromJson((await _c.get('/enquiries/$enquiryId/thread')).map);
+
+  static Future<List<Shortlist>> myShortlists() async {
+    final r = await _c.get('/me/shortlists');
+    final raw = r.data is List ? r.list : (r.map['shortlists'] as List? ?? r.list);
+    return [for (final x in raw) if (x is Map<String, dynamic>) Shortlist.fromJson(x)];
+  }
+
+  static Future<Shortlist> createShortlist({required String name, DateTime? eventDate, String? category}) async {
+    final r = await _c.post('/me/shortlists', body: {
+      'name': name.trim(),
+      if (eventDate != null) 'event_date': apiDate(eventDate),
+      if (category != null && category.trim().isNotEmpty) 'category': category.trim(),
+    });
+    return Shortlist.fromJson(_unwrap(r.map, 'shortlist'));
+  }
+
+  static Future<Shortlist> shortlist(String id) async =>
+      Shortlist.fromJson(_unwrap((await _c.get('/me/shortlists/$id')).map, 'shortlist'));
+
+  static Future<Shortlist> updateShortlist(
+    String id, {
+    String? name,
+    DateTime? eventDate,
+    bool clearDate = false,
+    String? category,
+    bool clearCategory = false,
+  }) async {
+    final r = await _c.patch('/me/shortlists/$id', body: {
+      if (name != null) 'name': name.trim(),
+      if (clearDate) 'event_date': null else if (eventDate != null) 'event_date': apiDate(eventDate),
+      if (clearCategory) 'category': null else if (category != null) 'category': category.trim(),
+    });
+    return Shortlist.fromJson(_unwrap(r.map, 'shortlist'));
+  }
+
+  static Future<void> deleteShortlist(String id) => _c.delete('/me/shortlists/$id');
+
+  static Future<Shortlist> addShortlistPartner(String shortlistId, String partnerId, {String? note}) async {
+    final r = await _c.put('/me/shortlists/$shortlistId/partners/$partnerId', body: {
+      if (note != null) 'note': note.trim(),
+    });
+    return Shortlist.fromJson(_unwrap(r.map, 'shortlist'));
+  }
+
+  static Future<Shortlist> removeShortlistPartner(String shortlistId, String partnerId) async {
+    final r = await _c.delete('/me/shortlists/$shortlistId/partners/$partnerId');
+    return Shortlist.fromJson(_unwrap(r.map, 'shortlist'));
+  }
+
+  static Future<ShortlistShare> shareShortlist(String shortlistId) async {
+    final r = await _c.post('/me/shortlists/$shortlistId/share');
+    return ShortlistShare.fromJson(_unwrap(r.map, 'share'));
+  }
+
+  static Future<void> unshareShortlist(String shortlistId) => _c.delete('/me/shortlists/$shortlistId/share');
+
+  static Future<PublicShortlist> publicShortlist(String code, {String? voterKey}) async {
+    final r = await _c.get('/public/shortlists/$code', auth: false, query: {
+      if (voterKey != null && voterKey.isNotEmpty) 'voter_key': voterKey,
+    });
+    return PublicShortlist.fromJson(r.map);
+  }
+
+  static Future<PublicShortlist> votePublicShortlist(
+    String code, {
+    required String partnerId,
+    required String voterKey,
+    required String voterName,
+    required String vote,
+    String? comment,
+  }) async {
+    final c = comment?.trim();
+    final r = await _c.post('/public/shortlists/$code/votes', auth: false, body: {
+      'partner_id': partnerId,
+      'voter_key': voterKey,
+      'voter_name': voterName.trim(),
+      'vote': vote,
+      if (c != null && c.isNotEmpty) 'comment': c,
+    });
+    return PublicShortlist.fromJson(r.map);
   }
 
   static Future<Booking> _booking(Future<ApiResponse> call) async {
@@ -776,6 +1045,158 @@ class ArtCrewApi {
   static Future<EnquiryPage<PartnerCustomer>> customers({String? q, int page = 1, int limit = 50}) async {
     final r = await _c.get('/partners/me/customers', query: {'q': q, 'page': page, 'limit': limit});
     return EnquiryPage([for (final c in r.list) if (c is Map<String, dynamic>) partnerCustomerFromJson(c)], page, r.totalPages);
+  }
+
+  // ───────────────────────── Help & Support ─────────────────────────
+
+  /// `POST /tickets/uploads`: request pre-signed PUT links (up to 5 files, 10 MB each).
+  static Future<List<TicketUploadSlot>> ticketUploadSlots(List<({String contentType, int sizeBytes})> files) async {
+    final r = await _c.post('/tickets/uploads', body: {
+      'files': [
+        for (final f in files) {'content_type': f.contentType, 'size_bytes': f.sizeBytes},
+      ],
+    });
+    return [for (final s in r.list) if (s is Map<String, dynamic>) ticketUploadSlotFromJson(s)];
+  }
+
+  /// Validates, requests upload slots, PUTs raw bytes (without auth header), and returns keys.
+  static Future<List<String>> uploadTicketAttachments(List<({List<int> bytes, String contentType})> files) async {
+    if (files.isEmpty) return const [];
+    if (files.length > supportMaxAttachments) {
+      throw const ApiException(status: 422, code: 'INVALID_ATTACHMENTS', message: 'You can attach up to 5 files per message.');
+    }
+    final specs = <({String contentType, int sizeBytes})>[];
+    for (final f in files) {
+      if (f.bytes.length > supportMaxFileBytes) {
+        throw const ApiException(status: 422, code: 'FILE_TOO_LARGE', message: 'Each file must be under 10 MB.');
+      }
+      final ct = supportContentTypeOf(f.bytes);
+      specs.add((contentType: ct, sizeBytes: f.bytes.length));
+    }
+    final slots = await ticketUploadSlots(specs);
+    if (slots.length != files.length) {
+      throw const ApiException(status: 500, code: 'SERVER_ERROR', message: 'Could not prepare attachment uploads.');
+    }
+    final keys = <String>[];
+    for (var i = 0; i < files.length; i++) {
+      final slot = slots[i];
+      await _c.putBytes(
+        slot.uploadUrl,
+        files[i].bytes,
+        slot.headers['Content-Type'] ?? specs[i].contentType,
+        headers: slot.headers,
+      );
+      keys.add(slot.key);
+    }
+    return keys;
+  }
+
+  /// `POST /tickets`: raise a ticket (201 with full ticket).
+  static Future<SupportTicket> createTicket({
+    required TicketCategory category,
+    required String subject,
+    required String description,
+    String? bookingId,
+    List<String> attachments = const [],
+  }) async {
+    final r = await _c.post('/tickets', body: {
+      'category': category.api,
+      'subject': subject.trim(),
+      'description': description.trim(),
+      if (bookingId != null && bookingId.isNotEmpty) 'booking_id': bookingId,
+      if (attachments.isNotEmpty) 'attachments': attachments,
+    });
+    return supportTicketFromJson(_unwrap(r.map, 'ticket'), fetchedAt: DateTime.now());
+  }
+
+  /// `GET /me/tickets`: list user's tickets, newest activity first.
+  static Future<TicketPage> myTickets({TicketStatus? status, int page = 1, int limit = 20}) async {
+    final r = await _c.get('/me/tickets', query: {
+      if (status != null) 'status': status.api,
+      'page': page,
+      'limit': limit,
+    });
+    final raw = r.data is List ? r.list : (r.map['tickets'] as List? ?? r.list);
+    return TicketPage(
+      [for (final t in raw) if (t is Map<String, dynamic>) supportTicketFromJson(t)],
+      (r.meta?['page'] as num?)?.toInt() ?? page,
+      r.totalPages,
+      (r.meta?['total'] as num?)?.toInt() ?? raw.length,
+    );
+  }
+
+  /// `GET /tickets/{id}`: full conversation (oldest first). Marks support replies read.
+  static Future<SupportTicket> ticket(String id) async {
+    final r = await _c.get('/tickets/$id');
+    return supportTicketFromJson(_unwrap(r.map, 'ticket'), fetchedAt: DateTime.now());
+  }
+
+  /// `POST /tickets/{id}/messages`: reply (reopens a solved ticket).
+  static Future<SupportTicket> replyTicket(String id, {String? body, List<String> attachments = const []}) async {
+    final trimmed = body?.trim();
+    final r = await _c.post('/tickets/$id/messages', body: {
+      if (trimmed != null && trimmed.isNotEmpty) 'body': trimmed,
+      if (attachments.isNotEmpty) 'attachments': attachments,
+    });
+    return supportTicketFromJson(_unwrap(r.map, 'ticket'), fetchedAt: DateTime.now());
+  }
+
+  /// `POST /tickets/{id}/close`: close ticket ("My problem is fixed").
+  static Future<SupportTicket> closeTicket(String id) async {
+    final r = await _c.post('/tickets/$id/close');
+    return supportTicketFromJson(_unwrap(r.map, 'ticket'), fetchedAt: DateTime.now());
+  }
+
+  /// `POST /tickets/{id}/reopen`: reopen within 7 days of being solved.
+  static Future<SupportTicket> reopenTicket(String id, {String? reason}) async {
+    final trimmed = reason?.trim();
+    final r = await _c.post('/tickets/$id/reopen', body: {
+      if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+    });
+    return supportTicketFromJson(_unwrap(r.map, 'ticket'), fetchedAt: DateTime.now());
+  }
+
+  /// `POST /tickets/{id}/feedback`: rate support 1–5 with optional comment.
+  static Future<SupportTicket> rateTicket(String id, {required int rating, String? comment}) async {
+    final trimmed = comment?.trim();
+    final r = await _c.post('/tickets/$id/feedback', body: {
+      'rating': rating,
+      if (trimmed != null && trimmed.isNotEmpty) 'comment': trimmed,
+    });
+    return supportTicketFromJson(_unwrap(r.map, 'ticket'), fetchedAt: DateTime.now());
+  }
+
+  // ───────────────────────── Disputes ─────────────────────────
+
+  /// `POST /bookings/{id}/disputes`: report a problem with a paid booking (201).
+  static Future<BookingDispute> createDispute(
+    String bookingId, {
+    required DisputeCategory category,
+    required String description,
+  }) async {
+    final r = await _c.post('/bookings/$bookingId/disputes', body: {
+      'category': category.api,
+      'description': description.trim(),
+    });
+    return bookingDisputeFromJson(_unwrap(r.map, 'dispute'));
+  }
+
+  /// `GET /disputes`: disputes on user's bookings, newest first.
+  static Future<DisputePage> myDisputes({int page = 1, int limit = 20}) async {
+    final r = await _c.get('/disputes', query: {'page': page, 'limit': limit});
+    final raw = r.data is List ? r.list : (r.map['disputes'] as List? ?? r.list);
+    return DisputePage(
+      [for (final d in raw) if (d is Map<String, dynamic>) bookingDisputeFromJson(d)],
+      page,
+      r.totalPages,
+      (r.meta?['total'] as num?)?.toInt() ?? raw.length,
+    );
+  }
+
+  /// `GET /disputes/{id}`: fetch one dispute.
+  static Future<BookingDispute> dispute(String id) async {
+    final r = await _c.get('/disputes/$id');
+    return bookingDisputeFromJson(_unwrap(r.map, 'dispute'));
   }
 
   // ───────────────────────── helpers ─────────────────────────
