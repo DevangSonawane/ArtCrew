@@ -704,7 +704,9 @@ class _AddressSheetState extends State<_AddressSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SheetContainer(
-        child: SingleChildScrollView(
+        // Flexible, so it scrolls when the keyboard leaves little room.
+        child: Flexible(
+          child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.existing == null ? 'New address' : 'Edit address', style: Txt.h1),
             const SizedBox(height: 14),
@@ -776,6 +778,7 @@ class _AddressSheetState extends State<_AddressSheet> {
                   : null,
             ),
           ]),
+          ),
         ),
       ),
     );

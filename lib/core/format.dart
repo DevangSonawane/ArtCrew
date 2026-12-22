@@ -26,6 +26,12 @@ String money(num value) {
 
 String monthShort(int m) => _months[m - 1];
 String monthLong(int m) => _monthsLong[m - 1];
+
+/// The server's "2026-12" as "December 2026". Anything else is left as it is.
+String monthYearLabel(String ym) {
+  final m = RegExp(r'^(\d{4})-(0[1-9]|1[0-2])').firstMatch(ym);
+  return m == null ? ym : '${monthLong(int.parse(m[2]!))} ${m[1]}';
+}
 String weekdayShort(DateTime d) => _days[d.weekday - 1];
 
 /// "Tue, 26 Nov"

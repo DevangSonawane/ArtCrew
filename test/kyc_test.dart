@@ -136,6 +136,22 @@ void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
 
   group('checks', () {
+    test('Aadhaar is sent as 12 digits, however it was typed', () {
+      for (final typed in ['2345 6789 0124', '2345-6789-0124', ' 234567890124 ']) {
+        final json = KycSubmission(legalName: 'A B', aadhaarNumber: typed, pan: 'ABCPS1234F', payoutMethod: PayoutMethod.upi, documents: const {}).toJson();
+        expect(json['aadhaar_number'], '234567890124');
+      }
+    });
+
+    test('server field names are put in plain words', () {
+      expect(plainFieldMessage('aadhaar_number', 'aadhaar_number is not a valid 12-digit Aadhaar number'),
+          'Aadhaar number is not a valid 12-digit Aadhaar number');
+      expect(plainFieldMessage('bank_ifsc', 'bank_ifsc is required'), 'Bank IFSC is required');
+      expect(plainFieldMessage('documents.pan', 'documents.pan is missing'), 'PAN is missing');
+      expect(plainFieldMessage('email', 'Enter a valid email'), 'Enter a valid email');
+      expect(plainFieldMessage('', 'Something is wrong'), 'Something is wrong');
+    });
+
     test('Aadhaar checksum (Verhoeff)', () {
       expect(validAadhaar('2345 6789 0124'), isTrue);
       expect(validAadhaar('2345-6789-0124'), isTrue);

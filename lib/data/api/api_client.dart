@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleForTesting;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -19,6 +19,17 @@ class FieldError {
   final String field;
   final String message;
   const FieldError(this.field, this.message);
+}
+
+/// Server messages can name the raw field ("bank_ifsc is required").
+/// People should read "Bank IFSC is required".
+String plainFieldMessage(String field, String message) {
+  final key = field.split('.').last;
+  if (key.isEmpty || !message.contains(key)) return message;
+  const acronyms = {'pan': 'PAN', 'gstin': 'GSTIN', 'ifsc': 'IFSC', 'upi': 'UPI', 'id': 'ID', 'gst': 'GST', 'url': 'URL'};
+  final words = [for (final w in key.split('_')) acronyms[w] ?? w].join(' ');
+  final text = message.replaceAll(field, words).replaceAll(RegExp('\\b${RegExp.escape(key)}\\b'), words);
+  return text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 }
 
 /// Any non-success answer from the API (or no answer at all).
@@ -137,8 +148,9 @@ class TokenStore {
 ///
 /// - Adds `Authorization: Bearer` when signed in.
 /// - On a 401 it calls `POST /auth/refresh` once (shared by parallel calls),
-///   stores the rotated refresh token and retries. If that fails the session
-///   is cleared and [onSessionExpired] fires.
+///   stores the rotated refresh token and retries. If the server rejects the
+///   refresh token the session is cleared and [onSessionExpired] fires; an
+///   outage leaves the session alone.
 class ApiClient {
   ApiClient._();
   static final instance = ApiClient._();
@@ -243,9 +255,23 @@ class ApiClient {
         return _raw(method, path, query: query, body: body, bytes: bytes, contentType: contentType, auth: auth, retried: true);
       }
       // Only a rejected refresh token ends the session, not a dropped connection.
-      if (!tokens.hasSession) onSessionExpired?.call();
+      if (tokens.hasSession) {
+        throw const ApiException(status: 0, code: 'NETWORK_ERROR', message: 'Could not reach Art Crew. Please try again.');
+      }
+      onSessionExpired?.call();
     }
     return res;
+  }
+
+  /// Debug builds only: which call failed and which fields the server named.
+  /// Leaves out messages and values, and all but the start of the path, which
+  /// can hold share tokens.
+  void _logError(http.Response res, Map<String, dynamic>? json) {
+    if (!kDebugMode) return;
+    final path = res.request?.url.pathSegments.skip(2).take(3).join('/') ?? '';
+    final fields = [for (final e in (json?['errors'] as List? ?? const [])) if (e is Map) '${e['field']}'];
+    debugPrint('[api] ${res.request?.method ?? ''} $path refused: ${res.statusCode} ${json?['code'] ?? ''}'
+        '${fields.isEmpty ? '' : ' fields: ${fields.join(', ')}'}');
   }
 
   ApiResponse _parse(http.Response res) {
@@ -259,13 +285,14 @@ class ApiClient {
     if (ok) {
       return ApiResponse(json?['data'], json?['meta'] as Map<String, dynamic>?, json?['message'] as String? ?? '');
     }
+    _logError(res, json);
     throw ApiException(
       status: res.statusCode,
       code: json?['code'] as String? ?? (res.statusCode == 404 ? 'NOT_FOUND' : 'SERVER_ERROR'),
       message: json?['message'] as String? ?? 'Something went wrong (${res.statusCode}). Please try again.',
       errors: [
         for (final e in (json?['errors'] as List? ?? const []))
-          if (e is Map) FieldError('${e['field'] ?? ''}', '${e['message'] ?? ''}'),
+          if (e is Map) FieldError('${e['field'] ?? ''}', plainFieldMessage('${e['field'] ?? ''}', '${e['message'] ?? ''}')),
       ],
       retryAfter: (json?['retry_after'] as num?)?.toInt(),
       body: json ?? const {},
@@ -293,7 +320,9 @@ class ApiClient {
         }
         return false;
       } on ApiException catch (e) {
-        if (e.isNetwork) return false;
+        // Offline, busy or briefly down (502 while the server restarts): keep
+        // the session and try again on the next call.
+        if (e.isNetwork || e.status >= 500 || e.status == 408 || e.status == 429) return false;
         await tokens.clear();
         return false;
       } finally {

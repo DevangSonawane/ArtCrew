@@ -372,7 +372,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       case BookingStatus.cancelled:
         final who = switch (b.cancelledBy) {
           'client' => partner ? 'Cancelled by the client' : 'You cancelled this booking',
-          'partner' => partner ? 'You cancelled this booking' : 'Cancelled by ${b.partnerName}',
+          // The server says the same for a declined request and a later cancellation.
+          'partner' => partner ? 'You couldn\'t take this booking' : '${b.partnerName} couldn\'t take this booking',
           'system' => 'Cancelled automatically',
           'admin' => 'Cancelled by Art Crew',
           _ => 'Cancelled',

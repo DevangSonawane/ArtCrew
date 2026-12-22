@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -182,6 +183,7 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final live = context.watch<AppState>().partnerStatus == PartnerStatus.live;
     final (IconData icon, Color color, String title, String body) = switch (kyc.status) {
       KycState.notSubmitted => (
           Icons.verified_user_outlined,
@@ -189,6 +191,8 @@ class _Hero extends StatelessWidget {
           'Verify your identity',
           isCreator
               ? 'Get the verified badge and receive payouts. You\'ll need your Aadhaar, PAN and bank or UPI details.'
+              : live
+              ? 'Art Crew checks your ID and pays you to the account you add. You\'ll need your Aadhaar, PAN and bank or UPI details.'
               : 'You go live once Art Crew approves it. You\'ll need your Aadhaar, PAN and bank or UPI details.',
         ),
       KycState.pending => (
@@ -333,7 +337,11 @@ class KycStatusCard extends StatelessWidget {
     final kyc = state.kyc;
     final isCreator = state.partnerType == VendorType.creator;
     final sub = switch (kyc.status) {
-      KycState.notSubmitted => isCreator ? 'Get the verified badge and payouts' : 'Needed before you go live',
+      KycState.notSubmitted => state.partnerStatus == PartnerStatus.live
+          ? 'Add your ID and payout details'
+          : isCreator
+              ? 'Get the verified badge and payouts'
+              : 'Needed before you go live',
       KycState.pending => 'Under review · usually 1–2 working days',
       KycState.approved => 'Verified badge on your profile',
       KycState.rejected => kyc.rejectionReason ?? 'Needs changes. Submit again.',
@@ -607,6 +615,15 @@ class _KycFormScreenState extends State<KycFormScreen> {
           showToast(context, 'Please upload your documents again.', icon: Icons.upload_file_rounded);
         case 'INVALID_DOCUMENTS' || 'VALIDATION_ERROR':
           final errs = {for (final f in e.errors) f.field: f.message};
+          // The number passed the official checksum here, so it isn't a typo.
+          if (errs.containsKey('aadhaar_number') && validAadhaar(_aadhaar.text)) {
+            if (kDebugMode) {
+              final sent = _aadhaar.text.replaceAll(RegExp(r'\D'), '').length;
+              final said = errs['aadhaar_number']!.replaceAll(RegExp(r'\d{4,}'), '…');
+              debugPrint('[kyc] Aadhaar: app sent $sent digits, checksum passes here. Server said: $said');
+            }
+            errs['aadhaar_number'] = 'This number looks right, but we couldn\'t verify it. Please try again later or contact support.';
+          }
           setState(() {
             _errors = errs;
             for (final f in errs.keys.where((k) => k.startsWith('documents.'))) {
@@ -616,7 +633,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
           });
           final first = [for (final f in errs.keys) ?_stepFor(f)]..sort((a, b) => a.index - b.index);
           if (first.isNotEmpty) _go(_steps.indexOf(first.first));
-          showError(context, e);
+          showToast(context, errs.isEmpty ? e.userMessage : errs.values.first, icon: Icons.error_outline_rounded);
         case 'KYC_NOT_CONFIGURED':
           showToast(context, 'Verification isn\'t open yet. Please try again later.', icon: Icons.schedule_rounded);
         default:
@@ -968,7 +985,11 @@ class _DoneOverlay extends StatelessWidget {
               Text('Submitted for review', style: Txt.h1, textAlign: TextAlign.center),
               const SizedBox(height: 6),
               Text(
-                isCreator ? 'Usually within 1–2 working days. You\'ll get the verified badge once it\'s approved.' : 'Usually within 1–2 working days. You go live once it\'s approved.',
+                isCreator
+                    ? 'Usually within 1–2 working days. You\'ll get the verified badge once it\'s approved.'
+                    : context.watch<AppState>().partnerStatus == PartnerStatus.live
+                    ? 'Usually within 1–2 working days.'
+                    : 'Usually within 1–2 working days. You go live once it\'s approved.',
                 style: Txt.bodyMuted,
                 textAlign: TextAlign.center,
               ),

@@ -538,7 +538,8 @@ class Card2 extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
       ),
-      child: child,
+      // ListTiles and switches inside paint their ink on the nearest Material.
+      child: Material(type: MaterialType.transparency, child: child),
     );
     return onTap == null
         ? box
@@ -838,20 +839,24 @@ class SheetContainer extends StatelessWidget {
         22,
         22 + MediaQuery.of(context).padding.bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 42,
-            height: 5,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(4),
+      // The whole column, not [child]: some sheets pass a Flexible.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 42,
+              height: 5,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(4),
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          child,
-        ],
+            const SizedBox(height: 18),
+            child,
+          ],
+        ),
       ),
     );
   }

@@ -471,8 +471,10 @@ class _PartnerPickerState extends State<_PartnerPicker> {
       expand: false,
       initialChildSize: 0.85,
       maxChildSize: 0.95,
-      builder: (_, scroll) => Container(
-        decoration: BoxDecoration(color: AppColors.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
+      // A Material, so the rows can draw their tap effect on it.
+      builder: (_, scroll) => Material(
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),

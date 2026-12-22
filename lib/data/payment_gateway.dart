@@ -53,6 +53,7 @@ class PaymentGateway {
     attach();
     final waiting = _waiting = Completer<CheckoutResult>();
     _orderId = o.orderId;
+    if (kDebugMode) debugPrint('[pay] checkout in ${o.keyId.startsWith('rzp_live_') ? 'LIVE' : o.keyId.startsWith('rzp_test_') ? 'test' : 'unknown'} mode');
     _razorpay!.open({
       'key': o.keyId,
       'order_id': o.orderId,

@@ -81,7 +81,7 @@ class FeaturedVendorCard extends StatelessWidget {
                   const Icon(Icons.star_rounded, size: 13, color: Colors.black),
                   const SizedBox(width: 3),
                   Text(v.ratingLabel, style: Txt.small.copyWith(color: Colors.black, fontWeight: FontWeight.w700, fontSize: 11.5)),
-                  Text(' (${v.reviewCount})', style: Txt.small.copyWith(color: const Color(0xFF7A746C), fontSize: 11)),
+                  if (!v.isNew) Text(' (${v.reviewCount})', style: Txt.small.copyWith(color: const Color(0xFF7A746C), fontSize: 11)),
                 ]),
               ),
             ),
@@ -413,7 +413,9 @@ class _ReportReviewSheetState extends State<_ReportReviewSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SheetContainer(
-        child: SingleChildScrollView(
+        // Flexible, so it scrolls when the keyboard leaves little room.
+        child: Flexible(
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -465,6 +467,7 @@ class _ReportReviewSheetState extends State<_ReportReviewSheet> {
                 onTap: _canSubmit ? _submit : null,
               ),
             ],
+          ),
           ),
         ),
       ),

@@ -123,7 +123,7 @@ class DashboardScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Packages & add-ons', style: Txt.h3),
                     Text(
-                      '${v.isStudio ? '${money(v.hourlyRate)}/hr · ' : '${state.myPackages.length} packages · '}${state.myAddOns.length} add-ons',
+                      '${v.isStudio ? '${money(v.hourlyRate)}/hr · ' : '${state.myPackages.length} ${state.myPackages.length == 1 ? 'package' : 'packages'} · '}${state.myAddOns.length} ${state.myAddOns.length == 1 ? 'add-on' : 'add-ons'}',
                       style: Txt.small,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

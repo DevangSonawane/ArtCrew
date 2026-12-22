@@ -149,7 +149,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Earned this month (${s.month})', style: Txt.small),
+                      Text('Earned in ${monthYearLabel(s.month)}', style: Txt.small),
                       const SizedBox(height: 4),
                       Text(money(s.thisMonth.yourTotal), style: Txt.display),
                       const SizedBox(height: 6),
@@ -408,7 +408,7 @@ class _MonthlyChartCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(active.month, style: Txt.small),
+                    Text(monthYearLabel(active.month), style: Txt.small),
                     Text(money(active.yourTotal), style: Txt.h2),
                   ],
                 ),

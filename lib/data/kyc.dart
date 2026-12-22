@@ -173,7 +173,8 @@ class KycSubmission {
     final gst = (gstin ?? '').trim();
     return {
       'legal_name': legalName.trim(),
-      'aadhaar_number': aadhaarNumber.trim(),
+      // Digits only: the server has refused valid numbers sent with spaces.
+      'aadhaar_number': _digits(aadhaarNumber),
       'pan': pan.trim().toUpperCase(),
       if (gst.isNotEmpty) 'gstin': gst.toUpperCase(),
       'payout_method': bank ? 'bank' : 'upi',

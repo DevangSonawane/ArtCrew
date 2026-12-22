@@ -1214,7 +1214,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
           ? 'Uploading $_uploading photo${_uploading == 1 ? '' : 's'}…'
           : _portfolio.length < 3
               ? 'Add at least 3 photos'
-              : (_specialties.isEmpty ? 'Pick what you shoot' : null),
+              : (_specialties.isEmpty ? (_isStudio ? 'Pick what your studio suits' : _isCreator ? 'Pick your niches' : 'Pick what you shoot') : null),
       _Step.packages => 'Add at least one package',
       _Step.pricing => _isStudio && (int.tryParse(_hourlyRate.text) ?? 0) <= 0
           ? 'Enter your hourly rate to continue'

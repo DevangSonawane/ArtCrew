@@ -299,7 +299,8 @@ class DoorCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(title, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: Txt.h2),
+              // Shrinks on narrow phones or large text rather than cutting off.
+              FittedBox(fit: BoxFit.scaleDown, child: Text(title, maxLines: 1, style: Txt.h2.copyWith(fontSize: 14))),
               const SizedBox(height: 3),
               Text(
                 caption,
@@ -367,7 +368,7 @@ class PartnerStack extends StatelessWidget {
   }
 }
 
-/// Small partner-type tile (glyph over label) shown once "Get booked" is picked.
+/// Small partner-type tile (glyph over label) shown once "Join as a partner" is picked.
 class TypeTile extends StatelessWidget {
   final Joiner joiner;
   final bool selected;

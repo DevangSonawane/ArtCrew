@@ -100,7 +100,8 @@ class Push {
 
   static void _gotToken(String t) {
     token = t;
-    debugPrint('[push] FCM token: $t');
+    // Needed to send test pushes; never printed in the released app.
+    if (kDebugMode) debugPrint('[push] FCM token: $t');
     onToken?.call(t);
   }
 

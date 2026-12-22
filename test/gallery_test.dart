@@ -338,6 +338,9 @@ void main() {
     expect(DeepLinks.tokenOf(Uri.parse('https://tangoproduction.in/about')), isNull);
     expect(DeepLinks.tokenFrom('See https://tangoproduction.in/g/abc123 !'), 'abc123');
     expect(DeepLinks.tokenFrom('hello'), isNull);
+    // What the server hands out today, as a phone keyboard may type it.
+    expect(DeepLinks.tokenFrom('Https://api.tangoproduction.in/api/v1/public/g/aB_1-2'), 'aB_1-2');
+    expect(DeepLinks.tokenOf(Uri.parse('https://api.tangoproduction.in/api/v1/public/shortlists/abc')), isNull);
   });
 
   test('all five notifications open the right screen', () {

@@ -356,7 +356,8 @@ class BookingItem {
   const BookingItem({required this.kind, required this.name, required this.unitPrice, required this.quantity, required this.amount});
 
   /// "Studio hire × 3" when more than one.
-  String get label => quantity > 1 ? '$name × $quantity' : name;
+  /// Studio lines already say it ("Studio time (2 h)"), so nothing is added.
+  String get label => quantity > 1 && !name.contains('($quantity h)') ? '$name × $quantity' : name;
 }
 
 /// What the client wants to book. Sent to both `/bookings/quote` and `/bookings`;

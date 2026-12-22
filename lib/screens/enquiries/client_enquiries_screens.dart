@@ -524,6 +524,8 @@ class _CompareColumn extends StatelessWidget {
         row('Advance now', money(q.advance)),
         row('Balance later', money(q.balance)),
         row(q.dates.length > 1 ? 'Dates' : 'Date', q.dates.isEmpty ? '—' : q.dates.map(dateLabel).join('\n')),
+        if (q.isHourly)
+          if (hoursLabel(q.startHour, q.hours) case final h?) row('Time', h),
         if (q.validUntil != null) row('Valid till', dateLabel(q.validUntil!)),
         Divider(height: 20, color: AppColors.border),
         Text('INCLUDED', style: Txt.tiny.copyWith(fontSize: 9.5)),

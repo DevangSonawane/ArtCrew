@@ -57,7 +57,12 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     }
   }
 
-  void _openChat(BuildContext context) => showComingSoon(context, 'Chat');
+  /// Chats belong to a booking, so there is nothing to open before one is paid.
+  void _openChat(BuildContext context) => showToast(
+        context,
+        'Chat opens once you pay the advance. To ask something first, tap Get quotes.',
+        icon: Icons.info_outline_rounded,
+      );
 
   /// "Get quotes": a custom quotation instead of the listed price.
   void _getQuotes(BuildContext context, Vendor v, {Package? package}) {
@@ -182,7 +187,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                'NEW ON TANGO',
+                                'NEW ON ART CREW',
                                 style: Txt.tiny.copyWith(
                                   color: AppColors.success,
                                   letterSpacing: 1,
@@ -220,7 +225,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                             ]),
                           ),
                           const SizedBox(width: 8),
-                          Flexible(child: Text('${v.followers} followers · ${v.shootsDone}+ collabs', style: Txt.small, overflow: TextOverflow.ellipsis)),
+                          Flexible(child: Text('${v.followers} followers · ${v.shootsDone} ${v.shootsDone == 1 ? 'collab' : 'collabs'}', style: Txt.small, overflow: TextOverflow.ellipsis)),
                         ]),
                       ],
                       const SizedBox(height: 4),
@@ -234,7 +239,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              v.tagline.isEmpty ? '${v.area}, Ludhiana' : '${v.area}, Ludhiana  ·  ${v.tagline}',
+                              v.tagline.isEmpty ? v.area : '${v.area}  ·  ${v.tagline}',
                               style: Txt.bodyMuted,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -255,12 +260,13 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                               Icons.workspace_premium_rounded,
                             ),
                             _Stat(
-                              '${v.shootsDone}+',
+                              '${v.shootsDone}',
                               'Shoots done',
                               Icons.camera_rounded,
                             ),
-                            _Stat(
-                              v.responseTime,
+                            if (v.responseTime.isNotEmpty)
+                              _Stat(
+                                v.responseTime,
                               'Responds',
                               Icons.bolt_rounded,
                             ),
@@ -289,13 +295,15 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           ],
                         ).animate().fadeIn(delay: 160.ms),
                         const SizedBox(height: 26),
-                        Text('About', style: Txt.h2),
+                        Text(v.bio.isEmpty ? (v.isStudio ? 'Best suited for' : 'Specialties') : 'About', style: Txt.h2),
                         const SizedBox(height: 8),
-                        Text(
-                          v.bio,
-                          style: Txt.bodyMuted.copyWith(height: 1.55),
-                        ),
-                        const SizedBox(height: 14),
+                        if (v.bio.isNotEmpty) ...[
+                          Text(
+                            v.bio,
+                            style: Txt.bodyMuted.copyWith(height: 1.55),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -358,22 +366,30 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                             style: Txt.h3,
                                           ),
                                           Text(
-                                            'Studio owner · verified ID & business',
+                                            'Studio owner',
                                             style: Txt.small,
                                           ),
                                         ],
                                       ),
-                                    ),
-                                    Icon(
-                                      Icons.verified_user_rounded,
-                                      color: AppColors.success,
-                                      size: 18,
                                     ),
                                   ],
                                 ),
                               ],
                             ],
                           ),
+                        ),
+                      ],
+                      if (v.isStudio && v.studioTypes.isNotEmpty) ...[
+                        const SizedBox(height: 26),
+                        Text('Studio type', style: Txt.h2),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final a in v.studioTypes)
+                              Tag(a, icon: Icons.check_circle_rounded),
+                          ],
                         ),
                       ],
                       if (v.amenities.isNotEmpty) ...[
@@ -385,6 +401,19 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           runSpacing: 8,
                           children: [
                             for (final a in v.amenities)
+                              Tag(a, icon: Icons.check_circle_rounded),
+                          ],
+                        ),
+                      ],
+                      if (v.isStudio && v.equipment.isNotEmpty) ...[
+                        const SizedBox(height: 26),
+                        Text('Equipment included', style: Txt.h2),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final a in v.equipment)
                               Tag(a, icon: Icons.check_circle_rounded),
                           ],
                         ),
@@ -429,7 +458,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           const SizedBox(height: 18),
                           SectionTitle(
                             'Add-ons',
-                            action: '${addOns.length} extras',
+                            action: '${addOns.length} ${addOns.length == 1 ? 'extra' : 'extras'}',
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -569,12 +598,13 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                               Icons.workspace_premium_rounded,
                             ),
                             _Stat(
-                              '${v.shootsDone}+',
+                              '${v.shootsDone}',
                               'Shoots done',
                               Icons.camera_rounded,
                             ),
-                            _Stat(
-                              v.responseTime,
+                            if (v.responseTime.isNotEmpty)
+                              _Stat(
+                                v.responseTime,
                               'Responds',
                               Icons.bolt_rounded,
                             ),
@@ -583,13 +613,15 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         const SizedBox(height: 22),
                         Divider(height: 1, color: AppColors.border),
                         const SizedBox(height: 26),
-                        Text('About', style: Txt.h2),
+                        Text(v.bio.isEmpty ? (v.isStudio ? 'Best suited for' : 'Specialties') : 'About', style: Txt.h2),
                         const SizedBox(height: 8),
-                        Text(
-                          v.bio,
-                          style: Txt.bodyMuted.copyWith(height: 1.55),
-                        ),
-                        const SizedBox(height: 14),
+                        if (v.bio.isNotEmpty) ...[
+                          Text(
+                            v.bio,
+                            style: Txt.bodyMuted.copyWith(height: 1.55),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,

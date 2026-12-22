@@ -422,6 +422,14 @@ class SubPackageRow extends StatelessWidget {
 
 // ───────────────────────── Package editor ─────────────────────────
 
+/// [usual] rows plus one for every other deliverable in [counts], so custom
+/// ones ("edited photos") can be edited and aren't lost on save.
+List<(String, int)> _deliverableRows(List<(String, int)> usual, Map<String, int> counts) => [
+  ...usual,
+  for (final k in counts.keys)
+    if (!usual.any((c) => c.$1 == k)) (k, k.contains('photo') ? 5 : 1),
+];
+
 /// Bottom sheet to create or edit a package. Returns the package, or null if dismissed.
 Future<Package?> showPackageEditor(BuildContext context, {Package? existing}) {
   return showModalBottomSheet<Package>(
@@ -522,6 +530,9 @@ class _PackageEditorState extends State<_PackageEditor> {
     super.dispose();
   }
 
+  /// The usual deliverables, then any others this package already has.
+  List<(String, int)> get _rows => _deliverableRows(_countables, _counts);
+
   int? get _priceValue => int.tryParse(_price.text.trim());
   int get _partsSum => _parts.fold(0, (s, e) => s + e.price);
 
@@ -552,7 +563,7 @@ class _PackageEditorState extends State<_PackageEditor> {
       price: _effectivePrice!,
       duration: _duration,
       deliverables: [
-        for (final c in _countables)
+        for (final c in _rows)
           if ((_counts[c.$1] ?? 0) > 0) Deliverable(_counts[c.$1]!, c.$1),
       ],
       inclusions: List.of(_inclusions),
@@ -781,7 +792,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                       ),
                       child: Column(
                         children: [
-                          for (final (i, c) in _countables.indexed) ...[
+                          for (final (i, c) in _rows.indexed) ...[
                             if (i > 0)
                               Divider(height: 1, color: AppColors.border),
                             Padding(
@@ -1246,7 +1257,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                     const SizedBox(height: 16),
                     Text('Deliverables', style: Txt.h3),
                     const SizedBox(height: 6),
-                    for (final c in _countables)
+                    for (final c in _deliverableRows(_countables, _counts))
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(

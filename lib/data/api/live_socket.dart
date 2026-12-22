@@ -85,7 +85,8 @@ class LiveSocket {
       _ping = Timer.periodic(pingEvery, (_) => _send({'type': 'ping'}));
     } catch (e) {
       _connecting = false;
-      debugPrint('[live] connect failed: $e');
+      // Never print the error itself: it holds the address with the login token.
+      if (kDebugMode) debugPrint('[live] connect failed: ${e.runtimeType}');
       // A rejected handshake can mean an expired token; refreshing is cheap.
       if (e is WebSocketException) await ApiClient.instance.refreshSession();
       _scheduleRetry();

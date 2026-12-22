@@ -333,7 +333,7 @@ Vendor vendorFromJson(Map<String, dynamic> j) {
     amenities: _strings(j, const ['amenities']),
     experienceYears: _int(j, const ['experience_years']),
     shootsDone: _int(j, const ['shoots_done', 'bookings_count', 'completed_bookings']),
-    responseTime: _str(j, const ['response_time'], '~1 hr'),
+    responseTime: _str(j, const ['response_time']),
     bio: _str(j, const ['bio', 'about', 'description']),
     maskedNumber: phone ?? '',
     reviews: [

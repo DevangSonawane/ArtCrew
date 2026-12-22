@@ -141,7 +141,7 @@ class AuthScreen extends StatelessWidget {
 /// Two doors (book a shoot, or get booked); getting booked then asks which
 /// kind of partner. Only sign-up needs this: logging in never does.
 class SignupRoleScreen extends StatefulWidget {
-  /// Open with "Get booked" already picked (from partner entry points).
+  /// Open with "Join as a partner" already picked (from partner entry points).
   final bool partner;
   const SignupRoleScreen({super.key, this.partner = false});
 
@@ -180,8 +180,8 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
             Expanded(
               child: DoorCard(
                 art: const PartnerStack(size: 38),
-                title: 'Get booked',
-                caption: 'Offer your work as a partner',
+                title: 'Join as a partner',
+                caption: 'Offer your work or your space',
                 selected: _partner == true,
                 onTap: () => setState(() => _partner = true),
               ),

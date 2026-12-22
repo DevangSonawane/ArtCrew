@@ -201,6 +201,16 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
 
   String? _fe(String f) => _error?.fieldError(f);
 
+  /// What the server said about one line. It counts only the filled lines.
+  String? _lineError(_Line l) {
+    final i = _lines.where((x) => !x.blank).toList().indexOf(l);
+    if (i < 0) return null;
+    for (final e in _error?.errors ?? const <FieldError>[]) {
+      if (e.field.startsWith('items[$i]') || e.field.startsWith('items.$i.')) return e.message;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -248,11 +258,11 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   maxLength: 120,
                   style: Txt.body,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(counterText: '', hintText: 'Wedding: Haldi + Wedding + Reception', errorText: _fe('title')),
+                  decoration: InputDecoration(counterText: '', hintText: studio ? 'Studio hire for your shoot' : 'Wedding: Haldi + Wedding + Reception', errorText: _fe('title')),
                 ),
                 const SizedBox(height: 22),
                 _label('What\'s included', '${_lines.length}/30'),
-                for (final (i, l) in _lines.indexed) _lineEditor(i, l),
+                for (final (i, l) in _lines.indexed) _lineEditor(i, l, studio),
                 if (_fe('items') != null) _err(_fe('items')!),
                 if (_lines.length < 30)
                   Align(
@@ -351,7 +361,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   maxLength: 2000,
                   style: Txt.body,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(counterText: '', hintText: 'Raw photos within 7 days, edited album within 45 days.', errorText: _fe('terms')),
+                  decoration: InputDecoration(counterText: '', hintText: studio ? 'Includes setup time. Extra hours are charged separately.' : 'Raw photos within 7 days, edited album within 45 days.', errorText: _fe('terms')),
                 ),
                 const SizedBox(height: 22),
                 KvSection(title: 'Summary', rows: [
@@ -379,7 +389,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
     );
   }
 
-  Widget _lineEditor(int i, _Line l) => Padding(
+  Widget _lineEditor(int i, _Line l, bool studio) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Card2(
           padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
@@ -392,7 +402,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   onChanged: (_) => setState(() {}),
                   style: Txt.body.copyWith(fontWeight: FontWeight.w600),
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(counterText: '', hintText: 'e.g. Candid + traditional photography'),
+                  decoration: InputDecoration(counterText: '', hintText: studio ? 'e.g. Studio hire with lights' : 'e.g. Candid + traditional photography'),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -431,6 +441,11 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: Padding(padding: const EdgeInsets.only(top: 6), child: Text('= ${money(l.qty * l.unit)}', style: Txt.small)),
+                  ),
+                if (_lineError(l) case final e?)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(padding: const EdgeInsets.only(top: 6), child: Text(e, style: Txt.small.copyWith(color: AppColors.danger))),
                   ),
               ]),
             ),

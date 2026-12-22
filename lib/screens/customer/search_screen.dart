@@ -168,7 +168,7 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           child: Text(
-            '${r.packages.length} packages · ${r.vendorCount} listings for "$_query"',
+            '${r.packages.length} ${r.packages.length == 1 ? 'package' : 'packages'} · ${r.vendorCount} ${r.vendorCount == 1 ? 'listing' : 'listings'} for "$_query"',
             style: Txt.small.copyWith(color: AppColors.muted),
           ),
         ),

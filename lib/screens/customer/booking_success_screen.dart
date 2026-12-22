@@ -156,7 +156,7 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                 const SizedBox(height: 24),
                 if (confirmed) ...[
                   GradientButton(
-                    label: 'Message ${b.partnerName.split(' ').first}',
+                    label: b.partnerType == VendorType.studio ? 'Message the studio' : 'Message ${b.partnerName.split(' ').first}',
                     icon: Icons.chat_bubble_outline_rounded,
                     loading: _openingChat,
                     onTap: _chat,

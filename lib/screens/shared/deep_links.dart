@@ -23,10 +23,13 @@ class DeepLinks {
 
   static void listen() => _sub ??= AppLinks().uriLinkStream.listen(open, onError: (_) {});
 
-  /// The token of a gallery share link, or null when [uri] is something else.
+  /// The token of a gallery share link (`/g/{token}`, or the server's own
+  /// `/api/v1/public/g/{token}`), or null when [uri] is something else.
   static String? tokenOf(Uri uri) {
     final parts = [if (uri.scheme == 'artcrew') uri.host, ...uri.pathSegments].where((p) => p.isNotEmpty).toList();
-    return parts.length >= 2 && parts[0] == 'g' ? parts[1] : null;
+    if (parts.length >= 2 && parts[0] == 'g') return parts[1];
+    final idx = parts.indexOf('public');
+    return idx >= 0 && parts.length >= idx + 3 && parts[idx + 1] == 'g' ? parts[idx + 2] : null;
   }
 
   /// The code of a shared shortlist link (`/s/{code}` or `/public/shortlists/{code}`).

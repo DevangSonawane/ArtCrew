@@ -37,9 +37,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SignupRoleScreen), findsOneWidget);
 
-    // Continue waits for a choice; partner types appear only after "Get booked".
+    // Continue waits for a choice; partner types appear only after "Join as a partner".
     expect(find.text('Studio'), findsNothing);
-    await tester.tap(find.text('Get booked'));
+    await tester.tap(find.text('Join as a partner'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
