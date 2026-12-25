@@ -328,7 +328,7 @@ class _ChangePhoneScreenState extends State<ChangePhoneScreen> {
         label: _sent ? 'Verify' : 'Send code',
         height: 52,
         loading: _busy,
-        onTap: _busy ? null : (_sent ? (_code.text.length == 6 ? _verify : null) : (_phone.text.length == 10 ? _send : null)),
+        onTap: _busy ? null : (_sent ? (_code.text.length == 6 ? _verify : null) : (_phone.text.isNotEmpty ? _send : null)),
       ),
       children: [
         Text(_sent ? 'Enter the code sent to +91 ${_phone.text}.' : 'We\'ll text a 6-digit code to your new number.', style: Txt.bodyMuted),
@@ -528,8 +528,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    final problem = passwordProblem(_next.text);
-    if (problem != null) return setState(() => _errors = {'new_password': problem});
     if (_next.text != _confirmC.text) return setState(() => _errors = {'confirm_password': 'Passwords don\'t match'});
     setState(() {
       _busy = true;

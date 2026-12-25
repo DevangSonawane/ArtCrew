@@ -179,6 +179,15 @@ ThemeData buildTheme() {
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: AppColors.text, width: 1.2),
       ),
+      // Without these, a field with an error falls back to `border` (no outline).
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppColors.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppColors.danger, width: 1.2),
+      ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.transparent),
     // Selected chips use the brand ink, never Material's default teal.

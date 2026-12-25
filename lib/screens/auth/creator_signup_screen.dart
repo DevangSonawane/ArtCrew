@@ -204,7 +204,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   // ───────────────────────── validation ─────────────────────────
   bool get _emailOk => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim());
   String get _phoneDigits => _phone.text.replaceAll(RegExp(r'\D'), '');
-  bool get _phoneOk => _phoneDigits.length == 10;
+  bool get _phoneOk => _phoneDigits.isNotEmpty;
   bool get _isStudio => _type == VendorType.studio;
   bool get _isCreator => _type == VendorType.creator;
   bool get _otpRequired => _app.authConfig.otpRequired;
@@ -313,10 +313,6 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
 
   /// Contact step: create the partner account, then save "About you".
   Future<void> _register() async {
-    final problem = passwordProblem(_password.text);
-    if (problem != null) {
-      throw ApiException(status: 422, code: 'VALIDATION_ERROR', message: problem, errors: [FieldError('password', problem)]);
-    }
     if (!_signedIn) {
       try {
         await _app.registerPartner(

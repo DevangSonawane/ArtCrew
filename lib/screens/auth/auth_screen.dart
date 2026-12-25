@@ -640,8 +640,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   Future<void> _reset() async {
     FocusScope.of(context).unfocus();
-    final problem = passwordProblem(_pw.text);
-    if (problem != null) return setState(() => _error = problem);
     setState(() {
       _busy = true;
       _error = null;
@@ -683,7 +681,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const FieldLabel('New password'),
           PasswordField(
             controller: _pw,
-            hint: 'At least 8 characters',
+            hint: '8+ characters, a letter and a number',
             onChanged: (_) => setState(() => _error = null),
             errorText: _error,
           ),
@@ -764,7 +762,7 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
   bool get _canContinue => switch (_step) {
         _SignupStep.name => _name.text.trim().length >= 2,
         _SignupStep.email => _emailOk,
-        _SignupStep.phone => _phone.text.length == 10,
+        _SignupStep.phone => _phone.text.isNotEmpty,
         _SignupStep.code => _code.text.length == 6,
         _SignupStep.password => _pw.text.isNotEmpty,
       };
@@ -869,8 +867,6 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
 
   Future<void> _create() async {
     FocusScope.of(context).unfocus();
-    final problem = passwordProblem(_pw.text);
-    if (problem != null) return setState(() => _error = problem);
     setState(() {
       _busy = true;
       _error = null;

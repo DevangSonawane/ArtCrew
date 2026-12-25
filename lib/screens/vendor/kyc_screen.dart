@@ -449,7 +449,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
   bool get _anyUploading => _docs.values.any((d) => d.uploading);
 
   bool _valid(_K s) => switch (s) {
-        _K.identity => validLegalName(_legalName.text) && validAadhaar(_aadhaar.text) && validPan(_pan.text),
+        _K.identity => validLegalName(_legalName.text) && _aadhaar.text.isNotEmpty && validPan(_pan.text),
         _K.documents => _has(KycDocType.aadhaarFront) && _has(KycDocType.aadhaarBack) && _has(KycDocType.pan),
         _K.gst => !_hasGstin || (validGstin(_gstin.text) && _has(KycDocType.gstCertificate)),
         _K.payout => _payout == PayoutMethod.upi
@@ -776,7 +776,9 @@ class _KycFormScreenState extends State<KycFormScreen> {
         ),
       );
 
-  List<Widget> _identity() => [
+  List<Widget> _identity() {
+    final aadhaarError = _errors['aadhaar_number'];
+    return [
         _heading('Verify your identity', 'Enter the details exactly as they appear on your PAN card.'),
         const FieldLabel('Legal name'),
         _field(_legalName, 'legal_name',
@@ -791,8 +793,8 @@ class _KycFormScreenState extends State<KycFormScreen> {
             icon: Icons.badge_outlined,
             keyboard: TextInputType.number,
             formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12), _AadhaarFormatter()],
-            error: _err('aadhaar_number', _aadhaar, validAadhaar, 'This Aadhaar number doesn\'t look right. Check for typos.', judgeAt: 12)),
-        Padding(
+            error: aadhaarError),
+        if (aadhaarError == null) Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text('We keep only the last 4 digits.', style: Txt.small),
         ),
@@ -804,6 +806,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
             formatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')), LengthLimitingTextInputFormatter(10), _UpperCase()],
             error: _err('pan', _pan, validPan, 'Enter a valid PAN, e.g. ABCPS1234F.', judgeAt: 10)),
       ];
+  }
 
   List<Widget> _documents() => [
         _heading('Upload your ID', 'Upload the masked Aadhaar (first 8 digits hidden). Download it from the UIDAI website or the mAadhaar app.'),

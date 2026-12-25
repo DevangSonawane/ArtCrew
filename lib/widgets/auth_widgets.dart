@@ -227,6 +227,28 @@ class FieldLabel extends StatelessWidget {
       );
 }
 
+/// Keeps the 10-digit number, dropping a pasted or autofilled +91 / 0 prefix.
+class PhoneFormatter extends TextInputFormatter {
+  const PhoneFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final raw = newValue.text;
+    var d = raw.replaceAll(RegExp(r'\D'), '');
+    if (raw.trimLeft().startsWith('+91') || (d.length == 12 && d.startsWith('91'))) {
+      d = d.substring(2);
+    } else if (d.length == 11 && d.startsWith('0')) {
+      d = d.substring(1);
+    }
+    if (d.length > 10) d = d.substring(0, 10);
+    if (d == raw) return newValue;
+    // Keep the cursor the same number of digits from the end.
+    final end = newValue.selection.end;
+    final after = end < 0 ? 0 : raw.substring(end).replaceAll(RegExp(r'\D'), '').length;
+    return TextEditingValue(text: d, selection: TextSelection.collapsed(offset: (d.length - after).clamp(0, d.length)));
+  }
+}
+
 /// Phone number field with a fixed +91 prefix.
 class PhoneField extends StatelessWidget {
   final TextEditingController controller;
@@ -244,7 +266,7 @@ class PhoneField extends StatelessWidget {
         enabled: enabled,
         style: Txt.body.copyWith(fontSize: 16, letterSpacing: 0.5),
         keyboardType: TextInputType.phone,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+        inputFormatters: const [PhoneFormatter()],
         decoration: InputDecoration(
           hintText: '98XXXXXXXX',
           errorText: errorText,
@@ -346,15 +368,6 @@ class InlineLink extends StatelessWidget {
           ])),
         ),
       );
-}
-
-/// The API's password rule: 8–64 characters with a letter and a number.
-/// Returns what is wrong, or null when it's fine.
-String? passwordProblem(String p) {
-  if (p.length < 8) return 'Use at least 8 characters';
-  if (p.length > 64) return 'Use at most 64 characters';
-  if (!RegExp(r'[A-Za-z]').hasMatch(p) || !RegExp(r'\d').hasMatch(p)) return 'Add at least one letter and one number';
-  return null;
 }
 
 /// Six boxes you can type a code into (Android also offers SMS autofill).
