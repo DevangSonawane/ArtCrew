@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/gallery_api.dart';
@@ -58,13 +59,13 @@ class _GallerySettingsScreenState extends State<GallerySettingsScreen> {
 
   Future<void> _save() async {
     final limit = _limit.text.trim();
-    if (limit.isNotEmpty && (int.tryParse(limit) ?? 0) < 1) return setState(() => _error = 'Enter a number of photos, or leave it empty for no limit.');
+    if (limit.isNotEmpty && (int.tryParse(limit) ?? 0) < 1) return setState(() => _error = tr('Enter a number of photos, or leave it empty for no limit.'));
     setState(() { _busy = true; _error = null; });
     try {
       final c = _changes;
       if (c.isNotEmpty) await GalleryApi.updateSettings(_g.id, c);
       if (!mounted) return;
-      showToast(context, 'Saved');
+      showToast(context, trIn('toast', 'Saved'));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) setState(() { _busy = false; _error = partnerError(e); });
@@ -87,32 +88,32 @@ class _GallerySettingsScreenState extends State<GallerySettingsScreen> {
         body: SafeArea(
           bottom: false,
           child: Column(children: [
-            const GalleryHeader('Gallery settings'),
+            GalleryHeader(tr('Gallery settings')),
             Expanded(
               child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
-                Text('Title', style: Txt.small),
+                Text(tr('Title'), style: Txt.small),
                 const SizedBox(height: 6),
                 TextField(controller: _title, maxLength: 120, style: Txt.body, decoration: const InputDecoration(counterText: '')),
                 const SizedBox(height: 12),
-                _toggle('Client can download', null, _downloads, (v) => _downloads = v),
-                _toggle('Client can share with family', null, _share, (v) => _share = v),
-                _toggle('Find my photos', 'Guests find themselves with a selfie. Turning it on later also covers photos already here.', _faces, (v) => _faces = v),
+                _toggle(tr('Client can download'), null, _downloads, (v) => _downloads = v),
+                _toggle(tr('Client can share with family'), null, _share, (v) => _share = v),
+                _toggle(tr('Find my photos'), tr('Guests find themselves with a selfie. Turning it on later also covers photos already here.'), _faces, (v) => _faces = v),
                 const SizedBox(height: 12),
-                Text('Album pick limit', style: Txt.small),
+                Text(tr('Album pick limit'), style: Txt.small),
                 const SizedBox(height: 6),
-                TextField(controller: _limit, keyboardType: TextInputType.number, maxLength: 5, style: Txt.body, decoration: const InputDecoration(hintText: 'No limit', counterText: '')),
+                TextField(controller: _limit, keyboardType: TextInputType.number, maxLength: 5, style: Txt.body, decoration: InputDecoration(hintText: tr('No limit'), counterText: '')),
                 const SizedBox(height: 16),
-                _date('Expected delivery', _expected, () => _pick(_expected, (d) => _expected = d), or: 'Not set'),
-                _date('Gallery closes', _expires, () => _pick(_expires, (d) => _expires = d), or: '1 year after delivery'),
-                Text('Face data is deleted when the gallery closes.', style: Txt.small),
+                _date(tr('Expected delivery'), _expected, () => _pick(_expected, (d) => _expected = d), or: tr('Not set')),
+                _date(tr('Gallery closes'), _expires, () => _pick(_expires, (d) => _expires = d), or: tr('1 year after delivery')),
+                Text(tr('Face data is deleted when the gallery closes.'), style: Txt.small),
                 if (_cover != null) ...[
                   const SizedBox(height: 14),
-                  OutlineBtn(label: 'Remove the chosen cover', onTap: () => setState(() => _cover = null)),
+                  OutlineBtn(label: tr('Remove the chosen cover'), onTap: () => setState(() => _cover = null)),
                 ],
                 if (_error != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(_error!, style: Txt.body.copyWith(color: AppColors.danger))),
               ]),
             ),
-            BottomBar(child: GradientButton(label: 'Save', loading: _busy, onTap: _save)),
+            BottomBar(child: GradientButton(label: tr('Save'), loading: _busy, onTap: _save)),
           ]),
         ),
       );

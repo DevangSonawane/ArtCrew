@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -138,7 +139,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: ChoicePill(
-                    label: _filterCount == 0 ? 'Filter & sort' : 'Filter & sort · $_filterCount',
+                    label: _filterCount == 0 ? tr('Filter & sort') : tr('Filter & sort · {0}', [_filterCount]),
                     icon: Icons.tune_rounded,
                     onTap: _filters,
                   ),
@@ -187,8 +188,8 @@ class _PartnersScreenState extends State<PartnersScreen> {
     final narrowed = _filterCount > 0 || _q.type != widget.query.type;
     return EmptyState(
       icon: Icons.storefront_outlined,
-      title: 'No partners here yet',
-      subtitle: narrowed ? 'Try fewer filters.' : 'New studios, freelancers and creators are joining every week.',
+      title: tr('No partners here yet'),
+      subtitle: narrowed ? tr('Try fewer filters.') : tr('New studios, freelancers and creators are joining every week.'),
     );
   }
 }
@@ -213,7 +214,7 @@ class TypePills extends StatelessWidget {
           for (final t in [null, ...types])
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoicePill(label: t?.plural ?? 'All', selected: t == selected, onTap: () => onChanged(t)),
+              child: ChoicePill(label: t?.plural ?? tr('All'), selected: t == selected, onTap: () => onChanged(t)),
             ),
         ]),
       );
@@ -245,7 +246,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   void _done() {
     final lo = int.tryParse(_min.text), hi = int.tryParse(_max.text);
     if (lo != null && hi != null && hi < lo) {
-      return setState(() => _error = 'The highest price must be at least ${money(lo)}');
+      return setState(() => _error = tr('The highest price must be at least {0}', [money(lo)]));
     }
     Navigator.pop(
       context,
@@ -281,36 +282,36 @@ class _FilterSheetState extends State<_FilterSheet> {
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('Filter & sort', style: Txt.h1)),
-                TextButton(onPressed: _reset, child: Text('Reset', style: Txt.small)),
+                Expanded(child: Text(tr('Filter & sort'), style: Txt.h1)),
+                TextButton(onPressed: _reset, child: Text(tr('Reset'), style: Txt.small)),
               ]),
               const SizedBox(height: 12),
-              Text('SORT BY', style: Txt.tiny),
+              Text(tr('SORT BY'), style: Txt.tiny),
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final s in PartnerSort.values)
                   ChoicePill(label: s.label, selected: s == _sort, onTap: () => setState(() => _sort = s)),
               ]),
               const SizedBox(height: 22),
-              Text('STARTING PRICE', style: Txt.tiny),
+              Text(tr('STARTING PRICE'), style: Txt.tiny),
               const SizedBox(height: 10),
-              Row(children: [_price(_min, 'Min'), const SizedBox(width: 10), _price(_max, 'Max')]),
+              Row(children: [_price(_min, tr('Min')), const SizedBox(width: 10), _price(_max, tr('Max'))]),
               if (_error != null) ...[
                 const SizedBox(height: 6),
                 Text(_error!, style: Txt.small.copyWith(color: AppColors.danger)),
               ],
               if (widget.areas.isNotEmpty) ...[
                 const SizedBox(height: 22),
-                Text('AREA', style: Txt.tiny),
+                Text(tr('AREA'), style: Txt.tiny),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  ChoicePill(label: 'Anywhere', selected: _area == null, onTap: () => setState(() => _area = null)),
+                  ChoicePill(label: tr('Anywhere'), selected: _area == null, onTap: () => setState(() => _area = null)),
                   for (final a in widget.areas)
                     ChoicePill(label: a, selected: a == _area, onTap: () => setState(() => _area = a)),
                 ]),
               ],
               const SizedBox(height: 24),
-              GradientButton(label: 'Show partners', height: 52, onTap: _done),
+              GradientButton(label: tr('Show partners'), height: 52, onTap: _done),
             ]),
           ),
         ),

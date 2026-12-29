@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -35,7 +36,7 @@ Future<PayResult> payForBooking(BuildContext context, Booking b, {VoidCallback? 
   final state = context.read<AppState>();
   final order = state.orderFor(b);
   if (order == null) {
-    showToast(context, 'This payment can\'t be reopened. Release the time and book again.', icon: Icons.info_outline_rounded);
+    showToast(context, tr('This payment can\'t be reopened. Release the time and book again.'), icon: Icons.info_outline_rounded);
     return const PayNotDone();
   }
 
@@ -68,7 +69,7 @@ Future<PayResult> payForBooking(BuildContext context, Booking b, {VoidCallback? 
     final settled = await _settled(state, b);
     if (settled != null) return PaySettled(settled);
     if (context.mounted) {
-      showToast(context, 'Payment received. We\'re confirming it; check Bookings in a minute.', icon: Icons.hourglass_top_rounded);
+      showToast(context, tr('Payment received. We\'re confirming it; check Bookings in a minute.'), icon: Icons.hourglass_top_rounded);
     }
     return const PayConfirming();
   }
@@ -81,10 +82,10 @@ Future<PayResult> payForBooking(BuildContext context, Booking b, {VoidCallback? 
     showToast(
       context,
       expired
-          ? 'The 10-minute hold ran out. Please book again.'
+          ? tr('The 10-minute hold ran out. Please book again.')
           : result is CheckoutFailed
               ? result.message
-              : 'Payment not completed. Your time is still held.',
+              : tr('Payment not completed. Your time is still held.'),
       icon: Icons.info_outline_rounded,
     );
   }
@@ -106,13 +107,13 @@ Future<bool?> _mockCheckout(BuildContext context, PaymentOrder o) => showModalBo
       context: context,
       builder: (ctx) => SheetContainer(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Test payment', style: Txt.h1),
+          Text(tr('Test payment'), style: Txt.h1),
           const SizedBox(height: 4),
-          Text('The server is in test mode, so no money moves. ${o.description}.', style: Txt.bodyMuted),
+          Text(tr('The server is in test mode, so no money moves. {0}.', [o.description]), style: Txt.bodyMuted),
           const SizedBox(height: 18),
-          GradientButton(label: 'Pay ${money(o.amount)}', onTap: () => Navigator.pop(ctx, true)),
+          GradientButton(label: tr('Pay {0}', [money(o.amount)]), onTap: () => Navigator.pop(ctx, true)),
           const SizedBox(height: 10),
-          OutlineBtn(label: 'Simulate a failure', onTap: () => Navigator.pop(ctx, false)),
+          OutlineBtn(label: tr('Simulate a failure'), onTap: () => Navigator.pop(ctx, false)),
         ]),
       ),
     );

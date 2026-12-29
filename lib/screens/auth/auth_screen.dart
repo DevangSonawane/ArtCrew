@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/art_crew_api.dart';
@@ -66,7 +67,7 @@ class AuthScreen extends StatelessWidget {
                   child: Row(children: [
                     HeroPill(
                       icon: Icons.link_rounded,
-                      semantics: 'Open a shared gallery link',
+                      semantics: tr('Open a shared gallery link'),
                       onTap: () => openPastedLink(context),
                     ),
                     const Spacer(),
@@ -74,7 +75,7 @@ class AuthScreen extends StatelessWidget {
                     const Spacer(),
                     HeroPill(
                       icon: state.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                      semantics: state.dark ? 'Switch to light theme' : 'Switch to dark theme',
+                      semantics: state.dark ? tr('Switch to light theme') : tr('Switch to dark theme'),
                       onTap: () {
                         HapticFeedback.selectionClick();
                         state.toggleTheme();
@@ -98,9 +99,9 @@ class AuthScreen extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text.rich(
                           TextSpan(children: [
-                            TextSpan(text: 'Every shoot needs ', style: Txt.display.copyWith(fontWeight: FontWeight.w400)),
+                            TextSpan(text: tr('Every shoot needs '), style: Txt.display.copyWith(fontWeight: FontWeight.w400)),
                             TextSpan(
-                              text: 'a crew.',
+                              text: tr('a crew.'),
                               style: Txt.display.copyWith(fontStyle: FontStyle.italic, color: AppColors.accent),
                             ),
                           ]),
@@ -109,19 +110,19 @@ class AuthScreen extends StatelessWidget {
                       ).animate().fadeIn(delay: 200.ms, duration: 450.ms).slideY(begin: 0.2),
                       const SizedBox(height: 6),
                       Text(
-                        'Book studios, freelancers and creators across Ludhiana.',
+                        tr('Book studios, freelancers and creators across Ludhiana.'),
                         textAlign: TextAlign.center,
                         style: Txt.bodyMuted,
                       ).animate().fadeIn(delay: 280.ms, duration: 450.ms),
                       const SizedBox(height: 24),
                       GradientButton(
-                        label: 'Create account',
+                        label: tr('Create account'),
                         height: 52,
                         onTap: () => Navigator.of(context).push(fadeRoute(const SignupRoleScreen())),
                       ).animate().fadeIn(delay: 340.ms, duration: 400.ms).slideY(begin: 0.2),
                       const SizedBox(height: 10),
                       OutlineBtn(
-                        label: 'Log in',
+                        label: tr('Log in'),
                         height: 52,
                         onTap: () => Navigator.of(context).push(fadeRoute(const LoginScreen(role: Role.customer))),
                       ).animate().fadeIn(delay: 400.ms, duration: 400.ms).slideY(begin: 0.2),
@@ -162,16 +163,16 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthFrame(
-      title: 'What brings you\nto Art Crew?',
-      subtitle: 'You can add a business profile later too.',
+      title: tr('What brings you\nto Art Crew?'),
+      subtitle: tr('You can add a business profile later too.'),
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: DoorCard(
                 art: const GlyphBadge(Joiner.client, size: 60),
-                title: 'Book a shoot',
-                caption: 'Hire freelancers, studios and creators',
+                title: tr('Book a shoot'),
+                caption: tr('Hire freelancers, studios and creators'),
                 selected: _partner == false,
                 onTap: () => setState(() => _partner = false),
               ),
@@ -180,8 +181,8 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
             Expanded(
               child: DoorCard(
                 art: const PartnerStack(size: 38),
-                title: 'Join as a partner',
-                caption: 'Offer your work or your space',
+                title: tr('Join as a partner'),
+                caption: tr('Offer your work or your space'),
                 selected: _partner == true,
                 onTap: () => setState(() => _partner = true),
               ),
@@ -217,7 +218,7 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
       ]),
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         GradientButton(
-          label: 'Continue',
+          label: tr('Continue'),
           icon: Icons.arrow_forward_rounded,
           height: 52,
           onTap: _joiner == null
@@ -225,8 +226,8 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
               : () => Navigator.of(context).push(fadeRoute(SignupMethodScreen(joiner: _joiner!))),
         ),
         InlineLink(
-          lead: 'Already have an account?  ',
-          action: 'Log in',
+          lead: tr('Already have an account?  '),
+          action: tr('Log in'),
           onTap: () => Navigator.of(context).push(fadeRoute(const LoginScreen(role: Role.customer))),
         ),
       ]),
@@ -259,16 +260,16 @@ class _SignupMethodScreenState extends State<SignupMethodScreen> {
     final partner = j.partner;
     return AuthFrame(
       title: switch (j) {
-        Joiner.client => 'Create your account',
-        Joiner.freelancer => 'Join as a freelancer',
-        Joiner.studio => 'List your studio',
-        Joiner.creator => 'Join as a creator',
+        Joiner.client => tr('Create your account'),
+        Joiner.freelancer => tr('Join as a freelancer'),
+        Joiner.studio => tr('List your studio'),
+        Joiner.creator => tr('Join as a creator'),
       },
       subtitle: switch (j) {
-        Joiner.client => 'Book studios, freelancers and creators across Ludhiana.',
-        Joiner.freelancer => 'Set up your profile and start taking bookings.',
-        Joiner.studio => 'Rent out your space by the hour.',
-        Joiner.creator => 'Get paid collaborations from brands near you.',
+        Joiner.client => tr('Book studios, freelancers and creators across Ludhiana.'),
+        Joiner.freelancer => tr('Set up your profile and start taking bookings.'),
+        Joiner.studio => tr('Rent out your space by the hour.'),
+        Joiner.creator => tr('Get paid collaborations from brands near you.'),
       },
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // What they picked, with a way back.
@@ -284,13 +285,13 @@ class _SignupMethodScreenState extends State<SignupMethodScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Signing up as', style: Txt.small.copyWith(fontSize: 11)),
-                Text(j == Joiner.client ? 'Client' : j.title, style: Txt.h3),
+                Text(tr('Signing up as'), style: Txt.small.copyWith(fontSize: 11)),
+                Text(j == Joiner.client ? tr('Client') : j.title, style: Txt.h3),
               ]),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).maybePop(),
-              child: Text('Change', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w700)),
+              child: Text(tr('Change'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w700)),
             ),
           ]),
         ),
@@ -305,7 +306,7 @@ class _SignupMethodScreenState extends State<SignupMethodScreen> {
         const SizedBox(height: 18),
         SoftButton(
           icon: Icons.mail_outline_rounded,
-          label: 'Continue with email or mobile',
+          label: tr('Continue with email or mobile'),
           onTap: _socialBusy
               ? null
               : () => Navigator.of(context).push(
@@ -314,8 +315,8 @@ class _SignupMethodScreenState extends State<SignupMethodScreen> {
         ),
       ]),
       bottom: InlineLink(
-        lead: 'Already have an account?  ',
-        action: 'Log in',
+        lead: tr('Already have an account?  '),
+        action: tr('Log in'),
         onTap: () => Navigator.of(context).push(
           fadeRoute(partner == null
               ? const LoginScreen(role: Role.customer)
@@ -353,8 +354,8 @@ Future<bool> _socialSignIn(BuildContext context, String provider, VendorType? pa
     }
     if (provider == 'apple') {
       final msg = switch (e.code) {
-        'APPLE_EMAIL_REQUIRED' => 'Apple didn\'t share your email. Please try again and share your email.',
-        'INVALID_APPLE_TOKEN' => 'Apple sign-in expired or couldn\'t be verified. Please try again.',
+        'APPLE_EMAIL_REQUIRED' => tr('Apple didn\'t share your email. Please try again and share your email.'),
+        'INVALID_APPLE_TOKEN' => tr('Apple sign-in expired or couldn\'t be verified. Please try again.'),
         _ => e.userMessage,
       };
       showToast(context, msg, icon: Icons.error_outline_rounded);
@@ -421,7 +422,7 @@ class _SocialAuthButtonsState extends State<_SocialAuthButtons> {
         } else {
           showToast(
             context,
-            '${provider == 'apple' ? 'Apple' : 'Google'} sign-in isn\'t connected yet. Use email or mobile for now.',
+            tr('{0} sign-in isn\'t connected yet. Use email or mobile for now.', [provider == 'apple' ? 'Apple' : 'Google']),
             icon: Icons.info_outline_rounded,
           );
         }
@@ -429,14 +430,14 @@ class _SocialAuthButtonsState extends State<_SocialAuthButtons> {
 
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ProviderButton(
-          label: 'Continue with Google',
+          label: tr('Continue with Google'),
           logo: const GoogleMark(size: 20),
           busy: _busyProvider == 'google',
           onTap: blocked ? null : () => tap('google', google),
         ),
         const SizedBox(height: 10),
         ProviderButton(
-          label: 'Continue with Apple',
+          label: tr('Continue with Apple'),
           logo: Icon(Icons.apple_rounded, size: 22, color: AppColors.onPrimary),
           dark: true,
           busy: _busyProvider == 'apple',
@@ -449,7 +450,7 @@ class _SocialAuthButtonsState extends State<_SocialAuthButtons> {
       if (google) ...[
         const SizedBox(height: 10),
         OutlineBtn(
-          label: _busyProvider == 'google' ? 'Opening Google…' : 'Continue with Google',
+          label: _busyProvider == 'google' ? tr('Opening Google…') : tr('Continue with Google'),
           icon: Icons.g_mobiledata_rounded,
           height: 52,
           onTap: blocked ? null : () => _signIn('google'),
@@ -458,7 +459,7 @@ class _SocialAuthButtonsState extends State<_SocialAuthButtons> {
       if (apple) ...[
         const SizedBox(height: 10),
         OutlineBtn(
-          label: _busyProvider == 'apple' ? 'Opening Apple…' : 'Continue with Apple',
+          label: _busyProvider == 'apple' ? tr('Opening Apple…') : tr('Continue with Apple'),
           icon: Icons.apple_rounded,
           height: 52,
           onTap: blocked ? null : () => _signIn('apple'),
@@ -512,7 +513,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _loading = false;
         _error = e.code == 'RATE_LIMITED' && e.retryAfter != null
-            ? 'Too many attempts. Try again in ${e.retryAfter} s.'
+            ? tr('Too many attempts. Try again in {0} s.', [e.retryAfter])
             : e.userMessage;
       });
     }
@@ -522,10 +523,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final partner = widget.role == Role.vendor;
     return AuthFrame(
-      title: 'Welcome back',
+      title: tr('Welcome back'),
       subtitle: partner
-          ? 'Log in to your ${widget.partner.label.toLowerCase()} account.'
-          : 'One login for clients, freelancers, studios and creators.',
+          ? tr('Log in to your {0} account.', [widget.partner.label.toLowerCase()])
+          : tr('One login for clients, freelancers, studios and creators.'),
       body: AutofillGroup(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(
@@ -535,7 +536,7 @@ class _LoginScreenState extends State<LoginScreen> {
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email, AutofillHints.telephoneNumber],
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(hintText: 'Email or mobile number'),
+            decoration: InputDecoration(hintText: tr('Email or mobile number')),
           ),
           const SizedBox(height: 12),
           PasswordField(controller: _pw, onChanged: (_) => setState(() => _error = null), errorText: _error),
@@ -543,7 +544,7 @@ class _LoginScreenState extends State<LoginScreen> {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => Navigator.of(context).push(fadeRoute(ForgotPasswordScreen(identifier: _id.text.trim()))),
-              child: Text('Forgot password?', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+              child: Text(tr('Forgot password?'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
             ),
           ),
           const SizedBox(height: 8),
@@ -558,10 +559,10 @@ class _LoginScreenState extends State<LoginScreen> {
         ]),
       ),
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-        GradientButton(label: 'Log in', height: 52, loading: _loading, onTap: _ok && !_socialBusy ? _login : null),
+        GradientButton(label: tr('Log in'), height: 52, loading: _loading, onTap: _ok && !_socialBusy ? _login : null),
         InlineLink(
-          lead: partner ? 'Not listed yet?  ' : 'New to Art Crew?  ',
-          action: partner ? 'Join as a partner' : 'Create account',
+          lead: partner ? tr('Not listed yet?  ') : tr('New to Art Crew?  '),
+          action: partner ? tr('Join as a partner') : tr('Create account'),
           onTap: () => Navigator.of(context).pushReplacement(
             fadeRoute(partner ? CreatorSignupScreen(type: widget.partner) : const SignupRoleScreen()),
           ),
@@ -647,7 +648,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     try {
       await ArtCrewApi.resetPassword(_id.text.trim(), _code.text, _pw.text);
       if (!mounted) return;
-      showToast(context, 'Password changed. Log in with your new password.');
+      showToast(context, tr('Password changed. Log in with your new password.'));
       Navigator.pop(context);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -661,10 +662,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthFrame(
-      title: _sent ? 'Check your inbox' : 'Reset your password',
+      title: _sent ? tr('Check your inbox') : tr('Reset your password'),
       subtitle: _sent
-          ? 'If an account exists for ${_id.text.trim()}, we sent it a 6-digit code. It works for 10 minutes.'
-          : 'Enter the email or mobile number on your account.',
+          ? tr('If an account exists for {0}, we sent it a 6-digit code. It works for 10 minutes.', [_id.text.trim()])
+          : tr('Enter the email or mobile number on your account.'),
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (!_sent)
           TextField(
@@ -673,15 +674,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             onChanged: (_) => setState(() => _error = null),
             style: Txt.body,
             keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(hintText: 'Email or mobile number', errorText: _error),
+            decoration: InputDecoration(hintText: tr('Email or mobile number'), errorText: _error),
           )
         else ...[
-          const FieldLabel('Code'),
+          FieldLabel(tr('Code')),
           OtpInput(controller: _code, onChanged: (_) => setState(() => _error = null)),
-          const FieldLabel('New password'),
+          FieldLabel(tr('New password')),
           PasswordField(
             controller: _pw,
-            hint: '8+ characters, a letter and a number',
+            hint: tr('8+ characters, a letter and a number'),
             onChanged: (_) => setState(() => _error = null),
             errorText: _error,
           ),
@@ -689,7 +690,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ]),
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         GradientButton(
-          label: _sent ? 'Set new password' : 'Send code',
+          label: _sent ? tr('Set new password') : tr('Send code'),
           height: 52,
           loading: _busy,
           onTap: _sent
@@ -698,8 +699,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ),
         if (_sent)
           InlineLink(
-            lead: 'Didn\'t get it?  ',
-            action: _cooldown > 0 ? 'Resend in ${_cooldown}s' : 'Resend code',
+            lead: tr('Didn\'t get it?  '),
+            action: _cooldown > 0 ? tr('Resend in {0}s', [_cooldown]) : tr('Resend code'),
             onTap: _cooldown > 0 || _busy ? () {} : _send,
           ),
       ]),
@@ -809,18 +810,18 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
         if (!resend) _index = _steps.indexOf(_SignupStep.code);
       });
       _startCooldown(r.resendAfter);
-      if (resend) showToast(context, 'Code sent again');
+      if (resend) showToast(context, tr('Code sent again'));
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
       if (e.code == 'PHONE_TAKEN') {
-        _goTo(_SignupStep.phone, 'This number already has an account. Log in instead.');
+        _goTo(_SignupStep.phone, tr('This number already has an account. Log in instead.'));
       } else if (e.code == 'SMS_NOT_CONFIGURED') {
         // The server can't send SMS yet: continue without OTP.
         await context.read<AppState>().refreshAuthConfig();
         if (mounted) _goTo(_SignupStep.password);
       } else {
-        setState(() => _error = e.retryAfter != null ? 'Please wait ${e.retryAfter} s before asking again.' : e.userMessage);
+        setState(() => _error = e.retryAfter != null ? tr('Please wait {0} s before asking again.', [e.retryAfter]) : e.userMessage);
         if (e.retryAfter != null) _startCooldown(e.retryAfter!);
       }
     }
@@ -892,7 +893,7 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
           _goTo(_SignupStep.phone, e.message);
         case 'PHONE_NOT_VERIFIED' || 'INVALID_VERIFICATION_TOKEN':
           await context.read<AppState>().refreshAuthConfig();
-          if (mounted) _goTo(_SignupStep.phone, 'Please verify your number again.');
+          if (mounted) _goTo(_SignupStep.phone, tr('Please verify your number again.'));
         case 'VALIDATION_ERROR':
           final f = e.errors.isEmpty ? '' : e.errors.first.field;
           final step = switch (f) {
@@ -914,8 +915,8 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
     void changed(_) => setState(() => _error = null);
     final (title, subtitle, Widget field) = switch (_step) {
       _SignupStep.name => (
-          'What\'s your name?',
-          'Freelancers and studios will see this on your bookings.',
+          tr('What\'s your name?'),
+          tr('Freelancers and studios will see this on your bookings.'),
           TextField(
             key: const ValueKey('name'),
             controller: _name,
@@ -924,12 +925,12 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
             textCapitalization: TextCapitalization.words,
             autofillHints: const [AutofillHints.name],
             style: Txt.body.copyWith(fontSize: 16),
-            decoration: InputDecoration(hintText: 'Full name', errorText: _error),
+            decoration: InputDecoration(hintText: tr('Full name'), errorText: _error),
           ),
         ),
       _SignupStep.email => (
-          'Nice to meet you, $first',
-          'Where should we send booking receipts?',
+          tr('Nice to meet you, {0}', [first]),
+          tr('Where should we send booking receipts?'),
           TextField(
             key: const ValueKey('email'),
             controller: _email,
@@ -942,13 +943,13 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
           ),
         ),
       _SignupStep.phone => (
-          'Your mobile number',
-          _otp ? 'We\'ll text you a 6-digit code to verify it.' : 'Partners can reach you about your bookings.',
+          tr('Your mobile number'),
+          _otp ? tr('We\'ll text you a 6-digit code to verify it.') : tr('Partners can reach you about your bookings.'),
           PhoneField(key: const ValueKey('phone'), controller: _phone, autofocus: true, onChanged: changed, errorText: _error),
         ),
       _SignupStep.code => (
-          'Enter the code',
-          'Sent to +91 ${_phone.text}.',
+          tr('Enter the code'),
+          tr('Sent to +91 {0}.', [_phone.text]),
           OtpInput(
             key: const ValueKey('code'),
             controller: _code,
@@ -958,13 +959,13 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
           ),
         ),
       _SignupStep.password => (
-          'Create a password',
-          'At least 8 characters, with a letter and a number.',
+          tr('Create a password'),
+          tr('At least 8 characters, with a letter and a number.'),
           PasswordField(
             key: const ValueKey('pw'),
             controller: _pw,
             autofocus: true,
-            hint: 'Password',
+            hint: tr('Password'),
             onChanged: changed,
             errorText: _error,
           ),
@@ -981,12 +982,12 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
         title: title,
         subtitle: subtitle,
         progress: (_index + 1) / _steps.length,
-        stepLabel: '${_index + 1} of ${_steps.length}',
+        stepLabel: tr('{0} of {1}', [_index + 1, _steps.length]),
         onBack: _back,
         body: field,
         bottom: Column(mainAxisSize: MainAxisSize.min, children: [
           GradientButton(
-            label: _step == _SignupStep.password ? 'Create account' : (_step == _SignupStep.code ? 'Verify' : 'Continue'),
+            label: _step == _SignupStep.password ? tr('Create account') : (_step == _SignupStep.code ? tr('Verify') : tr('Continue')),
             height: 52,
             loading: _busy,
             onTap: _canContinue && !_busy && !_socialBusy ? _next : null,
@@ -998,14 +999,14 @@ class _UserSignupFlowState extends State<UserSignupFlow> {
             ),
           if (_step == _SignupStep.code)
             InlineLink(
-              lead: 'Didn\'t get it?  ',
-              action: _cooldown > 0 ? 'Resend in ${_cooldown}s' : 'Resend code',
+              lead: tr('Didn\'t get it?  '),
+              action: _cooldown > 0 ? tr('Resend in {0}s', [_cooldown]) : tr('Resend code'),
               onTap: _cooldown > 0 || _busy ? () {} : () => _sendCode(resend: true),
             )
-          else if (_step == _SignupStep.phone && _error != null && _error!.contains('Log in'))
+          else if (_step == _SignupStep.phone && _error != null && _error!.contains(tr('Log in instead.')))
             InlineLink(
-              lead: 'Already with us?  ',
-              action: 'Log in',
+              lead: tr('Already with us?  '),
+              action: tr('Log in'),
               onTap: () => Navigator.of(context).pushReplacement(fadeRoute(const LoginScreen(role: Role.customer))),
             ),
         ]),
@@ -1043,14 +1044,14 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthFrame(
-      title: 'Join Art Crew',
-      subtitle: 'What best describes you?',
+      title: tr('Join Art Crew'),
+      subtitle: tr('What best describes you?'),
       body: Column(children: [
         for (final (i, t) in VendorType.values.indexed) ...[
           if (i > 0) const SizedBox(height: 10),
           _TypeOption(
             type: t,
-            blurb: _blurb[t]!,
+            blurb: tr(_blurb[t]!),
             selected: _type == t,
             onTap: () {
               HapticFeedback.selectionClick();
@@ -1061,7 +1062,7 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
       ]),
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         GradientButton(
-          label: 'Continue',
+          label: tr('Continue'),
           height: 52,
           onTap: _type == null || _socialBusy
               ? null
@@ -1070,13 +1071,13 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
         _SocialAuthButtons(
           partnerType: _type,
           onBlockedTap: _type == null
-              ? () => showToast(context, 'Choose what best describes you first.', icon: Icons.info_outline_rounded)
+              ? () => showToast(context, tr('Choose what best describes you first.'), icon: Icons.info_outline_rounded)
               : null,
           onBusyChanged: (b) => setState(() => _socialBusy = b),
         ),
         InlineLink(
-          lead: 'Already a partner?  ',
-          action: 'Log in',
+          lead: tr('Already a partner?  '),
+          action: tr('Log in'),
           onTap: () => Navigator.of(context).push(
             fadeRoute(LoginScreen(role: Role.vendor, partner: _type ?? VendorType.photographer)),
           ),

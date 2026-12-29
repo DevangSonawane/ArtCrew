@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../galleries/shared_gallery_screen.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -40,48 +41,48 @@ class ProfileScreen extends StatelessWidget {
     final v = state.myVendorProfile;
     final stats = isVendor
         ? [
-            (v.reviewCount == 0 ? 'New' : v.ratingLabel, 'Rating'),
-            ('${v.portfolio.length}', 'Photos'),
-            (state.partnerStatus.label, 'Status'),
+            (v.reviewCount == 0 ? tr('New') : v.ratingLabel, tr('Rating')),
+            ('${v.portfolio.length}', tr('Photos')),
+            (state.partnerStatus.label, tr('Status')),
           ]
         : [
-            ('${state.favourites.length}', 'Saved'),
-            ('${state.addresses.length}', 'Addresses'),
-            (user.area.isEmpty ? 'Ludhiana' : user.area, 'Locality'),
+            ('${state.favourites.length}', tr('Saved')),
+            ('${state.addresses.length}', tr('Addresses')),
+            (user.area.isEmpty ? 'Ludhiana' : user.area, tr('Locality')),
           ];
 
     void push(Widget w) => Navigator.of(context).push(fadeRoute(w));
     final items = <(IconData, String, VoidCallback, int)>[
-      (Icons.person_outline_rounded, 'Edit profile', () => push(const EditProfileScreen()), 0),
+      (Icons.person_outline_rounded, tr('Edit profile'), () => push(const EditProfileScreen()), 0),
       if (isVendor) ...[
-        (Icons.storefront_outlined, 'Business profile', () => push(const CreatorSignupScreen()), 0),
-        (Icons.photo_library_outlined, 'Portfolio', () => push(const CreatorSignupScreen(startAt: 'work')), 0),
-        (Icons.sell_outlined, 'Packages & add-ons', () => push(const PackagesScreen()), 0),
-        (Icons.verified_user_outlined, 'Verification & payouts', () => push(const KycScreen()), 0),
-        (Icons.event_busy_outlined, 'Working hours', () => push(const CreatorSignupScreen(startAt: 'availability')), 0),
-        (Icons.event_note_outlined, 'Bookings', () => push(const MyBookingsScreen(showBack: true, startOnUpcoming: true)), 0),
-        (Icons.request_quote_outlined, 'Enquiries', () => push(const EnquiryInboxScreen()), 0),
-        (Icons.people_outline_rounded, 'Customers', () => push(const CustomersScreen()), 0),
-        (Icons.rate_review_outlined, 'Reviews', () => push(const PartnerReviewsScreen()), 0),
+        (Icons.storefront_outlined, tr('Business profile'), () => push(const CreatorSignupScreen()), 0),
+        (Icons.photo_library_outlined, tr('Portfolio'), () => push(const CreatorSignupScreen(startAt: 'work')), 0),
+        (Icons.sell_outlined, tr('Packages & add-ons'), () => push(const PackagesScreen()), 0),
+        (Icons.verified_user_outlined, tr('Verification & payouts'), () => push(const KycScreen()), 0),
+        (Icons.event_busy_outlined, tr('Working hours'), () => push(const CreatorSignupScreen(startAt: 'availability')), 0),
+        (Icons.event_note_outlined, tr('Bookings'), () => push(const MyBookingsScreen(showBack: true, startOnUpcoming: true)), 0),
+        (Icons.request_quote_outlined, tr('Enquiries'), () => push(const EnquiryInboxScreen()), 0),
+        (Icons.people_outline_rounded, tr('Customers'), () => push(const CustomersScreen()), 0),
+        (Icons.rate_review_outlined, tr('Reviews'), () => push(const PartnerReviewsScreen()), 0),
         if (state.isVendorOwner) ...[
-          (Icons.account_balance_wallet_outlined, 'Earnings', () => push(const EarningsScreen()), 0),
-          (Icons.receipt_long_outlined, 'Transactions', () => push(const PartnerTransactionsScreen()), 0),
-          (Icons.payments_outlined, 'Payouts', () => push(const PayoutsScreen()), 0),
-          (Icons.description_outlined, 'Monthly statements', () => push(const MonthlyStatementScreen()), 0),
+          (Icons.account_balance_wallet_outlined, tr('Earnings'), () => push(const EarningsScreen()), 0),
+          (Icons.receipt_long_outlined, tr('Transactions'), () => push(const PartnerTransactionsScreen()), 0),
+          (Icons.payments_outlined, tr('Payouts'), () => push(const PayoutsScreen()), 0),
+          (Icons.description_outlined, tr('Monthly statements'), () => push(const MonthlyStatementScreen()), 0),
         ],
       ] else ...[
-        (Icons.request_quote_outlined, 'Quote requests', () => push(const MyEnquiriesScreen()), 0),
-        (Icons.payments_outlined, 'Payments & refunds', () => push(const ClientPaymentsScreen()), 0),
-        (Icons.playlist_add_check_rounded, 'Shortlists', () => push(const ShortlistsScreen()), 0),
-        (Icons.favorite_border_rounded, 'Saved', () => push(const SavedPartnersScreen()), 0),
-        (Icons.photo_library_outlined, 'Open a gallery link', () => openPastedLink(context), 0),
-        (Icons.location_on_outlined, 'Saved addresses', () => push(const AddressesScreen()), 0),
-        (Icons.tune_rounded, 'Preferences', () => push(const PreferencesScreen()), 0),
+        (Icons.request_quote_outlined, tr('Quote requests'), () => push(const MyEnquiriesScreen()), 0),
+        (Icons.payments_outlined, tr('Payments & refunds'), () => push(const ClientPaymentsScreen()), 0),
+        (Icons.playlist_add_check_rounded, tr('Shortlists'), () => push(const ShortlistsScreen()), 0),
+        (Icons.favorite_border_rounded, tr('Saved'), () => push(const SavedPartnersScreen()), 0),
+        (Icons.photo_library_outlined, tr('Open a gallery link'), () => openPastedLink(context), 0),
+        (Icons.location_on_outlined, tr('Saved addresses'), () => push(const AddressesScreen()), 0),
+        (Icons.tune_rounded, tr('Preferences'), () => push(const PreferencesScreen()), 0),
       ],
-      (Icons.language_rounded, state.canPickCity ? 'Language & city' : 'Language', () => push(const PlaceScreen()), 0),
-      (Icons.notifications_none_rounded, 'Notifications', () => push(const NotificationsScreen()), state.unreadNotifications),
-      (Icons.shield_outlined, 'Password & security', () => push(const SecurityScreen()), 0),
-      (Icons.help_outline_rounded, 'Help & support', () => push(const SupportTicketsScreen()), state.unreadTickets),
+      (Icons.language_rounded, state.canPickCity ? tr('Language & city') : tr('Language'), () => push(const PlaceScreen()), 0),
+      (Icons.notifications_none_rounded, tr('Notifications'), () => push(const NotificationsScreen()), state.unreadNotifications),
+      (Icons.shield_outlined, tr('Password & security'), () => push(const SecurityScreen()), 0),
+      (Icons.help_outline_rounded, tr('Help & support'), () => push(const SupportTicketsScreen()), state.unreadTickets),
     ];
 
     return SafeArea(
@@ -91,7 +92,7 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
         children: [
           Row(children: [
-            Expanded(child: Text('Profile', style: Txt.display)),
+            Expanded(child: Text(tr('Profile'), style: Txt.display)),
             const ThemeToggleButton(),
           ]),
           const SizedBox(height: 20),
@@ -164,7 +165,7 @@ class ProfileScreen extends StatelessWidget {
           ).animate().fadeIn(delay: 180.ms),
           const SizedBox(height: 18),
           OutlineBtn(
-            label: 'Log out',
+            label: tr('Log out'),
             icon: Icons.logout_rounded,
             color: AppColors.danger,
             onTap: () async {
@@ -175,7 +176,7 @@ class ProfileScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 14),
-          Center(child: Text('Art Crew v2.1.0', style: Txt.small.copyWith(fontSize: 11))),
+          Center(child: Text(tr('Art Crew v2.1.0'), style: Txt.small.copyWith(fontSize: 11))),
         ],
       ),
     );

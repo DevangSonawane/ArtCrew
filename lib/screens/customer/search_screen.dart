@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -146,8 +147,8 @@ class _SearchScreenState extends State<SearchScreen> {
             padding: const EdgeInsets.only(top: 40),
             child: EmptyState(
               icon: Icons.search_off_rounded,
-              title: 'Nothing for "$_query" yet',
-              subtitle: 'No partner offers this yet. New studios, freelancers and creators are joining every week.',
+              title: tr('Nothing for "{0}" yet', [_query]),
+              subtitle: tr('No partner offers this yet. New studios, freelancers and creators are joining every week.'),
             ),
           ),
         ),
@@ -168,13 +169,13 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           child: Text(
-            '${r.packages.length} ${r.packages.length == 1 ? 'package' : 'packages'} · ${r.vendorCount} ${r.vendorCount == 1 ? 'listing' : 'listings'} for "$_query"',
+            tr('{0} {1} · {2} {3} for "{4}"', [r.packages.length, r.packages.length == 1 ? tr('package') : tr('packages'), r.vendorCount, r.vendorCount == 1 ? tr('listing') : tr('listings'), _query]),
             style: Txt.small.copyWith(color: AppColors.muted),
           ),
         ),
       ),
       if (r.packages.isNotEmpty) ...[
-        SliverToBoxAdapter(child: header('Packages', r.packages.length)),
+        SliverToBoxAdapter(child: header(tr('Packages'), r.packages.length)),
         SliverToBoxAdapter(
           child: SizedBox(
             height: 196,
@@ -217,7 +218,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('BROWSE', style: Txt.tiny),
+                Text(tr('BROWSE'), style: Txt.tiny),
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final c in state.categories)
@@ -235,14 +236,14 @@ class _SearchScreenState extends State<SearchScreen> {
       SliverList.list(children: [
         _SuggestRow(
           leading: const _RoundIcon(Icons.search_rounded),
-          title: 'Search for "$_query"',
+          title: tr('Search for "{0}"', [_query]),
           onTap: () => _submit(_query),
         ),
         if (_suggestError != null)
           Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text(_suggestError!, style: Txt.small)),
         if (s != null) ...[
           if (s.categories.isNotEmpty) ...[
-            head('CATEGORIES'),
+            head(tr('CATEGORIES')),
             for (final c in s.categories)
               _SuggestRow(
                 leading: CategoryIcon(c, size: 36),
@@ -251,7 +252,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
           ],
           if (s.partners.isNotEmpty) ...[
-            head('PARTNERS'),
+            head(tr('PARTNERS')),
             for (final v in s.partners)
               _SuggestRow(
                 leading: Avatar(url: v.avatar.isEmpty ? null : v.avatar, name: v.name, size: 36),
@@ -262,12 +263,12 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
           ],
           if (s.areas.isNotEmpty) ...[
-            head('AREAS'),
+            head(tr('AREAS')),
             for (final (area, n) in s.areas)
               _SuggestRow(
                 leading: const _RoundIcon(Icons.location_on_outlined),
                 title: area,
-                subtitle: '$n partner${n == 1 ? '' : 's'}',
+                subtitle: tr('{0} partner{1}', [n, n == 1 ? '' : 's']),
                 onTap: () => _open(PartnersScreen(title: area, query: PartnerQuery(area: area))),
               ),
           ],
@@ -297,11 +298,11 @@ class _SearchScreenState extends State<SearchScreen> {
                   onSubmitted: _submit,
                   style: Txt.body,
                   decoration: InputDecoration(
-                    hintText: 'Try "kids photographer" or "haldi"',
+                    hintText: tr('Try "kids photographer" or "haldi"'),
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     suffixIcon: _query.isEmpty
                         ? null
-                        : IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close_rounded, size: 18), onPressed: _clear),
+                        : IconButton(tooltip: tr('Clear search'), icon: const Icon(Icons.close_rounded, size: 18), onPressed: _clear),
                   ),
                 ),
               ),

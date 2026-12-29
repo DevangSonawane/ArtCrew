@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/api_client.dart';
@@ -139,7 +140,7 @@ class _BookingCalendarState extends State<BookingCalendar> {
         ..add(d);
     } else if (!next.remove(d)) {
       if (next.length >= widget.maxSelected) {
-        showToast(context, 'You can pick ${widget.maxSelected} dates. Untick one first.', icon: Icons.info_outline_rounded);
+        showToast(context, tr('You can pick {0} dates. Untick one first.', [widget.maxSelected]), icon: Icons.info_outline_rounded);
         return;
       }
       next.add(d);
@@ -161,8 +162,8 @@ class _BookingCalendarState extends State<BookingCalendar> {
         Row(children: [
           const SizedBox(width: 6),
           Expanded(child: Text('${monthLong(_month.month)} ${_month.year}', style: Txt.h3)),
-          _arrow(Icons.chevron_left_rounded, 'Previous month', _canPrev ? () => _shift(-1) : null),
-          _arrow(Icons.chevron_right_rounded, 'Next month', _canNext ? () => _shift(1) : null),
+          _arrow(Icons.chevron_left_rounded, tr('Previous month'), _canPrev ? () => _shift(-1) : null),
+          _arrow(Icons.chevron_right_rounded, tr('Next month'), _canNext ? () => _shift(1) : null),
         ]),
         Row(children: [
           for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(d, style: Txt.tiny))),
@@ -189,7 +190,7 @@ class _BookingCalendarState extends State<BookingCalendar> {
                 return Semantics(
                   button: open,
                   selected: sel,
-                  label: '${dateLabel(d)}${open ? '' : ', not available'}',
+                  label: '${dateLabel(d)}${open ? '' : tr(', not available')}',
                   excludeSemantics: true,
                   onTap: open ? () => _tap(d) : null,
                   child: GestureDetector(

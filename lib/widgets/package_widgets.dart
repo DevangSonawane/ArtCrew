@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/l10n.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/mock_data.dart';
@@ -103,7 +104,7 @@ class _PackageCardState extends State<PackageCard> {
                     children: [
                       Text(p.name, style: Txt.h3.copyWith(fontSize: 15)),
                       const SizedBox(height: 2),
-                      Text('${p.occasion} · ${p.duration}', style: Txt.small),
+                      Text('${tr(p.occasion)} · ${tr(p.duration)}', style: Txt.small),
                     ],
                   ),
                 ),
@@ -114,8 +115,8 @@ class _PackageCardState extends State<PackageCard> {
                     Text(money(p.price), style: Txt.h3.copyWith(fontSize: 15)),
                     Text(
                       p.hasParts
-                          ? 'total of ${p.parts.length} services'
-                          : 'per package',
+                          ? tr('total of {0} services', [p.parts.length])
+                          : tr('per package'),
                       style: Txt.small.copyWith(fontSize: 10.5),
                     ),
                   ],
@@ -159,7 +160,7 @@ class _PackageCardState extends State<PackageCard> {
             ),
             if (showDetails && p.deliverables.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text('DELIVERABLES', style: Txt.tiny),
+              Text(tr('DELIVERABLES'), style: Txt.tiny),
               const SizedBox(height: 6),
               for (final d in p.deliverables)
                 Padding(
@@ -186,10 +187,10 @@ class _PackageCardState extends State<PackageCard> {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Text('BOOK INDIVIDUALLY', style: Txt.tiny),
+                  Text(tr('BOOK INDIVIDUALLY'), style: Txt.tiny),
                   const Spacer(),
                   Text(
-                    'Total ${money(p.price)}',
+                    tr('Total {0}', [money(p.price)]),
                     style: Txt.small.copyWith(
                       color: AppColors.accent,
                       fontWeight: FontWeight.w600,
@@ -205,7 +206,7 @@ class _PackageCardState extends State<PackageCard> {
             ],
             if (showDetails && lines.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text('INCLUDED', style: Txt.tiny),
+              Text(tr('INCLUDED'), style: Txt.tiny),
               const SizedBox(height: 6),
               for (final l in lines)
                 Padding(
@@ -223,7 +224,7 @@ class _PackageCardState extends State<PackageCard> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(l, style: Txt.body.copyWith(fontSize: 13)),
+                        child: Text(tr(l), style: Txt.body.copyWith(fontSize: 13)),
                       ),
                     ],
                   ),
@@ -252,7 +253,7 @@ class _PackageCardState extends State<PackageCard> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'FREE BONUS',
+                          tr('FREE BONUS'),
                           style: Txt.tiny.copyWith(color: AppColors.accent),
                         ),
                       ],
@@ -280,7 +281,7 @@ class _PackageCardState extends State<PackageCard> {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2, bottom: 2),
                   child: Text(
-                    'Show all ($hidden more)',
+                    tr('Show all ({0} more)', [hidden]),
                     style: Txt.small.copyWith(
                       color: AppColors.accent,
                       fontWeight: FontWeight.w600,
@@ -386,8 +387,8 @@ class SubPackageRow extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      TextSpan(text: e.name, style: Txt.h3),
-                      TextSpan(text: '  ·  ${e.duration}', style: Txt.small),
+                      TextSpan(text: tr(e.name), style: Txt.h3),
+                      TextSpan(text: '  ·  ${tr(e.duration)}', style: Txt.small),
                     ],
                   ),
                 ),
@@ -401,7 +402,7 @@ class SubPackageRow extends StatelessWidget {
                 if (e.inclusions.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    e.inclusions.join(' · '),
+                    e.inclusions.map(tr).join(' · '),
                     style: Txt.small.copyWith(fontSize: 11.5),
                   ),
                 ],
@@ -596,7 +597,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                 const SizedBox(width: 5),
               ],
               Text(
-                label,
+                tr(label),
                 style: Txt.small.copyWith(
                   color: sel ? AppColors.onPrimary : AppColors.text,
                   fontWeight: FontWeight.w600,
@@ -656,7 +657,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                 children: [
                   Expanded(
                     child: Text(
-                      widget.existing == null ? 'New package' : 'Edit package',
+                      widget.existing == null ? tr('New package') : tr('Edit package'),
                       style: Txt.h2,
                     ),
                   ),
@@ -674,7 +675,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (widget.existing == null) ...[
-                      _label('Start from a template'),
+                      _label(tr('Start from a template')),
                       SizedBox(
                         height: 36,
                         child: ListView.separated(
@@ -690,7 +691,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                         ),
                       ),
                     ],
-                    _label('Occasion'),
+                    _label(tr('Occasion')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -704,14 +705,14 @@ class _PackageEditorState extends State<_PackageEditor> {
                           ),
                       ],
                     ),
-                    _label('Name & price'),
+                    _label(tr('Name & price')),
                     TextField(
                       controller: _name,
                       onChanged: (_) => setState(() {}),
                       style: Txt.body,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        hintText: 'e.g. Maternity Shoot',
+                      decoration: InputDecoration(
+                        hintText: tr('e.g. Maternity Shoot'),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -733,7 +734,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Package price = total of ${_parts.length} services',
+                                tr('Package price = total of {0} services', [_parts.length]),
                                 style: Txt.small.copyWith(
                                   color: AppColors.text,
                                 ),
@@ -753,8 +754,8 @@ class _PackageEditorState extends State<_PackageEditor> {
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(7),
                         ],
-                        decoration: const InputDecoration(
-                          hintText: 'Package price',
+                        decoration: InputDecoration(
+                          hintText: tr('Package price'),
                           prefixIcon: Padding(
                             padding: EdgeInsets.only(left: 14, right: 6),
                             child: Text(
@@ -771,7 +772,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                           ),
                         ),
                       ),
-                    _label('Shoot duration'),
+                    _label(tr('Shoot duration')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -784,7 +785,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                           ),
                       ],
                     ),
-                    _label('Deliverables', 'What the client gets'),
+                    _label(tr('Deliverables'), tr('What the client gets')),
                     Card2(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -801,7 +802,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      c.$1[0].toUpperCase() + c.$1.substring(1),
+                                      tr(c.$1[0].toUpperCase() + c.$1.substring(1)),
                                       style: Txt.body,
                                     ),
                                   ),
@@ -818,7 +819,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                         ],
                       ),
                     ),
-                    _label('What\'s included', 'Tap or add your own'),
+                    _label(tr('What\'s included'), tr('Tap or add your own')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -844,12 +845,12 @@ class _PackageEditorState extends State<_PackageEditor> {
                     const SizedBox(height: 10),
                     _AddLineField(
                       controller: _custom,
-                      hint: 'Add your own, e.g. 3 outfit changes',
+                      hint: tr('Add your own, e.g. 3 outfit changes'),
                       onAdd: () => _addCustom(_custom, _inclusions),
                     ),
                     _label(
-                      'Events / sub-packages',
-                      'e.g. Haldi, Mehendi, Reception',
+                      tr('Events / sub-packages'),
+                      tr('e.g. Haldi, Mehendi, Reception'),
                     ),
                     if (_parts.isNotEmpty)
                       Card2(
@@ -896,13 +897,13 @@ class _PackageEditorState extends State<_PackageEditor> {
                     if (_parts.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
-                        '${_parts.map((e) => '${e.name} ${money(e.price)}').join(' + ')} = ${money(_partsSum)}. Clients can untick services and pay only for the rest.',
+                        tr('{0} = {1}. Clients can untick services and pay only for the rest.', [_parts.map((e) => '${e.name} ${money(e.price)}').join(' + '), money(_partsSum)]),
                         style: Txt.small,
                       ),
                     ],
                     const SizedBox(height: 8),
                     OutlineBtn(
-                      label: 'Add a service',
+                      label: tr('Add a service'),
                       icon: Icons.add_rounded,
                       height: 44,
                       onTap: () async {
@@ -910,7 +911,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                         if (e != null) setState(() => _parts.add(e));
                       },
                     ),
-                    _label('Free bonus', 'Optional'),
+                    _label(tr('Free bonus'), tr('Optional')),
                     for (final b in _bonuses)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
@@ -941,7 +942,7 @@ class _PackageEditorState extends State<_PackageEditor> {
                       ),
                     _AddLineField(
                       controller: _bonus,
-                      hint: 'e.g. Framed 16"×24" poster',
+                      hint: tr('e.g. Framed 16"×24" poster'),
                       onAdd: () => _addCustom(_bonus, _bonuses),
                     ),
                   ],
@@ -951,7 +952,7 @@ class _PackageEditorState extends State<_PackageEditor> {
             Padding(
               padding: EdgeInsets.fromLTRB(22, 8, 22, 16 + mq.padding.bottom),
               child: GradientButton(
-                label: widget.existing == null ? 'Add package' : 'Save package',
+                label: widget.existing == null ? tr('Add package') : tr('Save package'),
                 icon: Icons.check_rounded,
                 onTap: _valid ? _save : null,
               ),
@@ -983,7 +984,7 @@ class _AddLineField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hint,
         suffixIcon: IconButton(
-          tooltip: 'Add',
+          tooltip: tr('Add'),
           icon: Icon(Icons.add_circle_rounded, color: AppColors.accent),
           onPressed: onAdd,
         ),
@@ -1146,7 +1147,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
         borderRadius: BorderRadius.circular(30),
       ),
       child: Text(
-        label,
+        tr(label),
         style: Txt.small.copyWith(
           color: sel ? AppColors.onPrimary : AppColors.text,
           fontWeight: FontWeight.w600,
@@ -1185,7 +1186,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.existing == null ? 'New service' : 'Edit service',
+                      widget.existing == null ? tr('New service') : tr('Edit service'),
                       style: Txt.h2,
                     ),
                     const SizedBox(height: 14),
@@ -1207,8 +1208,8 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                       onChanged: (_) => setState(() {}),
                       style: Txt.body,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        hintText: 'Event name, e.g. Haldi',
+                      decoration: InputDecoration(
+                        hintText: tr('Event name, e.g. Haldi'),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1221,8 +1222,8 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(7),
                       ],
-                      decoration: const InputDecoration(
-                        hintText: 'Price for this service',
+                      decoration: InputDecoration(
+                        hintText: tr('Price for this service'),
                         prefixIcon: Padding(
                           padding: EdgeInsets.only(left: 14, right: 6),
                           child: Text(
@@ -1240,7 +1241,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Text('Duration', style: Txt.h3),
+                    Text(tr('Duration'), style: Txt.h3),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
@@ -1255,7 +1256,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Text('Deliverables', style: Txt.h3),
+                    Text(tr('Deliverables'), style: Txt.h3),
                     const SizedBox(height: 6),
                     for (final c in _deliverableRows(_countables, _counts))
                       Padding(
@@ -1264,7 +1265,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                           children: [
                             Expanded(
                               child: Text(
-                                c.$1[0].toUpperCase() + c.$1.substring(1),
+                                tr(c.$1[0].toUpperCase() + c.$1.substring(1)),
                                 style: Txt.body,
                               ),
                             ),
@@ -1278,7 +1279,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                         ),
                       ),
                     const SizedBox(height: 12),
-                    Text('Included', style: Txt.h3),
+                    Text(tr('Included'), style: Txt.h3),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -1286,7 +1287,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                       children: [
                         for (final x in _inclusions)
                           _chip(
-                            '$x  ✕',
+                            '${tr(x)}  ✕',
                             true,
                             () => setState(() => _inclusions.remove(x)),
                           ),
@@ -1295,7 +1296,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
                     const SizedBox(height: 8),
                     _AddLineField(
                       controller: _incl,
-                      hint: 'e.g. Family portraits',
+                      hint: tr('e.g. Family portraits'),
                       onAdd: () {
                         final t = _incl.text.trim();
                         if (t.isEmpty || _inclusions.contains(t)) return;
@@ -1310,7 +1311,7 @@ class _SubPackageEditorState extends State<_SubPackageEditor> {
             Padding(
               padding: EdgeInsets.fromLTRB(22, 8, 22, 16 + mq.padding.bottom),
               child: GradientButton(
-                label: widget.existing == null ? 'Add service' : 'Save service',
+                label: widget.existing == null ? tr('Add service') : tr('Save service'),
                 icon: Icons.check_rounded,
                 onTap: _valid
                     ? () => Navigator.pop(

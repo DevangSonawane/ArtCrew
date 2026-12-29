@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/gallery_api.dart';
@@ -77,9 +78,9 @@ class _SharedGalleryScreenState extends State<SharedGalleryScreen> {
     if (state.user == null) {
       final ok = await askReason(
         context,
-        title: 'Sign in to find your photos',
-        body: 'Searching by face needs a free Art Crew account. You\'ll come straight back here.',
-        confirm: 'Sign in',
+        title: tr('Sign in to find your photos'),
+        body: tr('Searching by face needs a free Art Crew account. You\'ll come straight back here.'),
+        confirm: tr('Sign in'),
         withReason: false,
       );
       if (ok == null || !mounted) return;
@@ -99,9 +100,9 @@ class _SharedGalleryScreenState extends State<SharedGalleryScreen> {
     if (ids == null) {
       final ok = await askReason(
         context,
-        title: _folder == null ? 'Download everything?' : 'Download ${folders.first.name}?',
-        body: '${countLabel(folders.fold(0, (n, f) => n + f.mediaCount), 'file')}, full size, saved to your phone\'s gallery. Wi-Fi is best.',
-        confirm: 'Download',
+        title: _folder == null ? tr('Download everything?') : tr('Download {0}?', [folders.first.name]),
+        body: tr('{0}, full size, saved to your phone\'s gallery. Wi-Fi is best.', [countLabel(folders.fold(0, (n, f) => n + f.mediaCount), 'file')]),
+        confirm: tr('Download'),
         withReason: false,
       );
       if (ok == null || !mounted) return;
@@ -117,12 +118,12 @@ class _SharedGalleryScreenState extends State<SharedGalleryScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          GalleryHeader(g?.title ?? 'Shared gallery', subtitle: g?.partnerName),
+          GalleryHeader(g?.title ?? tr('Shared gallery'), subtitle: g?.partnerName),
           Expanded(
             child: _error != null && (g == null || _error!.code == 'LINK_INVALID')
                 ? Center(
                     child: _error!.code == 'LINK_INVALID' || _error!.status == 404
-                        ? const EmptyState(icon: Icons.link_off_rounded, title: 'This link no longer works', subtitle: 'It may have expired or been turned off. Ask for a new one.')
+                        ? EmptyState(icon: Icons.link_off_rounded, title: tr('This link no longer works'), subtitle: tr('It may have expired or been turned off. Ask for a new one.'))
                         : ErrorRetry(message: galleryError(_error!), onRetry: () { _load(); _pager.reload(); }),
                   )
                 : g == null
@@ -142,8 +143,8 @@ class _SharedGalleryScreenState extends State<SharedGalleryScreen> {
                                   ListenableBuilder(
                                     listenable: faceSearchOff,
                                     builder: (_, _) => Wrap(children: [
-                                      if (_canFind) QuietAction(Icons.face_retouching_natural_outlined, 'Find my photos', _find),
-                                      if (_canDownload) QuietAction(Icons.download_rounded, 'Download', _download),
+                                      if (_canFind) QuietAction(Icons.face_retouching_natural_outlined, tr('Find my photos'), _find),
+                                      if (_canDownload) QuietAction(Icons.download_rounded, tr('Download'), _download),
                                     ]),
                                   ),
                                 ]),
@@ -166,7 +167,7 @@ class _SharedGalleryScreenState extends State<SharedGalleryScreen> {
                               key: ValueKey(_pager),
                               pager: _pager,
                               onTap: (m) => Navigator.of(context).push(fadeRoute(MediaViewer(pager: _pager, startId: m.id, actions: [
-                                if (_canDownload) ViewerAction(Icons.download_rounded, 'Save', (_, m) async { await _download(ids: [m.id]); return false; }),
+                                if (_canDownload) ViewerAction(Icons.download_rounded, tr('Save'), (_, m) async { await _download(ids: [m.id]); return false; }),
                               ]))),
                             ),
                             const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -184,15 +185,15 @@ class _SharedGalleryScreenState extends State<SharedGalleryScreen> {
 /// For links the phone opened in a browser: paste it here instead.
 Future<void> openPastedLink(BuildContext context) => askText(
       context,
-      title: 'Open a shared gallery',
-      body: 'Paste the link your family sent you.',
+      title: tr('Open a shared gallery'),
+      body: tr('Paste the link your family sent you.'),
       hint: 'https://…/g/…',
-      confirm: 'Open',
+      confirm: tr('Open'),
       maxLength: 400,
       error: (e) => e is FormatException ? e.message : galleryError(e),
       onSave: (text) async {
         final token = DeepLinks.tokenFrom(text);
-        if (token == null) throw const FormatException('That isn\'t a gallery link.');
+        if (token == null) throw FormatException(tr('That isn\'t a gallery link.'));
         await GalleryApi.sharedGallery(token);
         if (context.mounted) {
           scheduleMicrotask(() {

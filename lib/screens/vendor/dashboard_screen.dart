@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/kyc.dart';
@@ -50,11 +51,11 @@ class DashboardScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(dateLabel(DateTime.now()), style: Txt.small),
                   const SizedBox(height: 2),
-                  Text('Hi, ${user.name.split(' ').first}', style: Txt.h2),
+                  Text(tr('Hi, {0}', [user.name.split(' ').first]), style: Txt.h2),
                 ]),
               ),
               Semantics(
-                label: 'Packages & add-ons',
+                label: tr('Packages & add-ons'),
                 button: true,
                 child: IconBtn(
                   icon: Icons.sell_outlined,
@@ -72,7 +73,7 @@ class DashboardScreen extends StatelessWidget {
             if (state.loadingMyPartner && state.myVendor == null)
               const ShimmerBox(height: 150, radius: 20)
             else if (state.myVendor == null)
-              ErrorRetry(message: 'Couldn\'t load your profile.', onRetry: state.loadMyPartner)
+              ErrorRetry(message: tr('Couldn\'t load your profile.'), onRetry: state.loadMyPartner)
             else
               _StatusCard(status: status, missing: v.missing, kyc: state.kyc.status, onFinish: () => edit()).animate().fadeIn(duration: 300.ms),
             if (state.myVendor != null && status != PartnerStatus.draft && state.kyc.status != KycState.approved) ...[
@@ -102,7 +103,7 @@ class DashboardScreen extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(v.name, style: Txt.h3, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text('See how clients see you', style: Txt.small),
+                    Text(tr('See how clients see you'), style: Txt.small),
                   ]),
                 ),
                 Icon(Icons.chevron_right_rounded, color: AppColors.muted),
@@ -121,9 +122,9 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Packages & add-ons', style: Txt.h3),
+                    Text(tr('Packages & add-ons'), style: Txt.h3),
                     Text(
-                      '${v.isStudio ? '${money(v.hourlyRate)}/hr · ' : '${state.myPackages.length} ${state.myPackages.length == 1 ? 'package' : 'packages'} · '}${state.myAddOns.length} ${state.myAddOns.length == 1 ? 'add-on' : 'add-ons'}',
+                      '${v.isStudio ? tr('{0}/hr · ', [money(v.hourlyRate)]) : '${state.myPackages.length} ${state.myPackages.length == 1 ? 'package' : 'packages'} · '}${state.myAddOns.length} ${state.myAddOns.length == 1 ? 'add-on' : 'add-ons'}',
                       style: Txt.small,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -146,18 +147,18 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Schedule', style: Txt.h3),
+                    Text(tr('Schedule'), style: Txt.h3),
                     Text(
                       v.workDays.isEmpty
-                          ? 'Set your working days'
-                          : '${(v.workDays.toList()..sort()).map((d) => _wd[d - 1]).join(', ')} · ${hourLabel(v.openHour)}–${hourLabel(v.closeHour)}',
+                          ? tr('Set your working days')
+                          : '${(v.workDays.toList()..sort()).map((d) => tr(_wd[d - 1])).join(', ')} · ${hourLabel(v.openHour)}–${hourLabel(v.closeHour)}',
                       style: Txt.small,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ]),
                 ),
-                if (state.blocks.isNotEmpty) Text('${state.blocks.length} off', style: Txt.small),
+                if (state.blocks.isNotEmpty) Text(trIn('days', '{0} off', [state.blocks.length]), style: Txt.small),
                 Icon(Icons.chevron_right_rounded, color: AppColors.muted),
               ]),
             ),
@@ -177,8 +178,8 @@ class DashboardScreen extends StatelessWidget {
     return [
       const SizedBox(height: 24),
       SectionTitle(
-        fresh > 0 ? 'Enquiries · $fresh new' : 'Enquiries',
-        action: 'Inbox',
+        fresh > 0 ? tr('Enquiries · {0} new', [fresh]) : tr('Enquiries'),
+        action: tr('Inbox'),
         onAction: () => open(const EnquiryInboxScreen()),
       ),
       const SizedBox(height: 10),
@@ -187,28 +188,28 @@ class DashboardScreen extends StatelessWidget {
       else if (!state.enquiriesLoaded)
         const ShimmerBox(height: 72, radius: 14)
       else if (enquiries.isEmpty)
-        Text('No open enquiries. Clients who tap "Get quotes" on your profile show up here.', style: Txt.bodyMuted)
+        Text(tr('No open enquiries. Clients who tap "Get quotes" on your profile show up here.'), style: Txt.bodyMuted)
       else
         for (final e in enquiries.take(3)) Padding(padding: const EdgeInsets.only(bottom: 10), child: InboxTile(e)),
       if (requests.isNotEmpty) ...[
         const SizedBox(height: 24),
         SectionTitle(
-          'New requests',
-          action: requests.length > 3 ? 'See all ${requests.length}' : null,
+          tr('New requests'),
+          action: requests.length > 3 ? tr('See all {0}', [requests.length]) : null,
           onAction: () => open(const MyBookingsScreen(showBack: true)),
         ),
         const SizedBox(height: 10),
         for (final b in requests.take(3)) Padding(padding: const EdgeInsets.only(bottom: 10), child: BookingCard(b)),
       ],
       const SizedBox(height: 24),
-      SectionTitle('Upcoming shoots', action: 'All bookings', onAction: () => open(const MyBookingsScreen(showBack: true, startOnUpcoming: true))),
+      SectionTitle(tr('Upcoming shoots'), action: tr('All bookings'), onAction: () => open(const MyBookingsScreen(showBack: true, startOnUpcoming: true))),
       const SizedBox(height: 10),
       if (!state.bookingsLoaded && state.bookingsError != null)
         ErrorRetry(message: state.bookingsError!, onRetry: state.loadBookings)
       else if (!state.bookingsLoaded)
         const ShimmerBox(height: 66, radius: 14)
       else if (next.isEmpty)
-        Text('Nothing booked yet.', style: Txt.bodyMuted)
+        Text(tr('Nothing booked yet.'), style: Txt.bodyMuted)
       else
         for (final b in next.take(3)) Padding(padding: const EdgeInsets.only(bottom: 10), child: BookingCard(b)),
       if (state.isVendorOwner) ...[
@@ -218,7 +219,7 @@ class DashboardScreen extends StatelessWidget {
           child: Row(children: [
             Icon(Icons.account_balance_wallet_outlined, size: 20, color: AppColors.accent),
             const SizedBox(width: 12),
-            Expanded(child: Text('Earnings', style: Txt.h3)),
+            Expanded(child: Text(tr('Earnings'), style: Txt.h3)),
             Icon(Icons.chevron_right_rounded, color: AppColors.muted),
           ]),
         ),
@@ -241,30 +242,30 @@ class _StatusCard extends StatelessWidget {
     final (IconData icon, String title, String body, Color color) = switch (status) {
       PartnerStatus.draft => (
           Icons.edit_note_rounded,
-          'Finish your profile',
-          missing.isEmpty ? 'Everything is in place. Submit it for review.' : 'A few things left before you can submit.',
+          tr('Finish your profile'),
+          missing.isEmpty ? tr('Everything is in place. Submit it for review.') : tr('A few things left before you can submit.'),
           AppColors.accent,
         ),
       PartnerStatus.pendingKyc => (
           Icons.hourglass_top_rounded,
-          'In review',
+          tr('In review'),
           switch (kyc) {
-            KycState.notSubmitted => 'Verify your identity to go live. It takes a few minutes.',
-            KycState.rejected => 'Your verification needs changes. Fix it and submit again to go live.',
-            _ => 'Our team is checking your verification, usually within 1–2 working days. You\'ll go live once it\'s approved.',
+            KycState.notSubmitted => tr('Verify your identity to go live. It takes a few minutes.'),
+            KycState.rejected => tr('Your verification needs changes. Fix it and submit again to go live.'),
+            _ => tr('Our team is checking your verification, usually within 1–2 working days. You\'ll go live once it\'s approved.'),
           },
           AppColors.info,
         ),
       PartnerStatus.live => (
           Icons.check_circle_rounded,
-          'You\'re live',
-          'Clients can find you in search and on the home page.',
+          tr('You\'re live'),
+          tr('Clients can find you in search and on the home page.'),
           AppColors.success,
         ),
       PartnerStatus.suspended => (
           Icons.pause_circle_rounded,
-          'Profile paused',
-          'Your profile is hidden from clients. Contact Art Crew support to restore it.',
+          tr('Profile paused'),
+          tr('Your profile is hidden from clients. Contact Art Crew support to restore it.'),
           AppColors.danger,
         ),
     };
@@ -293,13 +294,13 @@ class _StatusCard extends StatelessWidget {
               ]),
             ),
           const SizedBox(height: 14),
-          GradientButton(label: missing.isEmpty ? 'Review & submit' : 'Continue setup', height: 46, onTap: onFinish),
+          GradientButton(label: missing.isEmpty ? tr('Review & submit') : tr('Continue setup'), height: 46, onTap: onFinish),
         ] else if (status == PartnerStatus.suspended) ...[
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlineBtn(
-              label: 'Contact support',
+              label: tr('Contact support'),
               icon: Icons.support_agent_rounded,
               height: 40,
               onTap: () => Navigator.of(context).push(
@@ -311,7 +312,7 @@ class _StatusCard extends StatelessWidget {
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlineBtn(label: 'Edit profile', icon: Icons.edit_outlined, height: 40, onTap: onFinish),
+            child: OutlineBtn(label: tr('Edit profile'), icon: Icons.edit_outlined, height: 40, onTap: onFinish),
           ),
         ],
       ]),

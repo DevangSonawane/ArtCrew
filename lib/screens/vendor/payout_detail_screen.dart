@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -78,7 +79,7 @@ class _PayoutDetailScreenState extends State<PayoutDetailScreen> {
                 children: [
                   const BackBtn(),
                   const SizedBox(width: 4),
-                  Expanded(child: Text('Payout detail', style: Txt.h3)),
+                  Expanded(child: Text(tr('Payout detail'), style: Txt.h3)),
                 ],
               ),
             ),
@@ -86,7 +87,7 @@ class _PayoutDetailScreenState extends State<PayoutDetailScreen> {
               child: _loading
                   ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.text))
                   : _error != null || d == null
-                      ? Center(child: ErrorRetry(message: _error ?? 'Could not load payout.', onRetry: _load))
+                      ? Center(child: ErrorRetry(message: _error ?? tr('Could not load payout.'), onRetry: _load))
                       : RefreshIndicator(
                           color: AppColors.text,
                           onRefresh: _load,
@@ -104,14 +105,14 @@ class _PayoutDetailScreenState extends State<PayoutDetailScreen> {
                                     Text(money(d.amount), style: Txt.display),
                                     if (d.paidAt != null) ...[
                                       const SizedBox(height: 4),
-                                      Text('Paid ${istDateTimeLabel(d.paidAt!)}', style: Txt.small),
+                                      Text(tr('Paid {0}', [istDateTimeLabel(d.paidAt!)]), style: Txt.small),
                                     ],
                                     if (d.reference != null) ...[
                                       const SizedBox(height: 12),
                                       GestureDetector(
                                         onTap: () {
                                           Clipboard.setData(ClipboardData(text: d.reference!));
-                                          showToast(context, 'UTR reference copied');
+                                          showToast(context, tr('UTR reference copied'));
                                         },
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -145,7 +146,7 @@ class _PayoutDetailScreenState extends State<PayoutDetailScreen> {
                                 ),
                               ),
                               const SizedBox(height: 20),
-                              Text('Bookings in this payout (${d.bookings.length})', style: Txt.h3),
+                              Text(tr('Bookings in this payout ({0})', [d.bookings.length]), style: Txt.h3),
                               const SizedBox(height: 10),
                               for (final b in d.bookings)
                                 Padding(
@@ -172,17 +173,15 @@ class _PayoutDetailScreenState extends State<PayoutDetailScreen> {
                                           const SizedBox(height: 4),
                                           Text(
                                             [
-                                              if (b.dates.isNotEmpty) 'Shoot ${b.dates.map(istDateLabel).join(', ')}',
-                                              if (b.completedAt != null) 'Completed ${istDateLabel(b.completedAt!)}',
+                                              if (b.dates.isNotEmpty) tr('Shoot {0}', [b.dates.map(istDateLabel).join(', ')]),
+                                              if (b.completedAt != null) tr('Completed {0}', [istDateLabel(b.completedAt!)]),
                                             ].join(' · '),
                                             style: Txt.small,
                                           ),
                                         ],
                                         const SizedBox(height: 8),
                                         Text(
-                                          'Total ${money(b.total)} · Advance ${money(b.advance)}'
-                                          '${b.refundAmount > 0 ? ' · Refund ${money(b.refundAmount)}' : ''}'
-                                          ' · Fee ${money(b.commission)}',
+                                          tr('Total {0} · Advance {1}{2} · Fee {3}', [money(b.total), money(b.advance), b.refundAmount > 0 ? tr(' · Refund {0}', [money(b.refundAmount)]) : '', money(b.commission)]),
                                           style: Txt.tiny,
                                         ),
                                       ],

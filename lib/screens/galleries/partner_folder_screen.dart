@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/gallery_api.dart';
 import '../../data/gallery.dart';
@@ -41,7 +42,7 @@ Future<void> addUploads(BuildContext context, UploadTarget target) async {
     context: context,
     builder: (c) => SheetContainer(
       child: Column(children: [
-        for (final (v, icon, label) in [(false, Icons.photo_library_outlined, 'From this phone\'s gallery'), (true, Icons.folder_open_rounded, 'From files')])
+        for (final (v, icon, label) in [(false, Icons.photo_library_outlined, tr('From this phone\'s gallery')), (true, Icons.folder_open_rounded, tr('From files'))])
           Material(
             type: MaterialType.transparency,
             child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(icon, color: AppColors.text), title: Text(label, style: Txt.body), onTap: () => Navigator.pop(c, v)),
@@ -54,7 +55,7 @@ Future<void> addUploads(BuildContext context, UploadTarget target) async {
   try {
     picked = await MediaPicker.pick(files: files, photosOnly: target.isAlbum);
   } catch (_) {
-    if (context.mounted) showToast(context, 'Those files couldn\'t be opened.', icon: Icons.error_outline_rounded);
+    if (context.mounted) showToast(context, tr('Those files couldn\'t be opened.'), icon: Icons.error_outline_rounded);
     return;
   }
   if (picked.isEmpty) return;
@@ -62,8 +63,8 @@ Future<void> addUploads(BuildContext context, UploadTarget target) async {
   if (refused.isEmpty || !context.mounted) return;
   await askReason(
     context,
-    title: '${countLabel(refused.length, 'file')} left out',
-    body: [...refused.take(5), if (refused.length > 5) 'and ${refused.length - 5} more'].join('\n'),
+    title: tr('{0} left out', [countLabel(refused.length, 'file')]),
+    body: [...refused.take(5), if (refused.length > 5) tr('and {0} more', [refused.length - 5])].join('\n'),
     confirm: 'OK',
     withReason: false,
   );
@@ -100,9 +101,9 @@ class _PartnerFolderScreenState extends State<PartnerFolderScreen> {
   Future<bool> _delete(BuildContext context, GalleryMedia m) async {
     final ok = await askReason(
       context,
-      title: m.isVideo ? 'Delete this video?' : 'Delete this photo?',
-      body: 'The client will no longer see it, and its faces are removed from search. This can\'t be undone.',
-      confirm: 'Delete',
+      title: m.isVideo ? tr('Delete this video?') : tr('Delete this photo?'),
+      body: tr('The client will no longer see it, and its faces are removed from search. This can\'t be undone.'),
+      confirm: tr('Delete'),
       withReason: false,
     );
     if (ok == null || !context.mounted) return false;
@@ -118,12 +119,12 @@ class _PartnerFolderScreenState extends State<PartnerFolderScreen> {
 
   Future<bool> _cover(BuildContext context, GalleryMedia m) async {
     if (m.isVideo) {
-      showToast(context, 'Choose a photo for the cover.', icon: Icons.info_outline_rounded);
+      showToast(context, tr('Choose a photo for the cover.'), icon: Icons.info_outline_rounded);
       return false;
     }
     try {
       await GalleryApi.updateSettings(widget.galleryId, {'cover_media_id': m.id});
-      if (context.mounted) showToast(context, 'Set as the gallery cover');
+      if (context.mounted) showToast(context, tr('Set as the gallery cover'));
     } catch (e) {
       if (context.mounted) showToast(context, partnerError(e), icon: Icons.error_outline_rounded);
     }
@@ -149,11 +150,11 @@ class _PartnerFolderScreenState extends State<PartnerFolderScreen> {
                     MediaGrid(
                       pager: _pager,
                       error: partnerError,
-                      empty: ('No files yet', 'Add photos up to 50 MB and videos up to 2 GB.'),
+                      empty: (tr('No files yet'), tr('Add photos up to 50 MB and videos up to 2 GB.')),
                       note: (m) => m.faceLabel,
                       onTap: (m) => Navigator.of(context).push(fadeRoute(MediaViewer(pager: _pager, startId: m.id, info: _info, actions: [
-                        ViewerAction(Icons.wallpaper_rounded, 'Use as cover', _cover),
-                        ViewerAction(Icons.delete_outline_rounded, 'Delete', _delete),
+                        ViewerAction(Icons.wallpaper_rounded, tr('Use as cover'), _cover),
+                        ViewerAction(Icons.delete_outline_rounded, tr('Delete'), _delete),
                       ]))),
                     ),
                     const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -161,7 +162,7 @@ class _PartnerFolderScreenState extends State<PartnerFolderScreen> {
                 ),
               ),
             ),
-            BottomBar(child: GradientButton(label: 'Add photos and videos', onTap: () => addUploads(context, _target))),
+            BottomBar(child: GradientButton(label: tr('Add photos and videos'), onTap: () => addUploads(context, _target))),
           ]),
         ),
       );
@@ -193,16 +194,16 @@ class UploadPanel extends StatelessWidget {
                 Row(children: [
                   Expanded(
                     child: Text(
-                      failed == items.length ? '${countLabel(failed, 'file')} didn\'t upload' : 'Uploaded $done of ${done + items.length}',
+                      failed == items.length ? tr('{0} didn\'t upload', [countLabel(failed, 'file')]) : tr('Uploaded {0} of {1}', [done, done + items.length]),
                       style: Txt.h3,
                     ),
                   ),
-                  if (failed > 0) TextButton(onPressed: () => q.retry(target), child: Text('Retry $failed', style: Txt.h3)),
+                  if (failed > 0) TextButton(onPressed: () => q.retry(target), child: Text(tr('Retry {0}', [failed]), style: Txt.h3)),
                 ]),
-                if (failed < items.length) Text('Keeps going when you leave the app.', style: Txt.small),
+                if (failed < items.length) Text(tr('Keeps going when you leave the app.'), style: Txt.small),
                 const SizedBox(height: 6),
                 for (final i in list.take(_shown)) UploadRow(i, key: ValueKey(i.id), onRetry: () => q.retry(target, i), onRemove: () => q.remove(target, i)),
-                if (list.length > _shown) Padding(padding: const EdgeInsets.only(top: 6), child: Text('and ${list.length - _shown} more', style: Txt.small)),
+                if (list.length > _shown) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('and {0} more', [list.length - _shown]), style: Txt.small)),
               ]),
             ),
           );
@@ -226,20 +227,20 @@ class UploadRow extends StatelessWidget {
             Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Txt.small.copyWith(color: AppColors.text)),
             const SizedBox(height: 4),
             if (failed)
-              Text(item.error ?? 'Upload failed', style: Txt.small.copyWith(color: AppColors.danger))
+              Text(item.error ?? tr('Upload failed'), style: Txt.small.copyWith(color: AppColors.danger))
             else
               ValueListenableBuilder(
                 valueListenable: item.progress,
                 builder: (_, p, _) => Semantics(
-                  label: '${(p * 100).round()} percent uploaded',
+                  label: tr('{0} percent uploaded', [(p * 100).round()]),
                   child: LinearProgressIndicator(value: item.state == UploadState.waiting ? 0 : p, minHeight: 3, color: AppColors.text, backgroundColor: AppColors.surface2),
                 ),
               ),
           ]),
         ),
         const SizedBox(width: 6),
-        if (failed) IconButton(tooltip: 'Try again', visualDensity: VisualDensity.compact, onPressed: onRetry, icon: Icon(Icons.refresh_rounded, size: 20, color: AppColors.text)),
-        IconButton(tooltip: 'Remove', visualDensity: VisualDensity.compact, onPressed: onRemove, icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted)),
+        if (failed) IconButton(tooltip: tr('Try again'), visualDensity: VisualDensity.compact, onPressed: onRetry, icon: Icon(Icons.refresh_rounded, size: 20, color: AppColors.text)),
+        IconButton(tooltip: tr('Remove'), visualDensity: VisualDensity.compact, onPressed: onRemove, icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted)),
       ]),
     );
   }

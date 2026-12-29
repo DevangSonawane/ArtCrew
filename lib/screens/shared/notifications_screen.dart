@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -35,7 +36,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _readAll() async {
-    await runAction(context, context.read<AppState>().markAllRead, done: 'All caught up');
+    await runAction(context, context.read<AppState>().markAllRead, done: tr('All caught up'));
   }
 
   void _open(AppNotification n) {
@@ -76,18 +77,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   if (state.unreadNotifications > 0)
                     TextButton(
                       onPressed: _readAll,
-                      child: Text('Mark all read', style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
+                      child: Text(tr('Mark all read'), style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
                     ),
                 ]),
                 const SizedBox(height: 12),
-                Text('Notifications', style: Txt.display),
+                Text(tr('Notifications'), style: Txt.display),
                 if (state.unreadNotifications > 0) ...[
                   const SizedBox(height: 4),
-                  Text('${state.unreadNotifications} unread', style: Txt.small),
+                  Text(tr('{0} unread', [state.unreadNotifications]), style: Txt.small),
                 ],
                 const SizedBox(height: 16),
                 SegmentedToggle(
-                  options: const ['All', 'Unread'],
+                  options: [tr('All'), tr('Unread')],
                   index: unreadOnly ? 1 : 0,
                   onChanged: (i) => _reload(unreadOnly: i == 1),
                 ),
@@ -99,10 +100,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 else if (list.isEmpty)
                   EmptyState(
                     icon: Icons.notifications_none_rounded,
-                    title: unreadOnly ? 'All caught up' : 'Nothing yet',
+                    title: unreadOnly ? tr('All caught up') : tr('Nothing yet'),
                     subtitle: unreadOnly
-                        ? 'You\'ve read everything.'
-                        : 'Booking updates, reminders and reviews show up here.',
+                        ? tr('You\'ve read everything.')
+                        : tr('Booking updates, reminders and reviews show up here.'),
                   )
                 else ...[
                   for (var i = 0; i < list.length; i++)
@@ -133,7 +134,7 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '${n.read ? '' : 'Unread. '}${n.title}. ${n.body}',
+      label: '${n.read ? '' : tr('Unread. ')}${n.title}. ${n.body}',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

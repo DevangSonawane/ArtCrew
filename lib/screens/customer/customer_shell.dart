@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/nav_bar.dart';
@@ -83,27 +84,27 @@ class _CustomerShellState extends State<CustomerShell> {
           _compact = false;
         }),
         items: [
-          const NavItem(
+          NavItem(
             Icons.explore_outlined,
             Icons.explore_rounded,
-            'Explore',
+            tr('Explore'),
           ),
           NavItem(
             Icons.event_note_outlined,
             Icons.event_note_rounded,
-            'Bookings',
+            tr('Bookings'),
             badge: state.upcoming.where((b) => b.status == BookingStatus.held).length + state.quotesToReview,
           ),
           NavItem(
             Icons.chat_bubble_outline_rounded,
             Icons.chat_bubble_rounded,
-            'Chats',
+            tr('Chats'),
             badge: state.unreadChats,
           ),
-          const NavItem(
+          NavItem(
             Icons.person_outline_rounded,
             Icons.person_rounded,
-            'Profile',
+            tr('Profile'),
           ),
         ],
       ),

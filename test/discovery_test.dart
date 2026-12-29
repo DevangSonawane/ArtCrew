@@ -43,7 +43,7 @@ class FakeDiscoveryApi {
       };
 
   static Map<String, dynamic> category(String slug, String en, String hi, {int count = 3, List<String> types = const ['freelancer', 'studio']}) => {
-        'id': slug, 'slug': slug, 'name': en, 'names': {'en': en, 'hi': hi, 'pa': null},
+        'id': slug, 'slug': slug, 'name': en, 'names': {'en': en, 'hi': hi},
         'icon_url': null, 'image_url': null, 'partner_types': types, 'partner_count': count,
       };
 
@@ -136,7 +136,16 @@ void main() {
 
     test('category names fall back to English', () {
       final c = ServiceCategory.fromJson(FakeDiscoveryApi.category('wedding', 'Wedding', 'शादी'))!;
-      expect([for (final l in AppLang.values) c.nameIn(l)], ['Wedding', 'शादी', 'Wedding']);
+      expect([for (final l in AppLang.values) c.nameIn(l)], ['Wedding', 'शादी']);
+      final untranslated = ServiceCategory.fromJson({'slug': 'x', 'name': 'Wedding', 'names': {'en': 'Wedding', 'hi': null}})!;
+      expect(untranslated.nameIn(AppLang.hi), 'Wedding');
+    });
+
+    test('a saved language that is no longer offered becomes English', () async {
+      DiscoveryStore.debugMemory = {'place': '{"lang":"pa","city":{"id":"2","name":"Amritsar","slug":"amritsar"}}'};
+      final s = AppState();
+      await s.loadPlace();
+      expect((s.placeChosen, s.lang, s.city?.slug), (true, AppLang.en, 'amritsar'));
     });
 
     test('"See all" calls', () {
@@ -386,6 +395,8 @@ void main() {
       await s.loadCities();
       var done = false;
       await show(t, s, PlaceScreen(onDone: () => done = true));
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Punjabi'), findsNothing);
       await t.tap(find.text('हिन्दी'));
       await t.drag(find.byType(ListView), const Offset(0, -400));
       await settle(t);

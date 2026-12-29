@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/gallery_api.dart';
@@ -63,7 +64,7 @@ class _GalleryPicksScreenState extends State<GalleryPicksScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          const GalleryHeader('Client\'s picks'),
+          GalleryHeader(tr('Client\'s picks')),
           Expanded(
             child: s == null
                 ? Center(child: _error == null ? const CenterSpinner() : ErrorRetry(message: _error!, onRetry: _reload))
@@ -78,8 +79,7 @@ class _GalleryPicksScreenState extends State<GalleryPicksScreen> {
                             padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(
-                                '${s.limit == null ? '${s.album}' : '${s.album} / ${s.limit}'} picked for the album. '
-                                '${s.submittedAt == null ? 'The client is still choosing.' : 'Sent ${dayYear(s.submittedAt!)}.'}',
+                                tr('{0} picked for the album. {1}', [s.limit == null ? '${s.album}' : '${s.album} / ${s.limit}', s.submittedAt == null ? tr('The client is still choosing.') : tr('Sent {0}.', [dayYear(s.submittedAt!)])]),
                                 style: Txt.bodyMuted,
                               ),
                               const SizedBox(height: 12),
@@ -98,7 +98,7 @@ class _GalleryPicksScreenState extends State<GalleryPicksScreen> {
                           key: ValueKey(_pager),
                           pager: _pager,
                           error: partnerError,
-                          empty: ('Nothing here yet', 'The client hasn\'t marked any.'),
+                          empty: (tr('Nothing here yet'), tr('The client hasn\'t marked any.')),
                           onTap: (m) => Navigator.of(context).push(fadeRoute(MediaViewer(pager: _pager, startId: m.id))),
                         ),
                       ]),

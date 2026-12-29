@@ -69,7 +69,7 @@ Client brief from Dec 2026. Status as of 15 Dec 2026.
 - [x] Search screen with autocomplete (2+ characters, 250 ms), then full results
 - [x] Partner sign-up and client preferences use the server's categories
 - [ ] Try it on the phone, with a banner of each link type and some live partners
-- [ ] Translate the rest of the app (only server content follows the language today)
+- [x] Every client and partner screen in Hindi (`lib/core/l10n_hi.dart`); admin stays in English
 - [ ] Backend: `GET /search` ignores `city`
 
 ## Galleries, face search & albums (20 Dec 2026, GALLERY_APP_API.md)

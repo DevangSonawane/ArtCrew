@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../state/app_state.dart';
 import 'common.dart';
@@ -83,7 +84,7 @@ class ThemeToggleButton extends StatelessWidget {
     final state = context.watch<AppState>();
     return Semantics(
       button: true,
-      label: state.dark ? 'Switch to light theme' : 'Switch to dark theme',
+      label: state.dark ? tr('Switch to light theme') : tr('Switch to dark theme'),
       child: Pressable(
         onTap: () {
           HapticFeedback.selectionClick();
@@ -112,7 +113,7 @@ class RoundBack extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: 'Back',
+        label: tr('Back'),
         child: Pressable(
           onTap: onTap ?? () => Navigator.maybePop(context),
           child: Container(
@@ -336,10 +337,10 @@ class _PasswordFieldState extends State<PasswordField> {
         onChanged: widget.onChanged,
         style: Txt.body,
         decoration: InputDecoration(
-          hintText: widget.hint,
+          hintText: tr(widget.hint),
           errorText: widget.errorText,
           suffixIcon: IconButton(
-            tooltip: _hidden ? 'Show password' : 'Hide password',
+            tooltip: _hidden ? tr('Show password') : tr('Hide password'),
             icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
             onPressed: () => setState(() => _hidden = !_hidden),
           ),

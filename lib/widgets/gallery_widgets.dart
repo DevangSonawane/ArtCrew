@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/api/api_client.dart';
 import '../data/downloads.dart';
@@ -227,7 +228,7 @@ class MediaTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: [media.isVideo ? 'Video' : 'Photo', if (p.favourite) 'favourite', if (p.forAlbum) 'for album', if (p.rejected) 'rejected'].join(', '),
+      label: [media.isVideo ? tr('Video') : tr('Photo'), if (p.favourite) 'favourite', if (p.forAlbum) tr('for album'), if (p.rejected) 'rejected'].join(', '),
       child: GestureDetector(
         onTap: onTap,
         onLongPress: onLongPress == null
@@ -309,7 +310,7 @@ class MediaGrid extends StatelessWidget {
           picks?.learn(pager.items);
           final items = only == null || picks == null ? pager.items : [for (final m in pager.items) if (only!.matches(picks!.of(m))) m];
           if (items.isEmpty && !pager.hasMore) {
-            return SliverToBoxAdapter(child: EmptyState(icon: Icons.photo_library_outlined, title: empty.$1, subtitle: empty.$2));
+            return SliverToBoxAdapter(child: EmptyState(icon: Icons.photo_library_outlined, title: tr(empty.$1), subtitle: tr(empty.$2)));
           }
           return SliverMainAxisGroup(slivers: [
             SliverGrid.builder(
@@ -331,7 +332,7 @@ class MediaGrid extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: pager.error != null
-                      ? Center(child: TextButton(onPressed: pager.more, child: Text('Load more', style: Txt.h3)))
+                      ? Center(child: TextButton(onPressed: pager.more, child: Text(tr('Load more'), style: Txt.h3)))
                       : const CenterSpinner(),
                 ),
               ),
@@ -409,7 +410,7 @@ class FolderStrip extends StatelessWidget {
     return SizedBox(
       height: MediaQuery.textScalerOf(context).scale(38) + 72,
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 20), children: [
-        card(null, 'All', folders.fold(0, (n, f) => n + f.mediaCount), ColoredBox(color: AppColors.surface2, child: Icon(Icons.grid_view_rounded, color: AppColors.text, size: 20))),
+        card(null, tr('All'), folders.fold(0, (n, f) => n + f.mediaCount), ColoredBox(color: AppColors.surface2, child: Icon(Icons.grid_view_rounded, color: AppColors.text, size: 20))),
         for (final f in folders)
           card(
             f.id,
@@ -451,10 +452,10 @@ class DownloadLine extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(
                     d.active
-                        ? (d.total == 0 ? 'Getting your files ready' : 'Saving ${d.done + d.failed} of ${d.total}')
+                        ? (d.total == 0 ? tr('Getting your files ready') : tr('Saving {0} of {1}', [d.done + d.failed, d.total]))
                         : d.failed == 0
-                            ? '${countLabel(d.done, 'file')} saved to your phone'
-                            : '${d.done} saved, ${d.failed} failed',
+                            ? tr('{0} saved to your phone', [countLabel(d.done, 'file')])
+                            : tr('{0} saved, {1} failed', [d.done, d.failed]),
                     style: Txt.small.copyWith(color: AppColors.text),
                   ),
                   if (d.active) ...[
@@ -473,9 +474,9 @@ class DownloadLine extends StatelessWidget {
                   onPressed: () => d.retryFailed().catchError((Object e) {
                     if (context.mounted) showToast(context, galleryError(e), icon: Icons.error_outline_rounded);
                   }),
-                  child: Text('Try again', style: Txt.h3),
+                  child: Text(tr('Try again'), style: Txt.h3),
                 ),
-              if (!d.active) IconButton(tooltip: 'Close', onPressed: d.dismiss, icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted)) else const SizedBox(width: 12),
+              if (!d.active) IconButton(tooltip: tr('Close'), onPressed: d.dismiss, icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted)) else const SizedBox(width: 12),
             ]),
           );
         },
@@ -490,7 +491,7 @@ Future<bool> startDownload(BuildContext context, Future<void> Function() start) 
   } on ApiException catch (e) {
     if (!context.mounted) return true;
     final off = e.status == 403;
-    showToast(context, off ? 'The photographer has turned downloads off.' : galleryError(e), icon: Icons.error_outline_rounded);
+    showToast(context, off ? tr('The photographer has turned downloads off.') : galleryError(e), icon: Icons.error_outline_rounded);
     return !off;
   }
   return true;

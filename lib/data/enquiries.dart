@@ -3,6 +3,7 @@
 // quotation; the client accepts and pays the advance, and the booking is
 // confirmed at once. Models and their JSON readers live together, like kyc.dart.
 
+import '../core/l10n.dart';
 import 'api/mappers.dart' show apiDate, bookingFromJson, partnerTypeFromApi;
 import 'models.dart';
 
@@ -51,24 +52,24 @@ extension EnquiryStatusX on EnquiryStatus {
 
   /// What the client sees (§1 of the spec).
   String get clientLabel => switch (this) {
-        EnquiryStatus.open => 'Waiting for quote',
-        EnquiryStatus.quoted => 'Quote received',
-        EnquiryStatus.booked => 'Booked',
-        EnquiryStatus.declined => 'Declined',
-        EnquiryStatus.cancelled => 'Cancelled',
-        EnquiryStatus.closed => 'Booked elsewhere',
-        EnquiryStatus.expired => 'Expired',
+        EnquiryStatus.open => tr('Waiting for quote'),
+        EnquiryStatus.quoted => tr('Quote received'),
+        EnquiryStatus.booked => tr('Booked'),
+        EnquiryStatus.declined => tr('Declined'),
+        EnquiryStatus.cancelled => tr('Cancelled'),
+        EnquiryStatus.closed => tr('Booked elsewhere'),
+        EnquiryStatus.expired => tr('Expired'),
       };
 
   /// What the partner sees.
   String get partnerLabel => switch (this) {
-        EnquiryStatus.open => 'New · reply',
-        EnquiryStatus.quoted => 'Quote sent',
-        EnquiryStatus.booked => 'Booked',
-        EnquiryStatus.declined => 'Declined',
-        EnquiryStatus.cancelled => 'Cancelled by client',
-        EnquiryStatus.closed => 'Client went elsewhere',
-        EnquiryStatus.expired => 'Expired',
+        EnquiryStatus.open => tr('New · reply'),
+        EnquiryStatus.quoted => tr('Quote sent'),
+        EnquiryStatus.booked => tr('Booked'),
+        EnquiryStatus.declined => tr('Declined'),
+        EnquiryStatus.cancelled => tr('Cancelled by client'),
+        EnquiryStatus.closed => tr('Client went elsewhere'),
+        EnquiryStatus.expired => tr('Expired'),
       };
 }
 
@@ -79,11 +80,11 @@ extension QuotationStatusX on QuotationStatus {
       QuotationStatus.values.firstWhere((e) => e.name == s, orElse: () => QuotationStatus.sent);
 
   String get label => switch (this) {
-        QuotationStatus.sent => 'Awaiting reply',
-        QuotationStatus.accepted => 'Accepted',
-        QuotationStatus.rejected => 'Declined',
-        QuotationStatus.withdrawn => 'Withdrawn',
-        QuotationStatus.expired => 'Expired',
+        QuotationStatus.sent => tr('Awaiting reply'),
+        QuotationStatus.accepted => tr('Accepted'),
+        QuotationStatus.rejected => tr('Declined'),
+        QuotationStatus.withdrawn => tr('Withdrawn'),
+        QuotationStatus.expired => tr('Expired'),
       };
 }
 
@@ -100,11 +101,11 @@ extension CrmStatusX on CrmStatus {
       };
 
   String get label => switch (this) {
-        CrmStatus.fresh => 'New',
-        CrmStatus.contacted => 'Contacted',
-        CrmStatus.followUp => 'Follow-up',
-        CrmStatus.converted => 'Converted',
-        CrmStatus.lost => 'Lost',
+        CrmStatus.fresh => tr('New'),
+        CrmStatus.contacted => tr('Contacted'),
+        CrmStatus.followUp => tr('Follow-up'),
+        CrmStatus.converted => tr('Converted'),
+        CrmStatus.lost => tr('Lost'),
       };
 
   static CrmStatus parse(String? s) => CrmStatus.values.firstWhere((c) => c.api == s, orElse: () => CrmStatus.fresh);

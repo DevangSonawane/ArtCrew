@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/art_crew_api.dart';
@@ -105,7 +106,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                 children: [
                   const Align(alignment: Alignment.centerLeft, child: BackBtn()),
                   const SizedBox(height: 12),
-                  Text('Reviews', style: Txt.display),
+                  Text(tr('Reviews'), style: Txt.display),
                   if (_partnerName != null && _partnerName!.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(_partnerName!, style: Txt.bodyMuted),
@@ -121,7 +122,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                   else if (_loading)
                     const ShimmerBox(height: 110, radius: 14)
                   else if (_reviews.isEmpty)
-                    const EmptyState(icon: Icons.star_outline_rounded, title: 'No reviews yet', subtitle: 'Reviews appear after completed shoots.'),
+                    EmptyState(icon: Icons.star_outline_rounded, title: tr('No reviews yet'), subtitle: tr('Reviews appear after completed shoots.')),
                 ],
               ),
             ),

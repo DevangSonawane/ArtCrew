@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/enquiries.dart';
 import '../../data/models.dart';
@@ -38,14 +39,14 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final state = context.watch<AppState>();
     final partner = state.role == Role.vendor;
     final tabs = <(String, List<Booking>, String, String)>[
-      if (partner) ('Requests', state.requests, 'No new requests', 'Paid requests show up here. You have 24 hours to answer each one.'),
+      if (partner) (tr('Requests'), state.requests, tr('No new requests'), tr('Paid requests show up here. You have 24 hours to answer each one.')),
       (
-        'Upcoming',
+        tr('Upcoming'),
         partner ? state.confirmed : state.upcoming,
-        'Nothing booked yet',
-        partner ? 'Bookings you accept show up here.' : 'Find a partner you like and book them in a minute.',
+        tr('Nothing booked yet'),
+        partner ? tr('Bookings you accept show up here.') : tr('Find a partner you like and book them in a minute.'),
       ),
-      ('Past', state.past, 'No past bookings', 'Finished and cancelled bookings move here.'),
+      (tr('Past'), state.past, tr('No past bookings'), tr('Finished and cancelled bookings move here.')),
     ];
     final (_, list, emptyTitle, emptyBody) = tabs[_tab];
 
@@ -59,7 +60,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
           children: [
             if (widget.showBack) ...[const Align(alignment: Alignment.centerLeft, child: BackBtn()), const SizedBox(height: 12)],
-            Text('Bookings', style: Txt.display),
+            Text(tr('Bookings'), style: Txt.display),
             const SizedBox(height: 16),
             _EnquiriesLink(partner: partner),
             const SizedBox(height: 14),
@@ -92,12 +93,12 @@ class _EnquiriesLink extends StatelessWidget {
     final count = partner ? state.newEnquiries : state.quotesToReview;
     final active = state.enquiries.where((e) => e.status.isActive).length;
     final subtitle = partner
-        ? (count > 0 ? '$count new to reply to' : 'Custom quote requests from clients')
+        ? (count > 0 ? tr('{0} new to reply to', [count]) : tr('Custom quote requests from clients'))
         : count > 0
-            ? '$count quote${count == 1 ? '' : 's'} to review'
+            ? tr('{0} quote{1} to review', [count, count == 1 ? '' : 's'])
             : active > 0
-                ? '$active waiting for a quote'
-                : 'Custom quotes for weddings and events';
+                ? tr('{0} waiting for a quote', [active])
+                : tr('Custom quotes for weddings and events');
     return Card2(
       onTap: () => Navigator.of(context).push(fadeRoute(partner ? const EnquiryInboxScreen() : const MyEnquiriesScreen())),
       child: Row(children: [
@@ -110,7 +111,7 @@ class _EnquiriesLink extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(partner ? 'Enquiries' : 'Quote requests', style: Txt.h3),
+            Text(partner ? tr('Enquiries') : tr('Quote requests'), style: Txt.h3),
             Text(subtitle, style: Txt.small),
           ]),
         ),

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../core/l10n.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/api_client.dart';
@@ -25,6 +26,7 @@ import '../data/payment_gateway.dart';
 import '../data/push.dart';
 import '../data/shortlists.dart';
 import '../data/support.dart';
+import '../data/transfers.dart';
 import '../data/uploads.dart';
 import 'gallery_state.dart';
 
@@ -35,6 +37,7 @@ enum Landing { auth, customer, partner, admin }
 /// read and write goes to the Art Crew API (Phases 1–5).
 class AppState extends ChangeNotifier {
   AppState() {
+    L10n.code = _lang.code;
     AppColors.dark = SchedulerBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
     ApiClient.instance.onSessionExpired = _sessionExpired;
     Push.onForeground = _onPushForeground;
@@ -671,7 +674,13 @@ class AppState extends ChangeNotifier {
   }
 
   // ───────────────────────── Language & city ─────────────────────────
-  AppLang lang = AppLang.en;
+  AppLang _lang = AppLang.en;
+  AppLang get lang => _lang;
+  set lang(AppLang l) {
+    _lang = l;
+    L10n.code = l.code;
+    Transfers.instance.retitle();
+  }
 
   /// Null until chosen or until the server names its default city.
   AppCity? city;
@@ -705,7 +714,7 @@ class AppState extends ChangeNotifier {
   void setPlace({AppLang? lang, AppCity? city}) {
     final moved = city != null && city.slug != this.city?.slug;
     final changed = moved || (lang != null && lang != this.lang);
-    this.lang = lang ?? this.lang;
+    if (lang != null) this.lang = lang;
     this.city = city ?? this.city;
     placeChosen = true;
     unawaited(DiscoveryStore.savePlace(this.lang, this.city));
@@ -1804,7 +1813,7 @@ class AppState extends ChangeNotifier {
           id: 'msg-${m.id}',
           type: 'message',
           kind: NotifKind.message,
-          title: t?.other.name ?? 'New message',
+          title: t?.other.name ?? tr('New message'),
           body: m.preview,
           data: {'screen': 'chat', 'thread_id': tid},
         ));

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -76,7 +77,7 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
 
   Future<void> _download(String format) async {
     if (kIsWeb) {
-      showToast(context, 'Statements download in the phone app.', icon: Icons.info_outline_rounded);
+      showToast(context, tr('Statements download in the phone app.'), icon: Icons.info_outline_rounded);
       return;
     }
     if (_busyFormat != null) return;
@@ -111,20 +112,20 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Statement ready (${format.toUpperCase()})', style: Txt.h2),
+              Text(tr('Statement ready ({0})', [format.toUpperCase()]), style: Txt.h2),
               const SizedBox(height: 4),
-              Text('Send to your accountant or open it on this device.', style: Txt.small),
+              Text(tr('Send to your accountant or open it on this device.'), style: Txt.small),
               const SizedBox(height: 10),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.ios_share_rounded, color: AppColors.text),
-                title: Text('Send to my accountant', style: Txt.body),
+                title: Text(tr('Send to my accountant'), style: Txt.body),
                 onTap: () => Navigator.pop(ctx, 'share'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.open_in_new_rounded, color: AppColors.text),
-                title: Text('Open file', style: Txt.body),
+                title: Text(tr('Open file'), style: Txt.body),
                 onTap: () => Navigator.pop(ctx, 'open'),
               ),
             ],
@@ -135,14 +136,14 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
     if (choice == null || !mounted) return;
     if (choice == 'share') {
       await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path, mimeType: mime)], text: 'Art Crew statement for ${_monthLabel(_month)}'),
+        ShareParams(files: [XFile(file.path, mimeType: mime)], text: tr('Art Crew statement for {0}', [_monthLabel(_month)])),
       );
     } else if (choice == 'open') {
       final r = await OpenFilex.open(file.path, type: mime);
       if (r.type != ResultType.done && mounted) {
         showToast(
           context,
-          r.type == ResultType.noAppToOpen ? 'No app on this phone can open ${format.toUpperCase()} files.' : 'Couldn\'t open the statement.',
+          r.type == ResultType.noAppToOpen ? tr('No app on this phone can open {0} files.', [format.toUpperCase()]) : tr('Couldn\'t open the statement.'),
           icon: Icons.error_outline_rounded,
         );
       }
@@ -167,9 +168,9 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
                   children: [
                     const Align(alignment: Alignment.centerLeft, child: BackBtn()),
                     const SizedBox(height: 12),
-                    Text('Monthly statements', style: Txt.display),
+                    Text(tr('Monthly statements'), style: Txt.display),
                     const SizedBox(height: 4),
-                    Text('Completed shoots and payouts received in IST. Download PDF or Excel for your accountant.', style: Txt.small),
+                    Text(tr('Completed shoots and payouts received in IST. Download PDF or Excel for your accountant.'), style: Txt.small),
                     const SizedBox(height: 16),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -202,14 +203,14 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
                     if (_loading)
                       const ShimmerBox(height: 240, radius: 14)
                     else if (_error != null || st == null)
-                      ErrorRetry(message: _error ?? 'Could not load statement.', onRetry: _load)
+                      ErrorRetry(message: _error ?? tr('Could not load statement.'), onRetry: _load)
                     else ...[
                       _TotalsCard(totals: st.totals),
                       const SizedBox(height: 20),
-                      Text('Completed bookings (${st.bookings.length})', style: Txt.h3),
+                      Text(tr('Completed bookings ({0})', [st.bookings.length]), style: Txt.h3),
                       const SizedBox(height: 8),
                       if (st.bookings.isEmpty)
-                        Text('No completed bookings in ${_monthLabel(_month)}.', style: Txt.bodyMuted)
+                        Text(tr('No completed bookings in {0}.', [_monthLabel(_month)]), style: Txt.bodyMuted)
                       else
                         for (final b in st.bookings)
                           Padding(
@@ -226,8 +227,8 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
                                         Text(
                                           [
                                             if (b.dates.isNotEmpty) b.dates.map(istDateLabel).join(', '),
-                                            'From Art Crew ${money(b.netPayable)}',
-                                            'Client ${money(b.balance)}',
+                                            tr('From Art Crew {0}', [money(b.netPayable)]),
+                                            tr('Client {0}', [money(b.balance)]),
                                           ].join(' · '),
                                           style: Txt.small,
                                         ),
@@ -241,10 +242,10 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
                             ),
                           ),
                       const SizedBox(height: 18),
-                      Text('Payouts received (${st.payouts.length})', style: Txt.h3),
+                      Text(tr('Payouts received ({0})', [st.payouts.length]), style: Txt.h3),
                       const SizedBox(height: 8),
                       if (st.payouts.isEmpty)
-                        Text('No payouts received in ${_monthLabel(_month)}.', style: Txt.bodyMuted)
+                        Text(tr('No payouts received in {0}.', [_monthLabel(_month)]), style: Txt.bodyMuted)
                       else
                         for (final p in st.payouts)
                           Padding(
@@ -287,7 +288,7 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
                 children: [
                   Expanded(
                     child: GradientButton(
-                      label: 'Download PDF',
+                      label: tr('Download PDF'),
                       icon: Icons.picture_as_pdf_outlined,
                       height: 50,
                       loading: _busyFormat == 'pdf',
@@ -297,7 +298,7 @@ class _MonthlyStatementScreenState extends State<MonthlyStatementScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: OutlineBtn(
-                      label: _busyFormat == 'xlsx' ? 'Downloading…' : 'Download Excel',
+                      label: _busyFormat == 'xlsx' ? tr('Downloading…') : tr('Download Excel'),
                       icon: Icons.table_chart_outlined,
                       height: 50,
                       onTap: _busyFormat != null ? null : () => _download('xlsx'),
@@ -320,15 +321,15 @@ class _TotalsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = <(String, String)>[
-      ('Completed bookings', '${totals.bookings}'),
-      ('Business value', money(totals.businessValue)),
-      if (totals.refunded > 0) ('Refunded to clients', money(totals.refunded)),
-      ('Art Crew commission', money(totals.commission)),
-      ('From Art Crew', money(totals.fromArtCrew)),
-      ('Collected directly', money(totals.collectedDirectly)),
-      ('Your total', money(totals.yourTotal)),
-      ('Payouts received', money(totals.payoutsReceived)),
-      ('Due at month end', money(totals.dueAtMonthEnd)),
+      (tr('Completed bookings'), '${totals.bookings}'),
+      (tr('Business value'), money(totals.businessValue)),
+      if (totals.refunded > 0) (tr('Refunded to clients'), money(totals.refunded)),
+      (tr('Art Crew commission'), money(totals.commission)),
+      (tr('From Art Crew'), money(totals.fromArtCrew)),
+      (tr('Collected directly'), money(totals.collectedDirectly)),
+      (tr('Your total'), money(totals.yourTotal)),
+      (tr('Payouts received'), money(totals.payoutsReceived)),
+      (tr('Due at month end'), money(totals.dueAtMonthEnd)),
     ];
     return Card2(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

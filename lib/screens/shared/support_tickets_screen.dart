@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -160,13 +161,13 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                         TextButton.icon(
                           onPressed: _raiseTicket,
                           icon: const Icon(Icons.add_rounded, size: 18),
-                          label: Text('New ticket', style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
+                          label: Text(tr('New ticket'), style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
                         ),
                       ]),
                       const SizedBox(height: 12),
-                      Text('Help & support', style: Txt.display),
+                      Text(tr('Help & support'), style: Txt.display),
                       const SizedBox(height: 4),
-                      Text('Track your questions, share screenshots, or chat with our team.', style: Txt.small),
+                      Text(tr('Track your questions, share screenshots, or chat with our team.'), style: Txt.small),
                       const SizedBox(height: 14),
                       Card2(
                         onTap: () => Navigator.of(context).push(fadeRoute(const DisputesScreen())),
@@ -178,8 +179,8 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Booking disputes', style: Txt.h3),
-                                  Text('View problems reported on paid bookings', style: Txt.small),
+                                  Text(tr('Booking disputes'), style: Txt.h3),
+                                  Text(tr('View problems reported on paid bookings'), style: Txt.small),
                                 ],
                               ),
                             ),
@@ -192,7 +193,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            _FilterChip(label: 'All', selected: _filter == null, onTap: () => _selectFilter(null)),
+                            _FilterChip(label: tr('All'), selected: _filter == null, onTap: () => _selectFilter(null)),
                             for (final s in TicketStatus.values) ...[
                               const SizedBox(width: 8),
                               _FilterChip(label: s.label, selected: _filter == s, onTap: () => _selectFilter(s)),
@@ -209,10 +210,10 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                       else if (list.isEmpty)
                         EmptyState(
                           icon: Icons.support_agent_rounded,
-                          title: _filter == null ? 'No support tickets yet' : 'No ${_filter!.label.toLowerCase()} tickets',
+                          title: _filter == null ? tr('No support tickets yet') : tr('No {0} tickets', [_filter!.label.toLowerCase()]),
                           subtitle: _filter == null
-                              ? 'Have a question about a payment, refund or your account? Raise a ticket and we\'ll help.'
-                              : 'Switch the filter above to see your other tickets.',
+                              ? tr('Have a question about a payment, refund or your account? Raise a ticket and we\'ll help.')
+                              : tr('Switch the filter above to see your other tickets.'),
                         )
                       else ...[
                         for (final (i, t) in list.indexed)
@@ -237,7 +238,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
               padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
               decoration: BoxDecoration(color: AppColors.bg, border: Border(top: BorderSide(color: AppColors.border))),
               child: GradientButton(
-                label: 'Raise a ticket',
+                label: tr('Raise a ticket'),
                 icon: Icons.edit_outlined,
                 height: 52,
                 onTap: _raiseTicket,
@@ -283,14 +284,14 @@ class _TicketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = ticket;
     final replyNote = switch (t.lastMessageBy) {
-      'staff' => 'Art Crew Support replied',
-      'user' => 'You replied',
-      'system' => 'Status updated',
-      _ => 'Opened',
+      'staff' => tr('Art Crew Support replied'),
+      'user' => tr('You replied'),
+      'system' => tr('Status updated'),
+      _ => tr('Opened'),
     };
     return Semantics(
       button: true,
-      label: '${t.unread ? 'Unread. ' : ''}${t.code}, ${t.subject}, ${t.status.label}',
+      label: '${t.unread ? tr('Unread. ') : ''}${t.code}, ${t.subject}, ${t.status.label}',
       child: Card2(
         onTap: onTap,
         child: Column(

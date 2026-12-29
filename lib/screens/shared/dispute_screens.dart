@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -43,7 +44,7 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
     final desc = _description.text.trim();
     final errs = <String, String>{};
     if (desc.length < disputeDescriptionMin || desc.length > disputeDescriptionMax) {
-      errs['description'] = 'Write between $disputeDescriptionMin and $disputeDescriptionMax characters.';
+      errs['description'] = tr('Write between {0} and {1} characters.', [disputeDescriptionMin, disputeDescriptionMax]);
     }
     if (errs.isNotEmpty) {
       setState(() => _errors = errs);
@@ -118,10 +119,10 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
                 children: [
                   const Align(alignment: Alignment.centerLeft, child: BackBtn()),
                   const SizedBox(height: 12),
-                  Text('Report a problem', style: Txt.display),
+                  Text(tr('Report a problem'), style: Txt.display),
                   const SizedBox(height: 6),
                   Text(
-                    'Booking ${b.code} · $otherName',
+                    tr('Booking {0} · {1}', [b.code, otherName]),
                     style: Txt.bodyMuted,
                   ),
                   const SizedBox(height: 14),
@@ -133,7 +134,7 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Use a dispute when something went wrong with this booking and Art Crew has to review it or decide on a refund. Support may read the booking chat while investigating.',
+                            tr('Use a dispute when something went wrong with this booking and Art Crew has to review it or decide on a refund. Support may read the booking chat while investigating.'),
                             style: Txt.small.copyWith(height: 1.4),
                           ),
                         ),
@@ -146,15 +147,15 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Dispute window closed', style: Txt.h3.copyWith(color: AppColors.danger)),
+                          Text(tr('Dispute window closed'), style: Txt.h3.copyWith(color: AppColors.danger)),
                           const SizedBox(height: 4),
                           Text(
-                            _windowClosedMsg ?? 'You can raise a dispute up to $disputeWindowDays days after the shoot. Contact support instead and our team can still help.',
+                            _windowClosedMsg ?? tr('You can raise a dispute up to {0} days after the shoot. Contact support instead and our team can still help.', [disputeWindowDays]),
                             style: Txt.small.copyWith(height: 1.4),
                           ),
                           const SizedBox(height: 12),
                           OutlineBtn(
-                            label: 'Contact support',
+                            label: tr('Contact support'),
                             icon: Icons.support_agent_rounded,
                             height: 44,
                             onTap: () => Navigator.of(context).pushReplacement(
@@ -165,7 +166,7 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
                       ),
                     ),
                   ],
-                  const FieldLabel('What happened?'),
+                  FieldLabel(tr('What happened?')),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -186,9 +187,9 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
                         ),
                     ],
                   ),
-                  const FieldLabel('Details'),
+                  FieldLabel(tr('Details')),
                   Text(
-                    'Tell us what happened, when, and what outcome you expect (for example, a partial refund).',
+                    tr('Tell us what happened, when, and what outcome you expect (for example, a partial refund).'),
                     style: Txt.small.copyWith(height: 1.35),
                   ),
                   const SizedBox(height: 8),
@@ -201,7 +202,7 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
                     textCapitalization: TextCapitalization.sentences,
                     onChanged: (_) => setState(() => _errors.remove('description')),
                     decoration: InputDecoration(
-                      hintText: 'The photographer arrived 2 hours late and we missed the ceremony…',
+                      hintText: tr('The photographer arrived 2 hours late and we missed the ceremony…'),
                       counterText: '',
                       errorText: _errors['description'],
                     ),
@@ -209,7 +210,7 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Text('At least $disputeDescriptionMin characters', style: Txt.tiny),
+                      Text(tr('At least {0} characters', [disputeDescriptionMin]), style: Txt.tiny),
                       const Spacer(),
                       Text('$descLen / $disputeDescriptionMax', style: Txt.tiny),
                     ],
@@ -221,7 +222,7 @@ class _RaiseDisputeScreenState extends State<RaiseDisputeScreen> {
               padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
               decoration: BoxDecoration(color: AppColors.bg, border: Border(top: BorderSide(color: AppColors.border))),
               child: GradientButton(
-                label: 'Submit dispute',
+                label: tr('Submit dispute'),
                 height: 52,
                 loading: _submitting,
                 onTap: _submitting ? null : _submit,
@@ -279,9 +280,9 @@ class _DisputesScreenState extends State<DisputesScreen> {
               children: [
                 const Align(alignment: Alignment.centerLeft, child: BackBtn()),
                 const SizedBox(height: 12),
-                Text('Booking disputes', style: Txt.display),
+                Text(tr('Booking disputes'), style: Txt.display),
                 const SizedBox(height: 4),
-                Text('Problems reported on your bookings and their resolution.', style: Txt.small),
+                Text(tr('Problems reported on your bookings and their resolution.'), style: Txt.small),
                 const SizedBox(height: 18),
                 if (!state.disputesLoaded && state.disputesError != null)
                   ErrorRetry(message: state.disputesError!, onRetry: _reload)
@@ -291,8 +292,8 @@ class _DisputesScreenState extends State<DisputesScreen> {
                 else if (list.isEmpty)
                   EmptyState(
                     icon: Icons.flag_outlined,
-                    title: 'No disputes yet',
-                    subtitle: 'Disputes on paid bookings appear here. To report a booking issue, open the booking and tap "Report a problem".',
+                    title: tr('No disputes yet'),
+                    subtitle: tr('Disputes on paid bookings appear here. To report a booking issue, open the booking and tap "Report a problem".'),
                   )
                 else ...[
                   for (final (i, d) in list.indexed)
@@ -341,7 +342,7 @@ class _DisputeCard extends StatelessWidget {
                     [
                       d.code,
                       if (d.booking != null) d.booking!.code,
-                      d.raisedByMe ? 'Raised by you' : 'Against your booking',
+                      d.raisedByMe ? tr('Raised by you') : tr('Against your booking'),
                     ].join(' · '),
                     style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600),
                     maxLines: 1,
@@ -362,7 +363,7 @@ class _DisputeCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     d.status == DisputeStatus.resolved && d.refundAmount > 0
-                        ? '${d.status.label} · ${money(d.refundAmount)} refund'
+                        ? tr('{0} · {1} refund', [d.status.label, money(d.refundAmount)])
                         : d.status.label,
                     style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w500),
                     maxLines: 1,
@@ -455,7 +456,7 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                 children: [
                   const BackBtn(),
                   const SizedBox(width: 4),
-                  Expanded(child: Text('Dispute ${d.code}', style: Txt.h3)),
+                  Expanded(child: Text(tr('Dispute {0}', [d.code]), style: Txt.h3)),
                   DisputeStatusPill(d.status),
                 ],
               ),
@@ -470,12 +471,12 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        d.status == DisputeStatus.resolved ? 'Resolution' : 'Outcome',
+                        d.status == DisputeStatus.resolved ? tr('Resolution') : tr('Outcome'),
                         style: Txt.h3,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        d.resolution ?? (d.status == DisputeStatus.resolved ? 'Dispute resolved by Art Crew.' : 'Closed without action.'),
+                        d.resolution ?? (d.status == DisputeStatus.resolved ? tr('Dispute resolved by Art Crew.') : tr('Closed without action.')),
                         style: Txt.body.copyWith(height: 1.45),
                       ),
                       if (d.status == DisputeStatus.resolved && d.refundAmount > 0) ...[
@@ -493,7 +494,7 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Refund approved: ${money(d.refundAmount)}',
+                                  tr('Refund approved: {0}', [money(d.refundAmount)]),
                                   style: Txt.body.copyWith(color: AppColors.success, fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -505,7 +506,7 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                           TextButton(
                             onPressed: () => Navigator.of(context).push(fadeRoute(const ClientPaymentsScreen(initialTab: 2))),
                             style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
-                            child: Text('View in payments & refunds', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+                            child: Text(tr('View in payments & refunds'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ],
@@ -518,7 +519,7 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('What was reported', style: Txt.h3),
+                    Text(tr('What was reported'), style: Txt.h3),
                     const SizedBox(height: 8),
                     Text(d.description, style: Txt.body.copyWith(height: 1.45)),
                   ],
@@ -529,12 +530,12 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _InfoRow('Raised by', d.raisedByMe ? 'You' : (d.raisedByRole == 'partner' ? 'Partner' : 'Client')),
-                    _InfoRow('Submitted', '${dateLabel(d.createdAt)} · ${timeLabel(d.createdAt)}'),
-                    if (d.closedAt != null) _InfoRow('Closed', '${dateLabel(d.closedAt!)} · ${timeLabel(d.closedAt!)}'),
+                    _InfoRow(tr('Raised by'), d.raisedByMe ? tr('You') : (d.raisedByRole == 'partner' ? tr('Partner') : tr('Client'))),
+                    _InfoRow(tr('Submitted'), '${dateLabel(d.createdAt)} · ${timeLabel(d.createdAt)}'),
+                    if (d.closedAt != null) _InfoRow(tr('Closed'), '${dateLabel(d.closedAt!)} · ${timeLabel(d.closedAt!)}'),
                     if (b != null) ...[
-                      _InfoRow('Booking', b.code, onTap: () => Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: b.id)))),
-                      if (b.dates.isNotEmpty) _InfoRow(b.dates.length > 1 ? 'Shoot dates' : 'Shoot date', b.dates.map(dateLabel).join(', ')),
+                      _InfoRow(tr('Booking'), b.code, onTap: () => Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: b.id)))),
+                      if (b.dates.isNotEmpty) _InfoRow(b.dates.length > 1 ? tr('Shoot dates') : tr('Shoot date'), b.dates.map(dateLabel).join(', ')),
                     ],
                   ],
                 ),
@@ -551,7 +552,7 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Support may read the booking chat while investigating. Both sides see the final resolution.',
+                            tr('Support may read the booking chat while investigating. Both sides see the final resolution.'),
                             style: Txt.small.copyWith(height: 1.4),
                           ),
                         ),
@@ -559,7 +560,7 @@ class _DisputeDetailScreenState extends State<DisputeDetailScreen> {
                     ),
                     const SizedBox(height: 10),
                     OutlineBtn(
-                      label: 'Contact support',
+                      label: tr('Contact support'),
                       icon: Icons.support_agent_rounded,
                       height: 44,
                       onTap: () => Navigator.of(context).push(

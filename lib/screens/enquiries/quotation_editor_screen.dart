@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -127,13 +128,13 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
 
   String? _problem(QuotationDraft d, bool studio) {
     final filled = _lines.where((l) => !l.blank).toList();
-    if (filled.isEmpty) return 'Add at least one line';
-    if (filled.any((l) => l.name.text.trim().isEmpty)) return 'Every line needs a name';
-    if (filled.any((l) => l.unit <= 0)) return 'Every line needs a price';
-    if (filled.length > 30) return 'Up to 30 lines';
-    if (d.discount >= d.subtotal) return 'The discount must be less than the subtotal';
-    if (_dates.isEmpty) return 'Add at least one date';
-    if (studio && !_fullDay && (_startHour == null || _hours == null)) return 'Pick a start time and hours, or full day';
+    if (filled.isEmpty) return tr('Add at least one line');
+    if (filled.any((l) => l.name.text.trim().isEmpty)) return tr('Every line needs a name');
+    if (filled.any((l) => l.unit <= 0)) return tr('Every line needs a price');
+    if (filled.length > 30) return tr('Up to 30 lines');
+    if (d.discount >= d.subtotal) return tr('The discount must be less than the subtotal');
+    if (_dates.isEmpty) return tr('Add at least one date');
+    if (studio && !_fullDay && (_startHour == null || _hours == null)) return tr('Pick a start time and hours, or full day');
     return null;
   }
 
@@ -143,7 +144,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
       firstDate: _today,
       lastDate: _today.add(const Duration(days: 60)),
       initialDate: _validUntil.isAfter(_today.add(const Duration(days: 60))) ? _today : _validUntil,
-      helpText: 'Valid till',
+      helpText: tr('Valid till'),
     );
     if (d != null && mounted) setState(() => _validUntil = dayOnly(d));
   }
@@ -154,7 +155,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
       firstDate: _today,
       lastDate: DateTime(_today.year + 2, _today.month, _today.day),
       initialDate: _dates.isEmpty ? _today : _dates.last,
-      helpText: 'Shoot date',
+      helpText: tr('Shoot date'),
     );
     if (d == null || !mounted) return;
     setState(() {
@@ -171,7 +172,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
     Map<String, dynamic>? changes;
     if (_editing) {
       changes = d.toPatchJson(_was!);
-      if (changes.isEmpty) return showToast(context, 'Nothing has changed yet.', icon: Icons.info_outline_rounded);
+      if (changes.isEmpty) return showToast(context, tr('Nothing has changed yet.'), icon: Icons.info_outline_rounded);
     }
     setState(() {
       _saving = true;
@@ -180,14 +181,14 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
     try {
       final saved = _editing ? await state.reviseQuotation(_was!, changes!) : await state.createQuotation(widget.enquiry!, d);
       if (!mounted) return;
-      showToast(context, _editing ? 'Quotation updated. The client has been told.' : 'Quotation sent to the client');
+      showToast(context, _editing ? tr('Quotation updated. The client has been told.') : tr('Quotation sent to the client'));
       Navigator.of(context).pop(saved);
     } on ApiException catch (e) {
       if (!mounted) return;
       final msg = switch (e.code) {
-        'QUOTATION_EXISTS' => 'There\'s already an active quotation for this enquiry. Revise that one instead.',
-        'INVALID_STATUS' => _editing ? 'This quotation can no longer be changed.' : 'This enquiry is closed or expired.',
-        'NOT_AVAILABLE' || 'SLOT_TAKEN' => 'One of these dates isn\'t free in your calendar (day off, booked, or outside working hours).',
+        'QUOTATION_EXISTS' => tr('There\'s already an active quotation for this enquiry. Revise that one instead.'),
+        'INVALID_STATUS' => _editing ? tr('This quotation can no longer be changed.') : tr('This enquiry is closed or expired.'),
+        'NOT_AVAILABLE' || 'SLOT_TAKEN' => tr('One of these dates isn\'t free in your calendar (day off, booked, or outside working hours).'),
         _ => e.userMessage,
       };
       setState(() => _error = e);
@@ -223,7 +224,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          ScreenHeader(_editing ? (_was!.status == QuotationStatus.expired ? 'Renew quotation' : 'Revise quotation') : 'New quotation'),
+          ScreenHeader(_editing ? (_was!.status == QuotationStatus.expired ? tr('Renew quotation') : tr('Revise quotation')) : tr('New quotation')),
           Expanded(
             child: ListView(
               physics: const BouncingScrollPhysics(),
@@ -234,15 +235,15 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   Card2(
                     color: AppColors.surface2,
                     child: Row(children: [
-                      Avatar(url: widget.enquiry!.client?.avatar, name: widget.enquiry!.client?.name ?? 'Client', size: 36),
+                      Avatar(url: widget.enquiry!.client?.avatar, name: widget.enquiry!.client?.name ?? tr('Client'), size: 36),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(widget.enquiry!.client?.name ?? 'Client', style: Txt.h3),
+                          Text(widget.enquiry!.client?.name ?? tr('Client'), style: Txt.h3),
                           Text(
                             [
-                              if (widget.enquiry!.shootType.isNotEmpty) widget.enquiry!.shootType,
-                              if (budgetLabel(widget.enquiry!.budgetMin, widget.enquiry!.budgetMax) case final b?) 'Budget $b',
+                              if (widget.enquiry!.shootType.isNotEmpty) tr(widget.enquiry!.shootType),
+                              if (budgetLabel(widget.enquiry!.budgetMin, widget.enquiry!.budgetMax) case final b?) tr('Budget {0}', [b]),
                             ].join(' · '),
                             style: Txt.small,
                           ),
@@ -252,16 +253,16 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   ),
                   const SizedBox(height: 20),
                 ],
-                _label('Title (optional)'),
+                _label(tr('Title (optional)')),
                 TextField(
                   controller: _title,
                   maxLength: 120,
                   style: Txt.body,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(counterText: '', hintText: studio ? 'Studio hire for your shoot' : 'Wedding: Haldi + Wedding + Reception', errorText: _fe('title')),
+                  decoration: InputDecoration(counterText: '', hintText: studio ? tr('Studio hire for your shoot') : tr('Wedding: Haldi + Wedding + Reception'), errorText: _fe('title')),
                 ),
                 const SizedBox(height: 22),
-                _label('What\'s included', '${_lines.length}/30'),
+                _label(tr('What\'s included'), '${_lines.length}/30'),
                 for (final (i, l) in _lines.indexed) _lineEditor(i, l, studio),
                 if (_fe('items') != null) _err(_fe('items')!),
                 if (_lines.length < 30)
@@ -270,11 +271,11 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                     child: TextButton.icon(
                       onPressed: () => setState(() => _lines.add(_Line())),
                       icon: Icon(Icons.add_rounded, color: AppColors.text),
-                      label: Text('Add a line', style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
+                      label: Text(tr('Add a line'), style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
                     ),
                   ),
                 const SizedBox(height: 14),
-                _label('Discount (optional)'),
+                _label(tr('Discount (optional)')),
                 TextField(
                   controller: _discount,
                   keyboardType: TextInputType.number,
@@ -284,7 +285,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   decoration: InputDecoration(prefixText: '₹ ', hintText: '0', errorText: _fe('discount')),
                 ),
                 const SizedBox(height: 22),
-                _label('Advance to book', '$_advance%'),
+                _label(tr('Advance to book'), '$_advance%'),
                 Slider(
                   value: _advance.toDouble(),
                   min: 10,
@@ -294,24 +295,24 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   label: '$_advance%',
                   onChanged: (x) => setState(() => _advance = x.round()),
                 ),
-                Text('Paid on Art Crew when the client books (at least 10%, the Art Crew fee). The rest is paid to you directly.', style: Txt.small),
+                Text(tr('Paid on Art Crew when the client books (at least 10%, the Art Crew fee). The rest is paid to you directly.'), style: Txt.small),
                 const SizedBox(height: 22),
-                _label('Dates', '${_dates.length}'),
+                _label(tr('Dates'), '${_dates.length}'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final x in _dates) InputChip(label: Text(dateLabel(x)), onDeleted: () => setState(() => _dates.remove(x))),
-                  ActionChip(avatar: const Icon(Icons.event_rounded, size: 18), label: const Text('Add date'), onPressed: _addDate),
+                  ActionChip(avatar: const Icon(Icons.event_rounded, size: 18), label: Text(tr('Add date')), onPressed: _addDate),
                 ]),
                 if (_fe('dates') != null) _err(_fe('dates')!),
                 const SizedBox(height: 6),
-                Text('These must be free in your calendar.', style: Txt.small),
+                Text(tr('These must be free in your calendar.'), style: Txt.small),
                 if (studio) ...[
                   const SizedBox(height: 22),
-                  _label('Studio time'),
+                  _label(tr('Studio time')),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _fullDay,
                     activeThumbColor: AppColors.primary,
-                    title: Text('Full day', style: Txt.body),
+                    title: Text(tr('Full day'), style: Txt.body),
                     onChanged: (x) => setState(() => _fullDay = x),
                   ),
                   if (!_fullDay)
@@ -319,7 +320,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           initialValue: _startHour != null && _startHour! >= open && _startHour! < close ? _startHour : null,
-                          decoration: InputDecoration(hintText: 'Start', errorText: _fe('start_hour')),
+                          decoration: InputDecoration(hintText: tr('Start'), errorText: _fe('start_hour')),
                           items: [for (var h = open; h < close; h++) DropdownMenuItem(value: h, child: Text(hourLabel(h)))],
                           onChanged: (x) => setState(() {
                             _startHour = x;
@@ -331,9 +332,9 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           initialValue: _hours != null && (_startHour ?? open) + _hours! <= close ? _hours : null,
-                          decoration: InputDecoration(hintText: 'Hours', errorText: _fe('hours')),
+                          decoration: InputDecoration(hintText: tr('Hours'), errorText: _fe('hours')),
                           items: [
-                            for (var h = 1; h <= close - (_startHour ?? open); h++) DropdownMenuItem(value: h, child: Text('$h hr${h == 1 ? '' : 's'}')),
+                            for (var h = 1; h <= close - (_startHour ?? open); h++) DropdownMenuItem(value: h, child: Text(tr('{0} hr{1}', [h, h == 1 ? '' : 's']))),
                           ],
                           onChanged: (x) => setState(() => _hours = x),
                         ),
@@ -341,19 +342,19 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                     ]),
                 ],
                 const SizedBox(height: 22),
-                _label('Valid till'),
+                _label(tr('Valid till')),
                 Card2(
                   onTap: _pickValidUntil,
                   child: Row(children: [
                     Icon(Icons.event_available_outlined, size: 20, color: AppColors.accent),
                     const SizedBox(width: 10),
                     Expanded(child: Text(dateLabel(_validUntil), style: Txt.body)),
-                    Text('Change', style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
+                    Text(tr('Change'), style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
                   ]),
                 ),
                 if (_fe('valid_until') != null) _err(_fe('valid_until')!),
                 const SizedBox(height: 22),
-                _label('Terms (optional)'),
+                _label(tr('Terms (optional)')),
                 TextField(
                   controller: _terms,
                   minLines: 3,
@@ -361,24 +362,24 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   maxLength: 2000,
                   style: Txt.body,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(counterText: '', hintText: studio ? 'Includes setup time. Extra hours are charged separately.' : 'Raw photos within 7 days, edited album within 45 days.', errorText: _fe('terms')),
+                  decoration: InputDecoration(counterText: '', hintText: studio ? tr('Includes setup time. Extra hours are charged separately.') : tr('Raw photos within 7 days, edited album within 45 days.'), errorText: _fe('terms')),
                 ),
                 const SizedBox(height: 22),
-                KvSection(title: 'Summary', rows: [
-                  ('Subtotal', money(d.subtotal)),
-                  if (d.discount > 0) ('Discount', '− ${money(d.discount)}'),
-                  ('Total', money(d.total < 0 ? 0 : d.total)),
-                  ('Advance ($_advance%)', money(d.total < 0 ? 0 : d.advance)),
-                  ('Balance to you', money(d.total < 0 ? 0 : d.total - d.advance)),
+                KvSection(title: tr('Summary'), rows: [
+                  (tr('Subtotal'), money(d.subtotal)),
+                  if (d.discount > 0) (tr('Discount'), '− ${money(d.discount)}'),
+                  (tr('Total'), money(d.total < 0 ? 0 : d.total)),
+                  (tr('Advance ({0}%)', [_advance]), money(d.total < 0 ? 0 : d.advance)),
+                  (tr('Balance to you'), money(d.total < 0 ? 0 : d.total - d.advance)),
                 ]),
                 const SizedBox(height: 6),
-                Text('An estimate. Art Crew works out the final figures when you send it.', style: Txt.small),
+                Text(tr('An estimate. Art Crew works out the final figures when you send it.'), style: Txt.small),
               ],
             ),
           ),
           BottomBar(children: [
             GradientButton(
-              label: _editing ? 'Save & notify client' : 'Send quotation',
+              label: _editing ? tr('Save & notify client') : tr('Send quotation'),
               icon: Icons.send_rounded,
               loading: _saving,
               onTap: () => _save(studio),
@@ -402,7 +403,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   onChanged: (_) => setState(() {}),
                   style: Txt.body.copyWith(fontWeight: FontWeight.w600),
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(counterText: '', hintText: studio ? 'e.g. Studio hire with lights' : 'e.g. Candid + traditional photography'),
+                  decoration: InputDecoration(counterText: '', hintText: studio ? tr('e.g. Studio hire with lights') : tr('e.g. Candid + traditional photography')),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -410,7 +411,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                   maxLength: 300,
                   style: Txt.small.copyWith(color: AppColors.text),
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(counterText: '', hintText: 'Details (optional)'),
+                  decoration: InputDecoration(counterText: '', hintText: tr('Details (optional)')),
                 ),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -433,7 +434,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
                       onChanged: (_) => setState(() {}),
                       style: Txt.body,
-                      decoration: const InputDecoration(prefixText: '₹ ', hintText: 'Price each'),
+                      decoration: InputDecoration(prefixText: '₹ ', hintText: tr('Price each')),
                     ),
                   ),
                 ]),
@@ -450,7 +451,7 @@ class _QuotationEditorScreenState extends State<QuotationEditorScreen> {
               ]),
             ),
             IconButton(
-              tooltip: 'Remove line',
+              tooltip: tr('Remove line'),
               icon: Icon(Icons.close_rounded, size: 20, color: AppColors.muted),
               onPressed: _lines.length == 1
                   ? null

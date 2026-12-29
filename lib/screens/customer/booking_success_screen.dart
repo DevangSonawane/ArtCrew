@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -58,7 +59,7 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
     final b = widget.booking;
     // Quote bookings are confirmed at once: the partner already agreed.
     final confirmed = b.status == BookingStatus.confirmed;
-    final by = b.respondBy == null ? 'within 24 hours' : 'by ${timeLabel(b.respondBy!)}, ${relativeDay(b.respondBy!).toLowerCase()}';
+    final by = b.respondBy == null ? tr('within 24 hours') : tr('by {0}, {1}', [timeLabel(b.respondBy!), relativeDay(b.respondBy!).toLowerCase()]);
 
     return PopScope(
       canPop: false,
@@ -101,15 +102,15 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                   ]),
                 ),
                 const SizedBox(height: 24),
-                Text(confirmed ? 'You\'re booked' : 'Request sent', textAlign: TextAlign.center, style: Txt.h1)
+                Text(confirmed ? tr('You\'re booked') : tr('Request sent'), textAlign: TextAlign.center, style: Txt.h1)
                     .animate()
                     .fadeIn(delay: 400.ms)
                     .slideY(begin: 0.3),
                 const SizedBox(height: 8),
                 Text(
                         confirmed
-                            ? '${money(b.advance)} paid. Your booking with ${b.partnerName} is confirmed, and your chat with them is open.'
-                            : '${money(b.advance)} paid. ${b.partnerName} will answer $by. If they can\'t make it, you get a full refund.',
+                            ? tr('{0} paid. Your booking with {1} is confirmed, and your chat with them is open.', [money(b.advance), b.partnerName])
+                            : tr('{0} paid. {1} will answer {2}. If they can\'t make it, you get a full refund.', [money(b.advance), b.partnerName, by]),
                         textAlign: TextAlign.center, style: Txt.bodyMuted)
                     .animate()
                     .fadeIn(delay: 500.ms),
@@ -141,22 +142,22 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                     )),
                     const SizedBox(height: 16),
                     Row(children: [
-                      _cell(b.dates.length > 1 ? 'DATES' : 'DATE', b.datesShort),
+                      _cell(b.dates.length > 1 ? tr('DATES') : tr('DATE'), b.datesShort),
                       const SizedBox(width: 12),
-                      _cell(b.packageName != null ? 'PACKAGE' : 'TIME', b.slotLabel),
+                      _cell(b.packageName != null ? tr('PACKAGE') : tr('TIME'), b.slotLabel),
                     ]),
                     const SizedBox(height: 14),
                     Row(children: [
-                      _cell('PAID', money(b.advance), color: AppColors.success),
-                      _cell('BALANCE', money(b.balance)),
-                      _cell('TOTAL', money(b.total)),
+                      _cell(tr('PAID'), money(b.advance), color: AppColors.success),
+                      _cell(tr('BALANCE'), money(b.balance)),
+                      _cell(tr('TOTAL'), money(b.total)),
                     ]),
                   ]),
                 ).animate().fadeIn(delay: 600.ms).slideY(begin: 0.2),
                 const SizedBox(height: 24),
                 if (confirmed) ...[
                   GradientButton(
-                    label: b.partnerType == VendorType.studio ? 'Message the studio' : 'Message ${b.partnerName.split(' ').first}',
+                    label: b.partnerType == VendorType.studio ? tr('Message the studio') : tr('Message {0}', [b.partnerName.split(' ').first]),
                     icon: Icons.chat_bubble_outline_rounded,
                     loading: _openingChat,
                     onTap: _chat,
@@ -164,13 +165,13 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                   const SizedBox(height: 12),
                 ],
                 OutlineBtn(
-                  label: 'View booking',
+                  label: tr('View booking'),
                   onTap: () => Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: b.id))),
                 ).animate().fadeIn(delay: 800.ms),
                 const SizedBox(height: 12),
                 confirmed
-                    ? OutlineBtn(label: 'Back to home', onTap: _home).animate().fadeIn(delay: 900.ms)
-                    : GradientButton(label: 'Back to home', onTap: _home).animate().fadeIn(delay: 900.ms),
+                    ? OutlineBtn(label: tr('Back to home'), onTap: _home).animate().fadeIn(delay: 900.ms)
+                    : GradientButton(label: tr('Back to home'), onTap: _home).animate().fadeIn(delay: 900.ms),
               ],
             ),
           ),

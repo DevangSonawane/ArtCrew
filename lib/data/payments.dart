@@ -1,3 +1,5 @@
+import '../core/l10n.dart';
+
 // Client Payment History, Refund Tracking & Receipts (PAYMENTS_APP_API.md Part A).
 
 String _s(dynamic v, [String fallback = '']) => v == null ? fallback : '$v';
@@ -25,7 +27,7 @@ DateTime toIst(DateTime t) => t.toUtc().add(const Duration(hours: 5, minutes: 30
 const _monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /// Formats a calendar date or instant in IST, e.g. `29 Dec 2026`.
-String istDateLabel(DateTime d) => '${d.day} ${_monthsShort[d.month - 1]} ${d.year}';
+String istDateLabel(DateTime d) => '${d.day} ${tr(_monthsShort[d.month - 1])} ${d.year}';
 
 /// Formats an ISO timestamp in IST, e.g. `19 Dec 2026, 2:42 PM`.
 String istDateTimeLabel(DateTime t) {
@@ -33,7 +35,7 @@ String istDateTimeLabel(DateTime t) {
   final h = ist.hour % 12 == 0 ? 12 : ist.hour % 12;
   final m = ist.minute.toString().padLeft(2, '0');
   final ampm = ist.hour < 12 ? 'AM' : 'PM';
-  return '${ist.day} ${_monthsShort[ist.month - 1]} ${ist.year}, $h:$m $ampm';
+  return '${ist.day} ${tr(_monthsShort[ist.month - 1])} ${ist.year}, $h:$m $ampm';
 }
 
 /// Current calendar day in IST (date-only).
@@ -46,7 +48,7 @@ enum PaymentKind { advance, refund }
 
 extension PaymentKindX on PaymentKind {
   String get api => this == PaymentKind.refund ? 'refund' : 'advance';
-  String get label => this == PaymentKind.refund ? 'Refund' : 'Paid to Art Crew';
+  String get label => this == PaymentKind.refund ? tr('Refund') : tr('Paid to Art Crew');
   static PaymentKind parse(String? s) => s == 'refund' ? PaymentKind.refund : PaymentKind.advance;
 }
 
@@ -169,9 +171,9 @@ class ClientPaymentItem {
 
   String get methodLabel => switch (method) {
         'upi' => 'UPI',
-        'card' => 'Card',
-        'netbanking' => 'Netbanking',
-        'wallet' => 'Wallet',
+        'card' => tr('Card'),
+        'netbanking' => tr('Netbanking'),
+        'wallet' => tr('Wallet'),
         _ => method ?? '',
       };
 
@@ -179,12 +181,12 @@ class ClientPaymentItem {
   String get displayStatusLabel {
     if (statusLabel.isNotEmpty) return statusLabel;
     if (isAdvance) {
-      return status == 'paid' ? 'Paid' : 'Payment failed, no money was taken';
+      return status == 'paid' ? tr('Paid') : tr('Payment failed, no money was taken');
     }
     return switch (status) {
-      'pending' => 'Refund on the way',
-      'processed' => 'Refunded',
-      'failed' => 'Refund delayed, Art Crew is retrying it',
+      'pending' => tr('Refund on the way'),
+      'processed' => tr('Refunded'),
+      'failed' => tr('Refund delayed, Art Crew is retrying it'),
       _ => status,
     };
   }

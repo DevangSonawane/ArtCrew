@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -56,12 +57,12 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
             children: [
               const Align(alignment: Alignment.centerLeft, child: BackBtn()),
               const SizedBox(height: 12),
-              Text('Quote requests', style: Txt.display),
+              Text(tr('Quote requests'), style: Txt.display),
               const SizedBox(height: 6),
-              Text('Weddings, events and custom shoots, priced by each partner for you.', style: Txt.bodyMuted),
+              Text(tr('Weddings, events and custom shoots, priced by each partner for you.'), style: Txt.bodyMuted),
               const SizedBox(height: 16),
               SegmentedToggle(
-                options: ['Active${active.isEmpty ? '' : ' (${active.length})'}', 'Past'],
+                options: [tr('Active{0}', [active.isEmpty ? '' : ' (${active.length})']), tr('Past')],
                 index: _tab,
                 onChanged: (i) => setState(() => _tab = i),
               ),
@@ -73,10 +74,10 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
               else if (list.isEmpty)
                 EmptyState(
                   icon: Icons.request_quote_outlined,
-                  title: _tab == 0 ? 'No open requests' : 'Nothing here yet',
+                  title: _tab == 0 ? tr('No open requests') : tr('Nothing here yet'),
                   subtitle: _tab == 0
-                      ? 'Open a partner\'s profile and tap "Get quotes" to ask for a price made for your shoot.'
-                      : 'Booked, cancelled and expired requests move here.',
+                      ? tr('Open a partner\'s profile and tap "Get quotes" to ask for a price made for your shoot.')
+                      : tr('Booked, cancelled and expired requests move here.'),
                 )
               else
                 for (final (i, g) in list.indexed)
@@ -108,10 +109,10 @@ class _GroupCard extends StatelessWidget {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(first.shootType.isEmpty ? 'Your request' : 'Your ${first.shootType.toLowerCase()} request', style: Txt.h3),
+              Text(first.shootType.isEmpty ? tr('Your request') : tr('Your {0} request', [L10n.hindi ? tr(first.shootType) : first.shootType.toLowerCase()]), style: Txt.h3),
               const SizedBox(height: 2),
               Text(
-                [datesLabel(first.dates, show: 2), if (group.length > 1) '${group.length} partners'].join(' · '),
+                [datesLabel(first.dates, show: 2), if (group.length > 1) tr('{0} partners', [group.length])].join(' · '),
                 style: Txt.small,
               ),
             ]),
@@ -125,19 +126,19 @@ class _GroupCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                Avatar(url: e.partner?.avatar, name: e.partner?.name ?? 'Partner', size: 36),
+                Avatar(url: e.partner?.avatar, name: e.partner?.name ?? tr('Partner'), size: 36),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.partner?.name ?? 'Partner', style: Txt.body.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(e.partner?.name ?? tr('Partner'), style: Txt.body.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                     if (e.partner != null && e.partner!.reviewCount > 0)
-                      Text('★ ${e.partner!.rating.toStringAsFixed(1)} · ${e.partner!.reviewCount} reviews', style: Txt.small.copyWith(fontSize: 11.5)),
+                      Text(tr('★ {0} · {1} reviews', [e.partner!.rating.toStringAsFixed(1), e.partner!.reviewCount]), style: Txt.small.copyWith(fontSize: 11.5)),
                   ]),
                 ),
                 if (e.hasLiveQuote)
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(money(e.quotation!.total), style: Txt.h3),
-                    Text('View quote', style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
+                    Text(tr('View quote'), style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
                   ])
                 else
                   EnquiryStatusPill(e.status),
@@ -147,7 +148,7 @@ class _GroupCard extends StatelessWidget {
         if (live.length >= 2) ...[
           const SizedBox(height: 6),
           OutlineBtn(
-            label: 'Compare ${live.length} quotes',
+            label: tr('Compare {0} quotes', [live.length]),
             icon: Icons.compare_arrows_rounded,
             height: 42,
             onTap: () => open(CompareQuotesScreen(quotationIds: [for (final e in live.take(4)) e.quotation!.id])),
@@ -192,13 +193,13 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
     final state = context.read<AppState>();
     final reason = await askReason(
       context,
-      title: 'Cancel this request?',
-      body: '${e.partner?.name ?? 'The partner'} will be told, and any quotation they sent closes.',
-      confirm: 'Cancel request',
+      title: tr('Cancel this request?'),
+      body: tr('{0} will be told, and any quotation they sent closes.', [e.partner?.name ?? tr('The partner')]),
+      confirm: tr('Cancel request'),
     );
     if (reason == null || !mounted) return;
     setState(() => _busy = true);
-    await runAction(context, () => state.cancelEnquiry(e, reason: reason.isEmpty ? null : reason), done: 'Request cancelled');
+    await runAction(context, () => state.cancelEnquiry(e, reason: reason.isEmpty ? null : reason), done: tr('Request cancelled'));
     if (mounted) setState(() => _busy = false);
   }
 
@@ -206,7 +207,7 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final e = state.enquiryById(widget.enquiryId);
-    if (e == null) return LoadingScaffold(title: 'Request', error: _error, onRetry: _load);
+    if (e == null) return LoadingScaffold(title: tr('Request'), error: _error, onRetry: _load);
     final p = e.partner;
     final siblings = state.enquiries.where((x) => x.groupId == e.groupId && x.id != e.id).toList();
     final note = _note(e);
@@ -217,7 +218,7 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          ScreenHeader(e.code.isEmpty ? 'Request' : 'Request ${e.code}', trailing: EnquiryStatusPill(e.status)),
+          ScreenHeader(e.code.isEmpty ? tr('Request') : tr('Request {0}', [e.code]), trailing: EnquiryStatusPill(e.status)),
           Expanded(
             child: RefreshIndicator(
               color: AppColors.text,
@@ -227,12 +228,12 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 children: [
                   Row(children: [
-                    Avatar(url: p?.avatar, name: p?.name ?? 'Partner', size: 48),
+                    Avatar(url: p?.avatar, name: p?.name ?? tr('Partner'), size: 48),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
-                          Flexible(child: Text(p?.name ?? 'Partner', style: Txt.h2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          Flexible(child: Text(p?.name ?? tr('Partner'), style: Txt.h2, maxLines: 1, overflow: TextOverflow.ellipsis)),
                           if (p?.verified ?? false) ...[const SizedBox(width: 4), Icon(Icons.verified_rounded, size: 16, color: AppColors.info)],
                         ]),
                         Text(
@@ -253,12 +254,12 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
                   ],
                   if (e.status == EnquiryStatus.booked && e.bookingId != null) ...[
                     const SizedBox(height: 10),
-                    ActionRow(Icons.event_available_rounded, 'View booking', onTap: () => open(BookingDetailScreen(bookingId: e.bookingId!))),
+                    ActionRow(Icons.event_available_rounded, tr('View booking'), onTap: () => open(BookingDetailScreen(bookingId: e.bookingId!))),
                   ],
                   const SizedBox(height: 10),
                   ActionRow(
                     Icons.chat_bubble_outline_rounded,
-                    'Chat with ${p?.name ?? 'partner'}',
+                    tr('Chat with {0}', [p?.name ?? tr('partner')]),
                     busy: _busy,
                     onTap: () async {
                       setState(() => _busy = true);
@@ -267,7 +268,7 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
                     },
                   ),
                   const SizedBox(height: 18),
-                  KvSection(title: 'Your request', rows: _requestRows(e)),
+                  KvSection(title: tr('Your request'), rows: _requestRows(e)),
                   if (e.details.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Card2(child: Text(e.details, style: Txt.body.copyWith(height: 1.5))),
@@ -278,7 +279,7 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
                   ],
                   if (older.isNotEmpty) ...[
                     const SizedBox(height: 18),
-                    Text('Earlier quotations', style: Txt.h3),
+                    Text(tr('Earlier quotations'), style: Txt.h3),
                     const SizedBox(height: 8),
                     for (final q in older)
                       Padding(
@@ -288,20 +289,20 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
                   ],
                   if (siblings.isNotEmpty) ...[
                     const SizedBox(height: 18),
-                    Text('Also asked', style: Txt.h3),
+                    Text(tr('Also asked'), style: Txt.h3),
                     const SizedBox(height: 4),
                     for (final s in siblings)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         onTap: () => Navigator.of(context).pushReplacement(fadeRoute(EnquiryDetailScreen(enquiryId: s.id))),
-                        leading: Avatar(url: s.partner?.avatar, name: s.partner?.name ?? 'Partner', size: 36),
-                        title: Text(s.partner?.name ?? 'Partner', style: Txt.body),
+                        leading: Avatar(url: s.partner?.avatar, name: s.partner?.name ?? tr('Partner'), size: 36),
+                        title: Text(s.partner?.name ?? tr('Partner'), style: Txt.body),
                         trailing: s.hasLiveQuote ? Text(money(s.quotation!.total), style: Txt.h3) : EnquiryStatusPill(s.status),
                       ),
                   ],
                   if (e.status.isActive) ...[
                     const SizedBox(height: 10),
-                    ActionRow(Icons.close_rounded, 'Cancel request', color: AppColors.danger, busy: _busy, onTap: () => _cancel(e)),
+                    ActionRow(Icons.close_rounded, tr('Cancel request'), color: AppColors.danger, busy: _busy, onTap: () => _cancel(e)),
                   ],
                 ],
               ),
@@ -310,7 +311,7 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
           if (e.hasLiveQuote)
             BottomBar(children: [
               GradientButton(
-                label: 'View quotation · ${money(e.quotation!.total)}',
+                label: tr('View quotation · {0}', [money(e.quotation!.total)]),
                 onTap: () => open(QuotationScreen(quotationId: e.quotation!.id)),
               ),
             ]),
@@ -320,29 +321,29 @@ class _EnquiryDetailScreenState extends State<EnquiryDetailScreen> {
   }
 
   String? _note(Enquiry e) {
-    final name = e.partner?.name ?? 'The partner';
+    final name = e.partner?.name ?? tr('The partner');
     return switch (e.status) {
       EnquiryStatus.open => e.quotation?.status == QuotationStatus.rejected
-          ? 'You asked $name for changes. They can send a new quotation.'
-          : 'Waiting for $name to send a quotation. We\'ll let you know when it arrives.',
-      EnquiryStatus.quoted => '$name sent a quotation. Accept it to book, or ask for changes.',
-      EnquiryStatus.booked => 'Booked and paid. Your chat with $name is open.',
-      EnquiryStatus.declined => e.declineReason == null ? '$name can\'t take this one.' : '$name can\'t take this one: ${e.declineReason}',
-      EnquiryStatus.cancelled => 'You cancelled this request.',
-      EnquiryStatus.closed => 'You booked another partner for this shoot.',
-      EnquiryStatus.expired => 'The first date passed without a booking.',
+          ? tr('You asked {0} for changes. They can send a new quotation.', [name])
+          : tr('Waiting for {0} to send a quotation. We\'ll let you know when it arrives.', [name]),
+      EnquiryStatus.quoted => tr('{0} sent a quotation. Accept it to book, or ask for changes.', [name]),
+      EnquiryStatus.booked => tr('Booked and paid. Your chat with {0} is open.', [name]),
+      EnquiryStatus.declined => e.declineReason == null ? tr('{0} can\'t take this one.', [name]) : tr('{0} can\'t take this one: {1}', [name, e.declineReason]),
+      EnquiryStatus.cancelled => tr('You cancelled this request.'),
+      EnquiryStatus.closed => tr('You booked another partner for this shoot.'),
+      EnquiryStatus.expired => tr('The first date passed without a booking.'),
     };
   }
 }
 
 List<(String, String)> _requestRows(Enquiry e) => [
-      if (e.shootType.isNotEmpty) ('Shoot', e.shootType),
-      (e.dates.length > 1 ? 'Dates' : 'Date', e.dates.map(dateLabel).join(', ')),
-      if (hoursLabel(e.startHour, e.hours) case final h?) ('Time', h),
-      if (e.location.isNotEmpty) ('Location', e.location),
-      if (e.area.isNotEmpty) ('Area', e.area),
-      if (e.guests != null) ('Guests', '${e.guests}'),
-      if (budgetLabel(e.budgetMin, e.budgetMax) case final b?) ('Budget', b),
+      if (e.shootType.isNotEmpty) (tr('Shoot'), tr(e.shootType)),
+      (e.dates.length > 1 ? tr('Dates') : tr('Date'), e.dates.map(dateLabel).join(', ')),
+      if (hoursLabel(e.startHour, e.hours) case final h?) (tr('Time'), h),
+      if (e.location.isNotEmpty) (tr('Location'), e.location),
+      if (e.area.isNotEmpty) (tr('Area'), e.area),
+      if (e.guests != null) (tr('Guests'), '${e.guests}'),
+      if (budgetLabel(e.budgetMin, e.budgetMax) case final b?) (tr('Budget'), b),
     ];
 
 /// Exposed for the partner screen, which shows the same request.
@@ -368,13 +369,13 @@ class _QuoteCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
-                [if (q.code.isNotEmpty) 'Quotation ${q.code}' else 'Quotation', if (q.revision > 1) 'v${q.revision}'].join(' · '),
+                [if (q.code.isNotEmpty) tr('Quotation {0}', [q.code]) else tr('Quotation'), if (q.revision > 1) 'v${q.revision}'].join(' · '),
                 style: Txt.h3,
               ),
               Text(
                 [
-                  if (q.advance > 0 && !compact) '${money(q.advance)} to book',
-                  if (q.validUntil != null && q.status == QuotationStatus.sent) 'valid till ${dateLabel(q.validUntil!)}',
+                  if (q.advance > 0 && !compact) tr('{0} to book', [money(q.advance)]),
+                  if (q.validUntil != null && q.status == QuotationStatus.sent) tr('valid till {0}', [dateLabel(q.validUntil!)]),
                 ].join(' · ').ifEmpty(q.status.label),
                 style: Txt.small,
               ),
@@ -426,7 +427,7 @@ class _CompareQuotesScreenState extends State<CompareQuotesScreen> {
   @override
   Widget build(BuildContext context) {
     final quotes = _quotes;
-    if (quotes == null) return LoadingScaffold(title: 'Compare quotes', error: _error, onRetry: _load);
+    if (quotes == null) return LoadingScaffold(title: tr('Compare quotes'), error: _error, onRetry: _load);
     final lowest = quotes.isEmpty ? 0 : quotes.map((q) => q.total).reduce((a, b) => a < b ? a : b);
     final best = quotes.where((q) => q.partner != null).fold<Quotation?>(null, (a, q) => a == null || q.partner!.rating > a.partner!.rating ? q : a);
 
@@ -434,7 +435,7 @@ class _CompareQuotesScreenState extends State<CompareQuotesScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const ScreenHeader('Compare quotes'),
+          ScreenHeader(tr('Compare quotes')),
           Expanded(
             child: RefreshIndicator(
               color: AppColors.text,
@@ -466,7 +467,7 @@ class _CompareQuotesScreenState extends State<CompareQuotesScreen> {
                   const SizedBox(height: 14),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text('The advance is paid on Art Crew to confirm the booking. The balance goes to the partner directly.', style: Txt.small),
+                    child: Text(tr('The advance is paid on Art Crew to confirm the booking. The balance goes to the partner directly.'), style: Txt.small),
                   ),
                 ],
               ),
@@ -500,35 +501,35 @@ class _CompareColumn extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Avatar(url: p?.avatar, name: p?.name ?? 'Partner', size: 36),
+          Avatar(url: p?.avatar, name: p?.name ?? tr('Partner'), size: 36),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text(p?.name ?? 'Partner', style: Txt.h3, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Flexible(child: Text(p?.name ?? tr('Partner'), style: Txt.h3, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 if (p?.verified ?? false) ...[const SizedBox(width: 3), Icon(Icons.verified_rounded, size: 14, color: AppColors.info)],
               ]),
-              Text(p == null || p.reviewCount == 0 ? 'New' : '★ ${p.rating.toStringAsFixed(1)} (${p.reviewCount})', style: Txt.small),
+              Text(p == null || p.reviewCount == 0 ? tr('New') : '★ ${p.rating.toStringAsFixed(1)} (${p.reviewCount})', style: Txt.small),
             ]),
           ),
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          if (cheapest) Pill('Lowest price', AppColors.success),
-          if (topRated) Pill('Top rated', AppColors.secondary),
+          if (cheapest) Pill(tr('Lowest price'), AppColors.success),
+          if (topRated) Pill(tr('Top rated'), AppColors.secondary),
         ]),
         if (q.title.isNotEmpty) ...[const SizedBox(height: 8), Text(q.title, style: Txt.small.copyWith(color: AppColors.text), maxLines: 2)],
         Divider(height: 20, color: AppColors.border),
-        row('Total', money(q.total), strong: true),
-        if (q.discount > 0) row('Discount', '− ${money(q.discount)}'),
-        row('Advance now', money(q.advance)),
-        row('Balance later', money(q.balance)),
-        row(q.dates.length > 1 ? 'Dates' : 'Date', q.dates.isEmpty ? '—' : q.dates.map(dateLabel).join('\n')),
+        row(tr('Total'), money(q.total), strong: true),
+        if (q.discount > 0) row(tr('Discount'), '− ${money(q.discount)}'),
+        row(tr('Advance now'), money(q.advance)),
+        row(tr('Balance later'), money(q.balance)),
+        row(q.dates.length > 1 ? tr('Dates') : tr('Date'), q.dates.isEmpty ? '—' : q.dates.map(dateLabel).join('\n')),
         if (q.isHourly)
-          if (hoursLabel(q.startHour, q.hours) case final h?) row('Time', h),
-        if (q.validUntil != null) row('Valid till', dateLabel(q.validUntil!)),
+          if (hoursLabel(q.startHour, q.hours) case final h?) row(tr('Time'), h),
+        if (q.validUntil != null) row(tr('Valid till'), dateLabel(q.validUntil!)),
         Divider(height: 20, color: AppColors.border),
-        Text('INCLUDED', style: Txt.tiny.copyWith(fontSize: 9.5)),
+        Text(tr('INCLUDED'), style: Txt.tiny.copyWith(fontSize: 9.5)),
         const SizedBox(height: 6),
         for (final i in q.items)
           Padding(
@@ -543,12 +544,12 @@ class _CompareColumn extends StatelessWidget {
         const SizedBox(height: 10),
         q.canAccept
             ? GradientButton(
-                label: 'View & book',
+                label: tr('View & book'),
                 height: 42,
                 onTap: () => Navigator.of(context).push(fadeRoute(QuotationScreen(quotationId: q.id))),
               )
             : OutlineBtn(
-                label: 'View',
+                label: tr('View'),
                 height: 42,
                 onTap: () => Navigator.of(context).push(fadeRoute(QuotationScreen(quotationId: q.id))),
               ),

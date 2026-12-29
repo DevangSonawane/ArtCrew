@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/gallery_api.dart';
@@ -53,13 +54,13 @@ class _ShareLinksScreenState extends State<ShareLinksScreen> {
   Future<void> _revoke(ShareLink l) async {
     final ok = await askReason(
       context,
-      title: 'Turn off this link?',
-      body: 'Anyone who has it will no longer see the gallery. This can\'t be undone.',
-      confirm: 'Turn off',
+      title: tr('Turn off this link?'),
+      body: tr('Anyone who has it will no longer see the gallery. This can\'t be undone.'),
+      confirm: tr('Turn off'),
       withReason: false,
     );
     if (ok == null || !mounted) return;
-    await runAction(context, () => GalleryApi.revokeShareLink(widget.galleryId, l.id), done: 'Link turned off');
+    await runAction(context, () => GalleryApi.revokeShareLink(widget.galleryId, l.id), done: tr('Link turned off'));
     if (mounted) await _load();
   }
 
@@ -70,7 +71,7 @@ class _ShareLinksScreenState extends State<ShareLinksScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          const GalleryHeader('Share with family'),
+          GalleryHeader(tr('Share with family')),
           Expanded(
             child: links == null
                 ? Center(child: _error == null ? const CenterSpinner() : ErrorRetry(message: _error!, onRetry: _load))
@@ -79,7 +80,7 @@ class _ShareLinksScreenState extends State<ShareLinksScreen> {
                     onRefresh: _load,
                     child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
                       if (links.isEmpty)
-                        const EmptyState(icon: Icons.ios_share_rounded, title: 'No links yet', subtitle: 'Family can open a link without an account.')
+                        EmptyState(icon: Icons.ios_share_rounded, title: tr('No links yet'), subtitle: tr('Family can open a link without an account.'))
                       else
                         for (final l in links)
                           Padding(
@@ -88,25 +89,25 @@ class _ShareLinksScreenState extends State<ShareLinksScreen> {
                               child: Row(children: [
                                 Expanded(
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text(l.label.isEmpty ? 'Family link' : l.label, style: Txt.h3),
+                                    Text(l.label.isEmpty ? tr('Family link') : l.label, style: Txt.h3),
                                     Text(
                                       [
-                                        l.revoked ? 'Turned off' : l.expired ? 'Expired' : l.expiresAt != null ? 'Until ${dayYear(l.expiresAt!)}' : 'Active',
+                                        l.revoked ? tr('Turned off') : l.expired ? tr('Expired') : l.expiresAt != null ? tr('Until {0}', [dayYear(l.expiresAt!)]) : tr('Active'),
                                         countLabel(l.views, 'view'),
-                                        if (l.allowDownload) 'downloads on',
+                                        if (l.allowDownload) tr('downloads on'),
                                       ].join(' · '),
                                       style: Txt.small,
                                     ),
                                   ]),
                                 ),
-                                if (l.active) TextButton(onPressed: () => _revoke(l), child: Text('Turn off', style: Txt.h3.copyWith(color: AppColors.danger))),
+                                if (l.active) TextButton(onPressed: () => _revoke(l), child: Text(tr('Turn off'), style: Txt.h3.copyWith(color: AppColors.danger))),
                               ]),
                             ),
                           ),
                     ]),
                   ),
           ),
-          BottomBar(child: GradientButton(label: 'New link', onTap: _create)),
+          BottomBar(child: GradientButton(label: tr('New link'), onTap: _create)),
         ]),
       ),
     );
@@ -150,28 +151,28 @@ class _CreateSheetState extends State<_CreateSheet> {
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: SheetContainer(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('New link', style: Txt.h1),
+            Text(tr('New link'), style: Txt.h1),
             const SizedBox(height: 14),
             TextField(
               controller: _label,
               maxLength: 60,
               style: Txt.body,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Name, e.g. Family WhatsApp', counterText: ''),
+              decoration: InputDecoration(hintText: tr('Name, e.g. Family WhatsApp'), counterText: ''),
             ),
             const SizedBox(height: 14),
-            Text('Works for', style: Txt.small),
+            Text(tr('Works for'), style: Txt.small),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final d in const [7, 30, 60, 90])
-                ChoiceChip(showCheckmark: false, label: Text('$d days'), selected: _days == d, onSelected: (_) => setState(() => _days = d)),
+                ChoiceChip(showCheckmark: false, label: Text(tr('{0} days', [d])), selected: _days == d, onSelected: (_) => setState(() => _days = d)),
             ]),
             if (widget.downloadsAllowed)
               Material(
                 type: MaterialType.transparency,
                 child: SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('Let them download', style: Txt.body),
+                  title: Text(tr('Let them download'), style: Txt.body),
                   value: _download,
                   activeTrackColor: AppColors.text,
                   onChanged: (v) => setState(() => _download = v),
@@ -179,7 +180,7 @@ class _CreateSheetState extends State<_CreateSheet> {
               ),
             if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: Txt.small.copyWith(color: AppColors.danger))),
             const SizedBox(height: 16),
-            GradientButton(label: 'Create link', loading: _busy, onTap: _save),
+            GradientButton(label: tr('Create link'), loading: _busy, onTap: _save),
           ]),
         ),
       );
@@ -195,15 +196,15 @@ class _LinkSheet extends StatelessWidget {
     final url = link.address ?? '';
     return SheetContainer(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Share it now', style: Txt.h1),
+        Text(tr('Share it now'), style: Txt.h1),
         const SizedBox(height: 4),
-        Text('For safety, this link is shown only once.', style: Txt.bodyMuted),
+        Text(tr('For safety, this link is shown only once.'), style: Txt.bodyMuted),
         const SizedBox(height: 14),
         Card2(color: AppColors.surface2, child: SelectableText(url, style: Txt.body)),
         const SizedBox(height: 16),
         Builder(
           builder: (c) => GradientButton(
-            label: 'Share',
+            label: tr('Share'),
             icon: Icons.ios_share_rounded,
             onTap: () {
               final box = c.findRenderObject() as RenderBox?;
@@ -229,7 +230,7 @@ class _CopyButtonState extends State<_CopyButton> {
   bool _done = false;
   @override
   Widget build(BuildContext context) => OutlineBtn(
-        label: _done ? 'Copied' : 'Copy link',
+        label: _done ? tr('Copied') : tr('Copy link'),
         icon: _done ? Icons.check_rounded : Icons.copy_rounded,
         onTap: () async {
           await Clipboard.setData(ClipboardData(text: widget.text));

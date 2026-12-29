@@ -12,6 +12,7 @@ import 'package:tangoproductions/core/theme.dart';
 import 'package:tangoproductions/data/api/api_client.dart';
 import 'package:tangoproductions/data/api/gallery_api.dart';
 import 'package:tangoproductions/data/downloads.dart';
+import 'package:tangoproductions/data/discovery.dart';
 import 'package:tangoproductions/data/gallery.dart';
 import 'package:tangoproductions/data/models.dart';
 import 'package:tangoproductions/data/transfers.dart';
@@ -416,7 +417,7 @@ void main() {
   });
 
   // Every screen in dark mode and with large text: overflow fails the test.
-  for (final (name, dark, text) in [('dark', true, 1.0), ('large text', false, 1.3)]) {
+  for (final (name, dark, text, lang) in [('dark', true, 1.0, AppLang.en), ('large text', false, 1.3, AppLang.en), ('Hindi', false, 1.0, AppLang.hi), ('Hindi, large text', true, 1.3, AppLang.hi)]) {
     testWidgets('no overflow: $name', (t) async {
       AppColors.dark = dark;
       api.album = FakeGalleryApi.albumJson();
@@ -436,7 +437,7 @@ void main() {
         (Role.vendor, const GalleryPicksScreen(galleryId: 'g1')),
         (Role.vendor, const AlbumScreen(albumId: 'a1')),
       ]) {
-        await show(t, KeyedSubtree(key: UniqueKey(), child: screen), role: role, text: text);
+        await show(t, KeyedSubtree(key: UniqueKey(), child: screen), role: role, text: text, state: _as(role)..lang = lang);
         expect(t.takeException(), isNull, reason: '$screen');
       }
       await close(t);

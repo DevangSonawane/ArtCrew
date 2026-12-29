@@ -9,6 +9,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -48,13 +49,13 @@ class _KycScreenState extends State<KycScreen> {
     try {
       await context.read<AppState>().loadKyc();
     } catch (e) {
-      if (mounted) setState(() => _error = e is ApiException ? e.userMessage : 'Couldn\'t load your verification.');
+      if (mounted) setState(() => _error = e is ApiException ? e.userMessage : tr('Couldn\'t load your verification.'));
     }
   }
 
   Future<void> _start() async {
     final done = await Navigator.of(context).push<bool>(fadeRoute(const KycFormScreen()));
-    if (done == true && mounted) showToast(context, 'Submitted for review');
+    if (done == true && mounted) showToast(context, tr('Submitted for review'));
   }
 
   @override
@@ -73,12 +74,12 @@ class _KycScreenState extends State<KycScreen> {
     } else if (_error != null && !state.kycLoaded) {
       body = Center(child: ErrorRetry(message: _error!, onRetry: _load));
     } else if (state.kycUnavailable) {
-      body = ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
+      body = ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
         SizedBox(height: 80),
         EmptyState(
           icon: Icons.schedule_rounded,
-          title: 'Verification isn\'t open yet',
-          subtitle: 'Please try again later.',
+          title: tr('Verification isn\'t open yet'),
+          subtitle: tr('Please try again later.'),
         ),
       ]);
     } else {
@@ -92,7 +93,7 @@ class _KycScreenState extends State<KycScreen> {
             Card2(
               color: AppColors.danger.withValues(alpha: 0.06),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('WHAT TO FIX', style: Txt.tiny.copyWith(color: AppColors.danger)),
+                Text(tr('WHAT TO FIX'), style: Txt.tiny.copyWith(color: AppColors.danger)),
                 const SizedBox(height: 6),
                 Text(kyc.rejectionReason!, style: Txt.body),
               ]),
@@ -100,13 +101,13 @@ class _KycScreenState extends State<KycScreen> {
           ],
           if (kyc.details != null) ...[
             const SizedBox(height: 20),
-            Text('Submitted details', style: Txt.h3),
+            Text(tr('Submitted details'), style: Txt.h3),
             const SizedBox(height: 8),
             KycDetailsCard(details: kyc.details!),
           ],
           if (kyc.documents.isNotEmpty) ...[
             const SizedBox(height: 20),
-            Text('Documents', style: Txt.h3),
+            Text(tr('Documents'), style: Txt.h3),
             const SizedBox(height: 8),
             Card2(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -120,12 +121,12 @@ class _KycScreenState extends State<KycScreen> {
           ],
           if (kyc.status == KycState.approved) ...[
             const SizedBox(height: 16),
-            Text('To change your details, such as a new bank account, contact Art Crew support.', style: Txt.small),
+            Text(tr('To change your details, such as a new bank account, contact Art Crew support.'), style: Txt.small),
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlineBtn(
-                label: 'Contact support',
+                label: tr('Contact support'),
                 icon: Icons.support_agent_rounded,
                 height: 38,
                 onTap: () => Navigator.of(context).push(
@@ -138,8 +139,8 @@ class _KycScreenState extends State<KycScreen> {
             const SizedBox(height: 16),
             Text(
               [
-                'Submitted ${dateLabel(kyc.submittedAt!)}',
-                if (kyc.reviewedAt != null) 'reviewed ${dateLabel(kyc.reviewedAt!)}',
+                tr('Submitted {0}', [dateLabel(kyc.submittedAt!)]),
+                if (kyc.reviewedAt != null) tr('reviewed {0}', [dateLabel(kyc.reviewedAt!)]),
               ].join(' · '),
               style: Txt.small,
             ),
@@ -157,7 +158,7 @@ class _KycScreenState extends State<KycScreen> {
             child: Row(children: [
               const BackBtn(),
               const SizedBox(width: 4),
-              Expanded(child: Text('Verification', style: Txt.h3)),
+              Expanded(child: Text(tr('Verification'), style: Txt.h3)),
             ]),
           ),
           Expanded(child: RefreshIndicator(color: AppColors.text, onRefresh: _load, child: body)),
@@ -165,7 +166,7 @@ class _KycScreenState extends State<KycScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: GradientButton(
-                label: kyc.status == KycState.rejected ? 'Submit again' : 'Verify your identity',
+                label: kyc.status == KycState.rejected ? tr('Submit again') : tr('Verify your identity'),
                 height: 52,
                 onTap: _start,
               ),
@@ -188,30 +189,30 @@ class _Hero extends StatelessWidget {
       KycState.notSubmitted => (
           Icons.verified_user_outlined,
           AppColors.accent,
-          'Verify your identity',
+          tr('Verify your identity'),
           isCreator
-              ? 'Get the verified badge and receive payouts. You\'ll need your Aadhaar, PAN and bank or UPI details.'
+              ? tr('Get the verified badge and receive payouts. You\'ll need your Aadhaar, PAN and bank or UPI details.')
               : live
-              ? 'Art Crew checks your ID and pays you to the account you add. You\'ll need your Aadhaar, PAN and bank or UPI details.'
-              : 'You go live once Art Crew approves it. You\'ll need your Aadhaar, PAN and bank or UPI details.',
+              ? tr('Art Crew checks your ID and pays you to the account you add. You\'ll need your Aadhaar, PAN and bank or UPI details.')
+              : tr('You go live once Art Crew approves it. You\'ll need your Aadhaar, PAN and bank or UPI details.'),
         ),
       KycState.pending => (
           Icons.hourglass_top_rounded,
           AppColors.info,
-          'Under review',
-          'Usually within 1–2 working days. We\'ll update this page once it\'s checked.',
+          tr('Under review'),
+          tr('Usually within 1–2 working days. We\'ll update this page once it\'s checked.'),
         ),
       KycState.approved => (
           Icons.verified_rounded,
           AppColors.info,
-          'You\'re verified',
-          'Clients see the verified badge on your profile.',
+          tr('You\'re verified'),
+          tr('Clients see the verified badge on your profile.'),
         ),
       KycState.rejected => (
           Icons.error_outline_rounded,
           AppColors.danger,
-          'Needs changes',
-          'Fix the issue below and submit again with fresh uploads.',
+          tr('Needs changes'),
+          tr('Fix the issue below and submit again with fresh uploads.'),
         ),
     };
     return Card2(
@@ -259,18 +260,18 @@ class KycDetailsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = details;
     final rows = <(String, String)>[
-      ('Legal name', d.legalName),
-      ('Aadhaar', d.aadhaar),
+      (tr('Legal name'), d.legalName),
+      (tr('Aadhaar'), d.aadhaar),
       ('PAN', d.pan),
       if ((d.gstin ?? '').isNotEmpty) ('GSTIN', d.gstin!),
       if (d.payoutMethod == PayoutMethod.bank) ...[
-        ('Payout', 'Bank account'),
-        ('Account name', d.bankAccountName ?? ''),
-        ('Account', d.bankAccount ?? ''),
+        (tr('Payout'), tr('Bank account')),
+        (tr('Account name'), d.bankAccountName ?? ''),
+        (tr('Account'), d.bankAccount ?? ''),
         ('IFSC', d.bankIfsc ?? ''),
       ] else ...[
-        ('Payout', 'UPI'),
-        ('UPI ID', d.upiId ?? ''),
+        (tr('Payout'), 'UPI'),
+        (tr('UPI ID'), d.upiId ?? ''),
       ],
     ];
     return Card2(
@@ -301,7 +302,7 @@ class KycInfoRow extends StatelessWidget {
               onLongPress: copyable && value.isNotEmpty
                   ? () {
                       Clipboard.setData(ClipboardData(text: value));
-                      showToast(context, '$label copied');
+                      showToast(context, tr('{0} copied', [label]));
                     }
                   : null,
               child: Text(value.isEmpty ? '—' : value, style: Txt.body.copyWith(fontWeight: FontWeight.w500)),
@@ -338,13 +339,13 @@ class KycStatusCard extends StatelessWidget {
     final isCreator = state.partnerType == VendorType.creator;
     final sub = switch (kyc.status) {
       KycState.notSubmitted => state.partnerStatus == PartnerStatus.live
-          ? 'Add your ID and payout details'
+          ? tr('Add your ID and payout details')
           : isCreator
-              ? 'Get the verified badge and payouts'
-              : 'Needed before you go live',
-      KycState.pending => 'Under review · usually 1–2 working days',
-      KycState.approved => 'Verified badge on your profile',
-      KycState.rejected => kyc.rejectionReason ?? 'Needs changes. Submit again.',
+              ? tr('Get the verified badge and payouts')
+              : tr('Needed before you go live'),
+      KycState.pending => tr('Under review · usually 1–2 working days'),
+      KycState.approved => tr('Verified badge on your profile'),
+      KycState.rejected => kyc.rejectionReason ?? tr('Needs changes. Submit again.'),
     };
     return Card2(
       onTap: () => Navigator.of(context).push(fadeRoute(const KycScreen())),
@@ -357,8 +358,8 @@ class KycStatusCard extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Verification & payouts', style: Txt.h3),
-            Text(state.kycUnavailable ? 'Opens soon' : sub, style: Txt.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(tr('Verification & payouts'), style: Txt.h3),
+            Text(state.kycUnavailable ? tr('Opens soon') : sub, style: Txt.small, maxLines: 2, overflow: TextOverflow.ellipsis),
           ]),
         ),
         const SizedBox(width: 8),
@@ -460,11 +461,11 @@ class _KycFormScreenState extends State<KycFormScreen> {
       !_anyUploading;
 
   String? _hint(_K s) {
-    if (_anyUploading) return 'Uploading…';
+    if (_anyUploading) return tr('Uploading…');
     return switch (s) {
-      _K.documents => 'Upload all three',
-      _K.gst => _hasGstin && validGstin(_gstin.text) ? 'Upload your GST certificate' : null,
-      _K.payout => _payout == PayoutMethod.bank && !_has(KycDocType.bankProof) ? 'Upload a cancelled cheque or bank statement' : null,
+      _K.documents => tr('Upload all three'),
+      _K.gst => _hasGstin && validGstin(_gstin.text) ? tr('Upload your GST certificate') : null,
+      _K.payout => _payout == PayoutMethod.bank && !_has(KycDocType.bankProof) ? tr('Upload a cancelled cheque or bank statement') : null,
       _ => null,
     };
   }
@@ -487,12 +488,12 @@ class _KycFormScreenState extends State<KycFormScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(type.label, style: Txt.h2),
             const SizedBox(height: 4),
-            Text('PDF, JPEG, PNG, WebP or HEIC, up to 10 MB.', style: Txt.small),
+            Text(tr('PDF, JPEG, PNG, WebP or HEIC, up to 10 MB.'), style: Txt.small),
             const SizedBox(height: 8),
-            for (final (key, icon, label) in const [
-              ('camera', Icons.photo_camera_outlined, 'Take a photo'),
-              ('gallery', Icons.photo_library_outlined, 'Choose a photo'),
-              ('file', Icons.picture_as_pdf_outlined, 'Choose a PDF or file'),
+            for (final (key, icon, label) in [
+              ('camera', Icons.photo_camera_outlined, tr('Take a photo')),
+              ('gallery', Icons.photo_library_outlined, tr('Choose a photo')),
+              ('file', Icons.picture_as_pdf_outlined, tr('Choose a PDF or file')),
             ])
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -517,7 +518,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
         if (f == null) return;
         final len = f.lengthSync() ?? await f.length();
         if (len != null && len > kycMaxBytes) {
-          if (mounted) showToast(context, 'That file is over 10 MB. Pick a smaller one.', icon: Icons.error_outline_rounded);
+          if (mounted) showToast(context, tr('That file is over 10 MB. Pick a smaller one.'), icon: Icons.error_outline_rounded);
           return;
         }
         bytes = await f.readAsBytes();
@@ -533,7 +534,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
         name = x.name;
       }
     } catch (e) {
-      if (mounted) showToast(context, 'Couldn\'t open that file.', icon: Icons.error_outline_rounded);
+      if (mounted) showToast(context, tr('Couldn\'t open that file.'), icon: Icons.error_outline_rounded);
       return;
     }
     if (!mounted) return;
@@ -553,14 +554,14 @@ class _KycFormScreenState extends State<KycFormScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       final msg = switch (e.code) {
-        'FILE_TOO_LARGE' => 'Over 10 MB. Pick a smaller file.',
-        'INVALID_IMAGE' => 'Not a PDF or photo we can read. Try another file.',
+        'FILE_TOO_LARGE' => tr('Over 10 MB. Pick a smaller file.'),
+        'INVALID_IMAGE' => tr('Not a PDF or photo we can read. Try another file.'),
         _ => e.userMessage,
       };
       setState(() => _docs[type] = _Doc(name: name, error: msg));
       if (e.code == 'PARTNER_SUSPENDED' || e.code == 'FORBIDDEN' || e.code == 'PARTNER_NOT_FOUND') showError(context, e);
     } catch (e) {
-      if (mounted) setState(() => _docs[type] = _Doc(name: name, error: 'Upload failed. Try again.'));
+      if (mounted) setState(() => _docs[type] = _Doc(name: name, error: tr('Upload failed. Try again.')));
     }
   }
 
@@ -604,7 +605,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
           if (!mounted) return;
           showToast(
             context,
-            e.code == 'KYC_PENDING' ? 'Your details are already under review.' : 'You\'re already verified. Contact support to change details.',
+            e.code == 'KYC_PENDING' ? tr('Your details are already under review.') : tr('You\'re already verified. Contact support to change details.'),
             icon: Icons.info_outline_rounded,
           );
           Navigator.pop(context, false);
@@ -612,7 +613,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
           // Keys from an earlier submission can't be sent again.
           setState(() => _docs.clear());
           _go(_steps.indexOf(_K.documents));
-          showToast(context, 'Please upload your documents again.', icon: Icons.upload_file_rounded);
+          showToast(context, tr('Please upload your documents again.'), icon: Icons.upload_file_rounded);
         case 'INVALID_DOCUMENTS' || 'VALIDATION_ERROR':
           final errs = {for (final f in e.errors) f.field: f.message};
           // The number passed the official checksum here, so it isn't a typo.
@@ -622,7 +623,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
               final said = errs['aadhaar_number']!.replaceAll(RegExp(r'\d{4,}'), '…');
               debugPrint('[kyc] Aadhaar: app sent $sent digits, checksum passes here. Server said: $said');
             }
-            errs['aadhaar_number'] = 'This number looks right, but we couldn\'t verify it. Please try again later or contact support.';
+            errs['aadhaar_number'] = tr('This number looks right, but we couldn\'t verify it. Please try again later or contact support.');
           }
           setState(() {
             _errors = errs;
@@ -635,7 +636,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
           if (first.isNotEmpty) _go(_steps.indexOf(first.first));
           showToast(context, errs.isEmpty ? e.userMessage : errs.values.first, icon: Icons.error_outline_rounded);
         case 'KYC_NOT_CONFIGURED':
-          showToast(context, 'Verification isn\'t open yet. Please try again later.', icon: Icons.schedule_rounded);
+          showToast(context, tr('Verification isn\'t open yet. Please try again later.'), icon: Icons.schedule_rounded);
         default:
           showError(context, e);
       }
@@ -677,7 +678,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                   child: Row(children: [
                     RoundBack(onTap: () => _index == 0 ? Navigator.pop(context) : _go(_index - 1)),
                     const SizedBox(width: 12),
-                    Expanded(child: Text('Verification  ·  ${_index + 1} of ${_steps.length}', style: Txt.small)),
+                    Expanded(child: Text(tr('Verification  ·  {0} of {1}', [_index + 1, _steps.length]), style: Txt.small)),
                   ]),
                 ),
                 Padding(
@@ -711,7 +712,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (hint != null) ...[Text(hint, style: Txt.small), const SizedBox(height: 8)],
                     GradientButton(
-                      label: last ? 'Submit for review' : 'Continue',
+                      label: last ? tr('Submit for review') : tr('Continue'),
                       height: 52,
                       loading: _submitting,
                       onTap: ok && !_submitting ? () => last ? _submit() : _go(_index + 1) : null,
@@ -779,15 +780,15 @@ class _KycFormScreenState extends State<KycFormScreen> {
   List<Widget> _identity() {
     final aadhaarError = _errors['aadhaar_number'];
     return [
-        _heading('Verify your identity', 'Enter the details exactly as they appear on your PAN card.'),
-        const FieldLabel('Legal name'),
+        _heading(tr('Verify your identity'), tr('Enter the details exactly as they appear on your PAN card.')),
+        FieldLabel(tr('Legal name')),
         _field(_legalName, 'legal_name',
-            hint: 'Name as printed on your PAN',
+            hint: tr('Name as printed on your PAN'),
             icon: Icons.person_outline_rounded,
             caps: TextCapitalization.words,
             formatters: [LengthLimitingTextInputFormatter(120)],
             error: _errors['legal_name']),
-        const FieldLabel('Aadhaar number'),
+        FieldLabel(tr('Aadhaar number')),
         _field(_aadhaar, 'aadhaar_number',
             hint: '2345 6789 0124',
             icon: Icons.badge_outlined,
@@ -796,7 +797,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
             error: aadhaarError),
         if (aadhaarError == null) Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text('We keep only the last 4 digits.', style: Txt.small),
+          child: Text(tr('We keep only the last 4 digits.'), style: Txt.small),
         ),
         const FieldLabel('PAN'),
         _field(_pan, 'pan',
@@ -804,29 +805,29 @@ class _KycFormScreenState extends State<KycFormScreen> {
             icon: Icons.credit_card_outlined,
             caps: TextCapitalization.characters,
             formatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')), LengthLimitingTextInputFormatter(10), _UpperCase()],
-            error: _err('pan', _pan, validPan, 'Enter a valid PAN, e.g. ABCPS1234F.', judgeAt: 10)),
+            error: _err('pan', _pan, validPan, tr('Enter a valid PAN, e.g. ABCPS1234F.'), judgeAt: 10)),
       ];
   }
 
   List<Widget> _documents() => [
-        _heading('Upload your ID', 'Upload the masked Aadhaar (first 8 digits hidden). Download it from the UIDAI website or the mAadhaar app.'),
+        _heading(tr('Upload your ID'), tr('Upload the masked Aadhaar (first 8 digits hidden). Download it from the UIDAI website or the mAadhaar app.')),
         const SizedBox(height: 8),
         for (final t in const [KycDocType.aadhaarFront, KycDocType.aadhaarBack, KycDocType.pan]) ...[
           _slot(t),
           const SizedBox(height: 10),
         ],
-        Text('Files stay private. Only the Art Crew review team can open them.', style: Txt.small),
+        Text(tr('Files stay private. Only the Art Crew review team can open them.'), style: Txt.small),
       ];
 
   List<Widget> _gst() => [
-        _heading('GST details', 'Optional. Add your GSTIN if your business is registered.'),
-        const FieldLabel('GSTIN', trailing: 'Optional'),
+        _heading(tr('GST details'), tr('Optional. Add your GSTIN if your business is registered.')),
+        FieldLabel('GSTIN', trailing: tr('Optional')),
         _field(_gstin, 'gstin',
             hint: '03ABCPS1234F1Z5',
             icon: Icons.receipt_long_outlined,
             caps: TextCapitalization.characters,
             formatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')), LengthLimitingTextInputFormatter(15), _UpperCase()],
-            error: _err('gstin', _gstin, validGstin, 'Enter a valid 15-character GSTIN.', judgeAt: 15)),
+            error: _err('gstin', _gstin, validGstin, tr('Enter a valid 15-character GSTIN.'), judgeAt: 15)),
         if (_hasGstin) ...[
           const SizedBox(height: 16),
           _slot(KycDocType.gstCertificate),
@@ -834,40 +835,40 @@ class _KycFormScreenState extends State<KycFormScreen> {
       ];
 
   List<Widget> _payoutStep() => [
-        _heading('Where should we pay you?', 'Booking payouts go here.'),
+        _heading(tr('Where should we pay you?'), tr('Booking payouts go here.')),
         const SizedBox(height: 8),
         SegmentedToggle(
-          options: const ['Bank account', 'UPI'],
+          options: [tr('Bank account'), 'UPI'],
           index: _payout == PayoutMethod.bank ? 0 : 1,
           onChanged: (i) => setState(() => _payout = i == 0 ? PayoutMethod.bank : PayoutMethod.upi),
         ),
         if (_payout == PayoutMethod.bank) ...[
-          const FieldLabel('Account holder name'),
+          FieldLabel(tr('Account holder name')),
           _field(_accountName, 'bank_account_name',
-              hint: 'As on your bank account', icon: Icons.person_outline_rounded, caps: TextCapitalization.words, error: _errors['bank_account_name']),
-          const FieldLabel('Account number'),
+              hint: tr('As on your bank account'), icon: Icons.person_outline_rounded, caps: TextCapitalization.words, error: _errors['bank_account_name']),
+          FieldLabel(tr('Account number')),
           _field(_account, 'bank_account_number',
-              hint: '9–18 digits',
+              hint: tr('9–18 digits'),
               icon: Icons.account_balance_outlined,
               keyboard: TextInputType.number,
               formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(18)],
-              error: _err('bank_account_number', _account, validAccountNumber, 'Enter 9–18 digits.', judgeAt: 9)),
+              error: _err('bank_account_number', _account, validAccountNumber, tr('Enter 9–18 digits.'), judgeAt: 9)),
           const FieldLabel('IFSC'),
           _field(_ifsc, 'bank_ifsc',
               hint: 'HDFC0001234',
               icon: Icons.tag_rounded,
               caps: TextCapitalization.characters,
               formatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')), LengthLimitingTextInputFormatter(11), _UpperCase()],
-              error: _err('bank_ifsc', _ifsc, validIfsc, 'Enter a valid IFSC, e.g. HDFC0001234.', judgeAt: 11)),
+              error: _err('bank_ifsc', _ifsc, validIfsc, tr('Enter a valid IFSC, e.g. HDFC0001234.'), judgeAt: 11)),
           const SizedBox(height: 16),
           _slot(KycDocType.bankProof),
         ] else ...[
-          const FieldLabel('UPI ID'),
+          FieldLabel(tr('UPI ID')),
           _field(_upi, 'upi_id',
               hint: 'name@okhdfcbank',
               icon: Icons.alternate_email_rounded,
               keyboard: TextInputType.emailAddress,
-              error: _errors['upi_id'] ?? (_upi.text.contains('@') ? _err('upi_id', _upi, validUpi, 'Enter a valid UPI ID, e.g. name@okhdfcbank.') : null)),
+              error: _errors['upi_id'] ?? (_upi.text.contains('@') ? _err('upi_id', _upi, validUpi, tr('Enter a valid UPI ID, e.g. name@okhdfcbank.')) : null)),
         ],
       ];
 
@@ -883,16 +884,16 @@ class _KycFormScreenState extends State<KycFormScreen> {
         );
     final docs = requiredKycDocs(hasGstin: _hasGstin, payout: _payout);
     return [
-      _heading('Check and submit', 'Tap a row to change it. You can\'t edit these while they\'re under review.'),
+      _heading(tr('Check and submit'), tr('Tap a row to change it. You can\'t edit these while they\'re under review.')),
       const SizedBox(height: 8),
       Card2(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Material(
           type: MaterialType.transparency,
           child: Column(children: [
-            row('Legal name', _legalName.text.trim(), _K.identity),
+            row(tr('Legal name'), _legalName.text.trim(), _K.identity),
             Divider(height: 1, color: AppColors.border),
-            row('Aadhaar', 'XXXX XXXX ${tail(aadhaarDigits, 4)}', _K.identity),
+            row(tr('Aadhaar'), tr('XXXX XXXX {0}', [tail(aadhaarDigits, 4)]), _K.identity),
             Divider(height: 1, color: AppColors.border),
             row('PAN', _pan.text.trim().toUpperCase(), _K.identity),
             if (_hasGstin) ...[
@@ -901,13 +902,13 @@ class _KycFormScreenState extends State<KycFormScreen> {
             ],
             Divider(height: 1, color: AppColors.border),
             if (_payout == PayoutMethod.bank) ...[
-              row('Account name', _accountName.text.trim(), _K.payout),
+              row(tr('Account name'), _accountName.text.trim(), _K.payout),
               Divider(height: 1, color: AppColors.border),
-              row('Account', 'XXXXXXXX${tail(_account.text, 4)}', _K.payout),
+              row(tr('Account'), tr('XXXXXXXX{0}', [tail(_account.text, 4)]), _K.payout),
               Divider(height: 1, color: AppColors.border),
               row('IFSC', _ifsc.text.trim().toUpperCase(), _K.payout),
             ] else
-              row('UPI ID', _upi.text.trim(), _K.payout),
+              row(tr('UPI ID'), _upi.text.trim(), _K.payout),
           ]),
         ),
       ),
@@ -952,14 +953,14 @@ class _KycFormScreenState extends State<KycFormScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t.label, style: Txt.h3),
             Text(
-              error ?? (d == null ? 'Tap to upload' : d.uploading ? 'Uploading…' : d.name),
+              error ?? (d == null ? tr('Tap to upload') : d.uploading ? tr('Uploading…') : d.name),
               style: Txt.small.copyWith(color: error != null ? AppColors.danger : null),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ]),
         ),
-        if (done || error != null) Text(done ? 'Replace' : 'Retry', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+        if (done || error != null) Text(done ? tr('Replace') : tr('Retry'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
       ]),
     );
   }
@@ -985,14 +986,14 @@ class _DoneOverlay extends StatelessWidget {
                 child: Icon(Icons.hourglass_top_rounded, color: AppColors.onPrimary, size: 38),
               ).animate().scale(begin: const Offset(0.5, 0.5), end: const Offset(1, 1), duration: 600.ms, curve: Curves.elasticOut),
               const SizedBox(height: 20),
-              Text('Submitted for review', style: Txt.h1, textAlign: TextAlign.center),
+              Text(tr('Submitted for review'), style: Txt.h1, textAlign: TextAlign.center),
               const SizedBox(height: 6),
               Text(
                 isCreator
-                    ? 'Usually within 1–2 working days. You\'ll get the verified badge once it\'s approved.'
+                    ? tr('Usually within 1–2 working days. You\'ll get the verified badge once it\'s approved.')
                     : context.watch<AppState>().partnerStatus == PartnerStatus.live
-                    ? 'Usually within 1–2 working days.'
-                    : 'Usually within 1–2 working days. You go live once it\'s approved.',
+                    ? tr('Usually within 1–2 working days.')
+                    : tr('Usually within 1–2 working days. You go live once it\'s approved.'),
                 style: Txt.bodyMuted,
                 textAlign: TextAlign.center,
               ),

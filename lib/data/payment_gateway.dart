@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../core/l10n.dart';
 import 'api/art_crew_api.dart';
 import 'models.dart';
 
@@ -49,7 +50,7 @@ class PaymentGateway {
 
   /// Opens the checkout. [timeout] closes it when the hold runs out.
   Future<CheckoutResult> open(PaymentOrder o, {Duration? timeout}) {
-    if (!supported) return Future.value(const CheckoutFailed('Payments work in the Art Crew phone app.'));
+    if (!supported) return Future.value(CheckoutFailed(tr('Payments work in the Art Crew phone app.')));
     attach();
     final waiting = _waiting = Completer<CheckoutResult>();
     _orderId = o.orderId;
@@ -88,8 +89,8 @@ class PaymentGateway {
             ? const CheckoutCancelled()
             : CheckoutFailed(
                 r.code == Razorpay.NETWORK_ERROR
-                    ? 'No connection. Please check it and try again.'
-                    : 'The payment didn\'t go through. Please try again.',
+                    ? tr('No connection. Please check it and try again.')
+                    : tr('The payment didn\'t go through. Please try again.'),
               ),
       );
 }

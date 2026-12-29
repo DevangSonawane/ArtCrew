@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -31,7 +32,7 @@ Future<String?> askReason(
         body: body,
         confirm: confirm,
         withReason: withReason,
-        hint: hint,
+        hint: tr(hint),
         requireReason: requireReason,
         maxLength: maxLength,
       ),
@@ -92,7 +93,7 @@ class _ReasonSheetState extends State<_ReasonSheet> {
               onTap: widget.requireReason && _reason.text.trim().length < 3 ? null : () => Navigator.pop(context, _reason.text.trim()),
             ),
             const SizedBox(height: 10),
-            OutlineBtn(label: 'Go back', onTap: () => Navigator.pop(context)),
+            OutlineBtn(label: tr('Go back'), onTap: () => Navigator.pop(context)),
           ]),
         ),
       );
@@ -145,12 +146,12 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: SheetContainer(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('How was ${widget.b.partnerName}?', style: Txt.h1),
+            Text(tr('How was {0}?', [widget.b.partnerName]), style: Txt.h1),
             const SizedBox(height: 12),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (var i = 1; i <= 5; i++)
                 IconButton(
-                  tooltip: '$i star${i == 1 ? '' : 's'}',
+                  tooltip: tr('{0} star{1}', [i, i == 1 ? '' : 's']),
                   onPressed: () => setState(() => _stars = i),
                   icon: Icon(
                     i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
@@ -166,14 +167,14 @@ class _ReviewSheetState extends State<_ReviewSheet> {
               maxLength: 1000,
               style: Txt.body,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'What stood out? (optional)', counterText: ''),
+              decoration: InputDecoration(hintText: tr('What stood out? (optional)'), counterText: ''),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: Txt.small.copyWith(color: AppColors.danger)),
             ],
             const SizedBox(height: 16),
-            GradientButton(label: 'Post review', loading: _busy, onTap: _stars == 0 ? null : _send),
+            GradientButton(label: tr('Post review'), loading: _busy, onTap: _stars == 0 ? null : _send),
           ]),
         ),
       );
@@ -274,9 +275,9 @@ class _RescheduleSheetState extends State<_RescheduleSheet> {
     return SingleChildScrollView(
       child: SheetContainer(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Move your booking', style: Txt.h1),
+          Text(tr('Move your booking'), style: Txt.h1),
           const SizedBox(height: 4),
-          Text(n == 1 ? 'Same price and length. Pick a new date.' : 'Same price and length. Pick $n dates (${_dates.length} of $n).', style: Txt.bodyMuted),
+          Text(n == 1 ? tr('Same price and length. Pick a new date.') : tr('Same price and length. Pick {0} dates ({1} of {2}).', [n, _dates.length, n]), style: Txt.bodyMuted),
           const SizedBox(height: 14),
           BookingCalendar(
             availability: _availability,
@@ -290,7 +291,7 @@ class _RescheduleSheetState extends State<_RescheduleSheet> {
           ),
           if (b.isHourly && studio != null && _dates.isNotEmpty) ...[
             const SizedBox(height: 18),
-            Text('Start time', style: Txt.h3),
+            Text(tr('Start time'), style: Txt.h3),
             const SizedBox(height: 10),
             HourGrid(
               open: studio.openHour,
@@ -306,11 +307,11 @@ class _RescheduleSheetState extends State<_RescheduleSheet> {
             Text(_error!, style: Txt.small.copyWith(color: AppColors.danger)),
             if (b.isHourly && studio == null) ...[
               const SizedBox(height: 8),
-              OutlineBtn(label: 'Try again', onTap: () => _loadStudio(context.read<AppState>())),
+              OutlineBtn(label: tr('Try again'), onTap: () => _loadStudio(context.read<AppState>())),
             ],
           ],
           const SizedBox(height: 18),
-          GradientButton(label: 'Move booking', loading: _busy, onTap: _ready || _busy ? _save : null),
+          GradientButton(label: tr('Move booking'), loading: _busy, onTap: _ready || _busy ? _save : null),
         ]),
       ),
     );

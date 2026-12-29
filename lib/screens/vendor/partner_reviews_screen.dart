@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/art_crew_api.dart';
@@ -120,7 +121,7 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
       final updated = isEdit ? await ArtCrewApi.editReviewReply(r.id, text) : await ArtCrewApi.replyReview(r.id, text);
       if (!mounted) return;
       _applyUpdated(r, updated, wasDelete: false);
-      showToast(context, isEdit ? 'Reply updated' : 'Reply posted');
+      showToast(context, isEdit ? tr('Reply updated') : tr('Reply posted'));
     } on ApiException catch (e) {
       if (mounted) showError(context, e);
     }
@@ -131,11 +132,11 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Delete reply?', style: Txt.h2),
-        content: Text('You can write a new reply afterwards.', style: Txt.bodyMuted),
+        title: Text(tr('Delete reply?'), style: Txt.h2),
+        content: Text(tr('You can write a new reply afterwards.'), style: Txt.bodyMuted),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: Txt.body)),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete', style: Txt.h3.copyWith(color: AppColors.danger))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'), style: Txt.body)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'), style: Txt.h3.copyWith(color: AppColors.danger))),
         ],
       ),
     );
@@ -144,7 +145,7 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
       final updated = await ArtCrewApi.deleteReviewReply(r.id);
       if (!mounted) return;
       _applyUpdated(r, updated, wasDelete: true);
-      showToast(context, 'Reply deleted');
+      showToast(context, tr('Reply deleted'));
     } on ApiException catch (e) {
       if (mounted) showError(context, e);
     }
@@ -187,12 +188,12 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
               children: [
                 const Align(alignment: Alignment.centerLeft, child: BackBtn()),
                 const SizedBox(height: 12),
-                Text('Reviews', style: Txt.display),
+                Text(tr('Reviews'), style: Txt.display),
                 const SizedBox(height: 4),
-                Text('Reply to clients, edit within 7 days, or report an unfair review.', style: Txt.small),
+                Text(tr('Reply to clients, edit within 7 days, or report an unfair review.'), style: Txt.small),
                 const SizedBox(height: 16),
                 SegmentedToggle(
-                  options: const ['Needs reply', 'All', 'Replied'],
+                  options: [tr('Needs reply'), tr('All'), tr('Replied')],
                   index: _tab,
                   onChanged: (i) {
                     setState(() => _tab = i);
@@ -208,10 +209,10 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
                 else if (_reviews.isEmpty)
                   EmptyState(
                     icon: Icons.rate_review_outlined,
-                    title: _tab == 0 ? 'All caught up' : 'No reviews yet',
+                    title: _tab == 0 ? tr('All caught up') : tr('No reviews yet'),
                     subtitle: _tab == 0
-                        ? 'Every client review has a response.'
-                        : 'Reviews appear after clients complete their shoots.',
+                        ? tr('Every client review has a response.')
+                        : tr('Reviews appear after clients complete their shoots.'),
                   )
                 else ...[
                   for (final r in _reviews)
@@ -224,7 +225,7 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
                           children: [
                             if (r.reply == null)
                               OutlineBtn(
-                                label: 'Reply',
+                                label: tr('Reply'),
                                 icon: Icons.reply_rounded,
                                 height: 36,
                                 onTap: () => _replyOrEdit(r),
@@ -232,7 +233,7 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
                             else ...[
                               if (r.canEditReply) ...[
                                 OutlineBtn(
-                                  label: 'Edit reply',
+                                  label: tr('Edit reply'),
                                   icon: Icons.edit_outlined,
                                   height: 36,
                                   onTap: () => _replyOrEdit(r),
@@ -240,7 +241,7 @@ class _PartnerReviewsScreenState extends State<PartnerReviewsScreen> {
                                 const SizedBox(width: 8),
                               ],
                               OutlineBtn(
-                                label: 'Delete reply',
+                                label: tr('Delete reply'),
                                 icon: Icons.delete_outline_rounded,
                                 color: AppColors.danger,
                                 height: 36,
@@ -297,9 +298,9 @@ class _ReplySheetState extends State<_ReplySheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.isEdit ? 'Edit reply' : 'Reply to review', style: Txt.h1),
+            Text(widget.isEdit ? tr('Edit reply') : tr('Reply to review'), style: Txt.h1),
             const SizedBox(height: 4),
-            Text('Shown publicly under the review. Contact details are hidden.', style: Txt.bodyMuted),
+            Text(tr('Shown publicly under the review. Contact details are hidden.'), style: Txt.bodyMuted),
             const SizedBox(height: 12),
             TextField(
               controller: _ctrl,
@@ -310,14 +311,14 @@ class _ReplySheetState extends State<_ReplySheet> {
               onChanged: (_) => setState(() {}),
               style: Txt.body,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'Write a thoughtful response (2–1000 characters)…',
+              decoration: InputDecoration(
+                hintText: tr('Write a thoughtful response (2–1000 characters)…'),
                 counterText: '',
               ),
             ),
             const SizedBox(height: 14),
             GradientButton(
-              label: widget.isEdit ? 'Save reply' : 'Post reply',
+              label: widget.isEdit ? tr('Save reply') : tr('Post reply'),
               onTap: ok ? () => Navigator.pop(context, _ctrl.text.trim()) : null,
             ),
           ],

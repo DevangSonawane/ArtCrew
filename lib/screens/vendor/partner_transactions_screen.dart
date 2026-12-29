@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -155,7 +156,7 @@ class _PartnerTransactionsScreenState extends State<PartnerTransactionsScreen> {
                     const BackBtn(),
                     const Spacer(),
                     IconButton(
-                      tooltip: 'Filter by shoot dates',
+                      tooltip: tr('Filter by shoot dates'),
                       icon: Icon(
                         _from != null ? Icons.date_range_rounded : Icons.date_range_outlined,
                         color: _from != null ? AppColors.accent : AppColors.text,
@@ -171,17 +172,17 @@ class _PartnerTransactionsScreenState extends State<PartnerTransactionsScreen> {
                           });
                           _reload();
                         },
-                        child: Text('Clear dates', style: Txt.small.copyWith(color: AppColors.accent)),
+                        child: Text(tr('Clear dates'), style: Txt.small.copyWith(color: AppColors.accent)),
                       ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text('Transactions', style: Txt.display),
+                Text(tr('Transactions'), style: Txt.display),
                 const SizedBox(height: 4),
-                Text('Money per booking, latest shoot first. Tap a row for the full breakdown.', style: Txt.small),
+                Text(tr('Money per booking, latest shoot first. Tap a row for the full breakdown.'), style: Txt.small),
                 const SizedBox(height: 16),
                 SegmentedToggle(
-                  options: [for (final t in _tabs) t.$2],
+                  options: [for (final t in _tabs) tr(t.$2)],
                   index: _tabIndex,
                   onChanged: (i) {
                     setState(() => _status = _tabs[i].$1);
@@ -190,7 +191,7 @@ class _PartnerTransactionsScreenState extends State<PartnerTransactionsScreen> {
                 ),
                 if (_from != null && _to != null) ...[
                   const SizedBox(height: 8),
-                  Text('Shoots ${istDateLabel(_from!)} – ${istDateLabel(_to!)}', style: Txt.small),
+                  Text(tr('Shoots {0} – {1}', [istDateLabel(_from!), istDateLabel(_to!)]), style: Txt.small),
                 ],
                 const SizedBox(height: 14),
                 if (_loading && _items.isEmpty)
@@ -201,10 +202,10 @@ class _PartnerTransactionsScreenState extends State<PartnerTransactionsScreen> {
                 else if (_items.isEmpty)
                   EmptyState(
                     icon: Icons.receipt_long_outlined,
-                    title: 'No transactions',
+                    title: tr('No transactions'),
                     subtitle: _status == null
-                        ? 'Paid bookings show up here with what Art Crew owes you and what the client pays directly.'
-                        : 'Nothing under "${_tabs[_tabIndex].$2}" right now.',
+                        ? tr('Paid bookings show up here with what Art Crew owes you and what the client pays directly.')
+                        : tr('Nothing under "{0}" right now.', [tr(_tabs[_tabIndex].$2)]),
                   )
                 else ...[
                   for (final t in _items)
@@ -281,7 +282,7 @@ class _TransactionCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${money(t.netPayable)} from Art Crew + ${money(t.balance)} from client',
+            tr('{0} from Art Crew + {1} from client', [money(t.netPayable), money(t.balance)]),
             style: Txt.small,
           ),
           const SizedBox(height: 8),
@@ -325,14 +326,14 @@ class _TransactionCard extends StatelessWidget {
             const SizedBox(height: 12),
             Divider(height: 1, color: AppColors.border),
             const SizedBox(height: 10),
-            _Line('Booking value', money(t.total)),
-            _Line('Advance (online)', money(t.advance)),
-            if (t.refundAmount > 0) _Line('Refunds to client', '−${money(t.refundAmount)}'),
-            _Line('Art Crew commission (${t.commissionPercent}%)', '−${money(t.commission)}'),
-            _Line('Art Crew pays you', money(t.netPayable), bold: true),
-            _Line('Collect from client directly', money(t.balance)),
+            _Line(tr('Booking value'), money(t.total)),
+            _Line(tr('Advance (online)'), money(t.advance)),
+            if (t.refundAmount > 0) _Line(tr('Refunds to client'), '−${money(t.refundAmount)}'),
+            _Line(tr('Art Crew commission ({0}%)', [t.commissionPercent]), '−${money(t.commission)}'),
+            _Line(tr('Art Crew pays you'), money(t.netPayable), bold: true),
+            _Line(tr('Collect from client directly'), money(t.balance)),
             Divider(height: 14, color: AppColors.border),
-            _Line('Your total', money(t.yourTotal), bold: true),
+            _Line(tr('Your total'), money(t.yourTotal), bold: true),
             if (t.payout != null) ...[
               const SizedBox(height: 6),
               Row(
@@ -349,11 +350,11 @@ class _TransactionCard extends StatelessWidget {
                   ),
                   if (t.payout!.reference != null)
                     IconButton(
-                      tooltip: 'Copy UTR',
+                      tooltip: tr('Copy UTR'),
                       icon: Icon(Icons.copy_rounded, size: 16, color: AppColors.muted),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: t.payout!.reference!));
-                        showToast(context, 'UTR copied');
+                        showToast(context, tr('UTR copied'));
                       },
                     ),
                 ],
@@ -364,7 +365,7 @@ class _TransactionCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlineBtn(
-                    label: 'View booking',
+                    label: tr('View booking'),
                     height: 38,
                     onTap: onOpenBooking,
                   ),
@@ -373,7 +374,7 @@ class _TransactionCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlineBtn(
-                      label: 'Payout detail',
+                      label: tr('Payout detail'),
                       height: 38,
                       onTap: onOpenPayout,
                     ),

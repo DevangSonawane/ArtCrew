@@ -1,6 +1,7 @@
 // Phase 5: notifications, chat and masked calls (PHASE5_API.md).
 // Models and their JSON readers live together here, like kyc.dart.
 
+import '../core/l10n.dart';
 import 'models.dart';
 
 // ───────────────────────── small readers ─────────────────────────
@@ -128,7 +129,7 @@ class ChatThread {
   String get subtitle {
     if (isEnquiry) {
       return [
-        if (enquiryCode.isNotEmpty) 'Enquiry $enquiryCode' else 'Enquiry',
+        if (enquiryCode.isNotEmpty) tr('Enquiry {0}', [enquiryCode]) else tr('Enquiry'),
         if (enquiryShootType.isNotEmpty) enquiryShootType,
       ].join(' · ');
     }
@@ -173,7 +174,7 @@ ChatThread chatThreadFromJson(Map<String, dynamic> j) {
     other: ChatPeer(
       id: _s(o['id']),
       partnerId: _sn(o['partner_id']),
-      name: _s(o['name'], 'Art Crew member'),
+      name: _s(o['name'], tr('Art Crew member')),
       avatar: _sn(o['avatar']),
       role: _s(o['role']),
     ),
@@ -238,7 +239,7 @@ class ChatMessage {
       );
 
   /// Short line for the chat list.
-  String get preview => isImage ? 'Photo' : (text ?? '');
+  String get preview => isImage ? tr('Photo') : (text ?? '');
 }
 
 /// [myUserId] decides `is_mine` when the server leaves it out (live events
@@ -310,6 +311,6 @@ class CallStart {
 CallStart callStartFromJson(Map<String, dynamic> j) => CallStart(
       _s(j['status'], 'connecting'),
       _s(j['caller_id']),
-      _s(j['message'], 'Your phone will ring in a few seconds. Pick up to be connected.'),
+      _s(j['message'], tr('Your phone will ring in a few seconds. Pick up to be connected.')),
       (j['max_minutes'] as num?)?.toInt() ?? 30,
     );

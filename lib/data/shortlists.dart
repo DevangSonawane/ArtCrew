@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/l10n.dart';
 import 'api/mappers.dart' show vendorFromJson;
 import 'models.dart';
 
@@ -148,7 +149,7 @@ class Shortlist {
     ];
     return Shortlist(
       id: _s(j['id']),
-      name: _s(j['name'], 'Untitled list'),
+      name: _s(j['name'], tr('Untitled list')),
       eventDate: _day(j['event_date']),
       category: _sn(j['category']),
       share: share is Map ? ShortlistShare.fromJson(_map(share)) : null,

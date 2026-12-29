@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../screens/shared/push_router.dart';
@@ -83,9 +84,9 @@ class _BannerCard extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Text('ART CREW', style: Txt.tiny.copyWith(fontSize: 10, letterSpacing: 1.2)),
+                      Text(tr('ART CREW'), style: Txt.tiny.copyWith(fontSize: 10, letterSpacing: Txt.sp(1.2))),
                       const Spacer(),
-                      Text('now', style: Txt.tiny.copyWith(fontSize: 10)),
+                      Text(tr('now'), style: Txt.tiny.copyWith(fontSize: 10)),
                     ]),
                     const SizedBox(height: 2),
                     Text(n.title, style: Txt.h3, maxLines: 1, overflow: TextOverflow.ellipsis),

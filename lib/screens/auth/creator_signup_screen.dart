@@ -7,6 +7,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -129,15 +130,15 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   _Step get _step => _steps[_index];
 
   static String _title(_Step s) => switch (s) {
-        _Step.account => 'About you',
-        _Step.contact => 'Contact',
+        _Step.account => tr('About you'),
+        _Step.contact => tr('Contact'),
         _Step.kyc => 'KYC',
-        _Step.studio => 'Studio details',
-        _Step.work => 'Your work',
-        _Step.packages => 'Packages',
-        _Step.pricing => 'Pricing',
-        _Step.availability => 'Availability',
-        _Step.review => 'Review',
+        _Step.studio => tr('Studio details'),
+        _Step.work => tr('Your work'),
+        _Step.packages => tr('Packages'),
+        _Step.pricing => tr('Pricing'),
+        _Step.availability => tr('Availability'),
+        _Step.review => tr('Review'),
       };
 
   @override
@@ -360,7 +361,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
       }
       setState(() {
         _otpState = 0;
-        _fieldErrors = {'phone': e.code == 'PHONE_TAKEN' ? 'This number already has an account. Log in instead.' : e.userMessage};
+        _fieldErrors = {'phone': e.code == 'PHONE_TAKEN' ? tr('This number already has an account. Log in instead.') : e.userMessage};
       });
     }
   }
@@ -387,7 +388,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   /// Picks photos from the gallery and uploads each through POST /uploads.
   Future<void> _pickPhotos() async {
     final left = 30 - _portfolio.length;
-    if (left <= 0) return showToast(context, 'You can add up to 30 photos', icon: Icons.info_outline_rounded);
+    if (left <= 0) return showToast(context, tr('You can add up to 30 photos'), icon: Icons.info_outline_rounded);
     final picked = await ImagePicker().pickMultiImage(imageQuality: 85, maxWidth: 2400, limit: left);
     if (picked.isEmpty || !mounted) return;
     setState(() => _uploading += picked.length);
@@ -417,7 +418,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
 
   Future<void> _submit() async {
     if (_editing) {
-      showToast(context, 'Profile saved');
+      showToast(context, tr('Profile saved'));
       Navigator.pop(context);
       return;
     }
@@ -465,9 +466,9 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
         child: Material(
           type: MaterialType.transparency,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Almost there', style: Txt.h1),
+          Text(tr('Almost there'), style: Txt.h1),
           const SizedBox(height: 4),
-          Text('Finish these before submitting:', style: Txt.bodyMuted),
+          Text(tr('Finish these before submitting:'), style: Txt.bodyMuted),
           const SizedBox(height: 10),
           for (final e in errors)
             ListTile(
@@ -510,7 +511,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '${_title(_step)}  ·  ${_index + 1} of ${steps.length}',
+                      tr('{0}  ·  {1} of {2}', [_title(_step), _index + 1, steps.length]),
                       style: Txt.small,
                     ),
                   ),
@@ -599,7 +600,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
               Icon(icon, size: 15, color: sel ? AppColors.onPrimary : AppColors.accent),
               const SizedBox(width: 6),
             ],
-            Text(label, style: Txt.small.copyWith(color: sel ? AppColors.onPrimary : AppColors.text, fontWeight: FontWeight.w500)),
+            Text(tr(label), style: Txt.small.copyWith(color: sel ? AppColors.onPrimary : AppColors.text, fontWeight: FontWeight.w500)),
           ]),
         ),
       );
@@ -607,31 +608,31 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   // ───────────────────────── Step: account ─────────────────────────
   // ───────────────────────── Step: account ─────────────────────────
   List<Widget> _account() => [
-        _heading(_isStudio ? 'About your studio' : _isCreator ? 'About you' : 'Let\'s set up your profile',
-            _isStudio ? 'Clients see the studio name. Owner details, email and phone stay private.' : _isCreator ? 'Brands see your name and handle. Email and phone stay private.' : 'Clients will see your name. Email and phone stay private.'),
-        _label(_isStudio ? 'Studio name' : 'Full name'),
+        _heading(_isStudio ? tr('About your studio') : _isCreator ? tr('About you') : tr('Let\'s set up your profile'),
+            _isStudio ? tr('Clients see the studio name. Owner details, email and phone stay private.') : _isCreator ? tr('Brands see your name and handle. Email and phone stay private.') : tr('Clients will see your name. Email and phone stay private.')),
+        _label(_isStudio ? tr('Studio name') : tr('Full name')),
         TextField(
           controller: _name,
           onChanged: (_) => setState(() {}),
           style: Txt.body,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
-            hintText: _isStudio ? 'e.g. Northlight Studios' : 'Your name',
+            hintText: _isStudio ? tr('e.g. Northlight Studios') : tr('Your name'),
             prefixIcon: Icon(_isStudio ? Icons.storefront_outlined : Icons.person_outline_rounded, color: AppColors.muted),
           ),
         ),
         if (_isStudio) ...[
-          _label('Owner name'),
+          _label(tr('Owner name')),
           TextField(
             controller: _owner,
             onChanged: (_) => setState(() {}),
             style: Txt.body,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(hintText: 'As on your ID', prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.muted)),
+            decoration: InputDecoration(hintText: tr('As on your ID'), prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.muted)),
           ),
         ],
         if (_isCreator) ...[
-          _label('Instagram handle'),
+          _label(tr('Instagram handle')),
           TextField(
             controller: _handle,
             onChanged: (_) => setState(() {}),
@@ -642,7 +643,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
               errorText: _fieldErrors['handle'],
             ),
           ),
-          _label('Followers', trailing: 'Optional'),
+          _label(tr('Followers'), trailing: tr('Optional')),
           TextField(
             controller: _followers,
             style: Txt.body,
@@ -650,20 +651,20 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             decoration: InputDecoration(hintText: 'e.g. 48K', prefixIcon: Icon(Icons.groups_rounded, color: AppColors.muted)),
           ),
         ],
-        _label(_type == VendorType.studio ? 'Studio area' : 'Based in'),
+        _label(_type == VendorType.studio ? tr('Studio area') : tr('Based in')),
         TextField(
           controller: _area,
           onChanged: (_) => setState(() {}),
           style: Txt.body,
           textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(hintText: 'e.g. Sarabha Nagar, Ludhiana', prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.muted)),
+          decoration: InputDecoration(hintText: tr('e.g. Sarabha Nagar, Ludhiana'), prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.muted)),
         ),
       ];
 
   // ───────────────────────── Step: contact ─────────────────────────
   List<Widget> _contact() => [
-        _heading('How can we reach you?', 'Only Art Crew sees these. You\'ll log in with your email or phone and this password.'),
-        _label('Email'),
+        _heading(tr('How can we reach you?'), tr('Only Art Crew sees these. You\'ll log in with your email or phone and this password.')),
+        _label(tr('Email')),
         TextField(
           controller: _email,
           onChanged: (_) => setState(() => _fieldErrors.remove('email')),
@@ -676,7 +677,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             errorText: _fieldErrors['email'],
           ),
         ),
-        _label('Phone number'),
+        _label(tr('Phone number')),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: PhoneField(
@@ -701,11 +702,11 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(Icons.verified_rounded, size: 16, color: AppColors.success),
                         const SizedBox(width: 5),
-                        Text('Verified', style: Txt.small.copyWith(color: AppColors.success, fontWeight: FontWeight.w700)),
+                        Text(tr('Verified'), style: Txt.small.copyWith(color: AppColors.success, fontWeight: FontWeight.w700)),
                       ]),
                     ).animate().scale(begin: const Offset(0.7, 0.7), end: const Offset(1, 1), duration: 300.ms, curve: Curves.easeOutBack)
                   : GradientButton(
-                      label: _otpState == 2 ? 'Resend' : 'Send OTP',
+                      label: _otpState == 2 ? tr('Resend') : tr('Send OTP'),
                       height: 50,
                       loading: _otpState == 1,
                       gradient: AppColors.violetGradient,
@@ -716,7 +717,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
         ]),
         if (_otpRequired && _otpState == 2) ...[
           const SizedBox(height: 14),
-          Text('Enter the 6-digit code sent to +91 ${_phone.text}', style: Txt.small),
+          Text(tr('Enter the 6-digit code sent to +91 {0}', [_phone.text]), style: Txt.small),
           const SizedBox(height: 10),
           OtpInput(
             controller: _otp,
@@ -725,10 +726,10 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             errorText: _fieldErrors['otp'],
           ),
         ],
-        _label('Password'),
+        _label(tr('Password')),
         PasswordField(
           controller: _password,
-          hint: '8+ characters, a letter and a number',
+          hint: tr('8+ characters, a letter and a number'),
           onChanged: (_) => setState(() => _fieldErrors.remove('password')),
           errorText: _fieldErrors['password'],
         ),
@@ -742,17 +743,17 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
     final kyc = context.watch<AppState>().kyc;
     final open = kyc.canSubmit && !_app.kycUnavailable;
     return [
-      _heading('Verify your identity', 'Upload your Aadhaar and PAN and add where we should send payouts. You go live once Art Crew approves it.'),
+      _heading(tr('Verify your identity'), tr('Upload your Aadhaar and PAN and add where we should send payouts. You go live once Art Crew approves it.')),
       const KycStatusCard(),
       if (open) ...[
         const SizedBox(height: 14),
         GradientButton(
-          label: kyc.status == KycState.rejected ? 'Submit again' : 'Verify now',
+          label: kyc.status == KycState.rejected ? tr('Submit again') : tr('Verify now'),
           height: 48,
           onTap: () => Navigator.of(context).push(fadeRoute(const KycFormScreen())),
         ),
         const SizedBox(height: 10),
-        Text('You can also do this later from your dashboard.', style: Txt.small),
+        Text(tr('You can also do this later from your dashboard.'), style: Txt.small),
       ],
     ];
   }
@@ -778,8 +779,8 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
       ]);
 
   List<Widget> _studio() => [
-        _heading('Add address', 'Where is your studio? Then tell us about the space.'),
-        _label('Full address'),
+        _heading(tr('Add address'), tr('Where is your studio? Then tell us about the space.')),
+        _label(tr('Full address')),
         TextField(
           controller: _address,
           onChanged: (_) => setState(() {}),
@@ -787,36 +788,36 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
           style: Txt.body,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
-            hintText: 'Unit, building, street, area',
+            hintText: tr('Unit, building, street, area'),
             prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.muted),
           ),
         ),
         const SizedBox(height: 6),
-        Text('Shared with clients only after they book.', style: Txt.small),
-        _label('The space'),
+        Text(tr('Shared with clients only after they book.'), style: Txt.small),
+        _label(tr('The space')),
         Card2(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Column(children: [
-            _counterRow(Icons.square_foot_rounded, 'Floor area', _sizeSqft, (v) => setState(() => _sizeSqft = v),
-                step: 100, min: 200, max: 20000, format: (v) => '${money(v).substring(1)} ft²'),
+            _counterRow(Icons.square_foot_rounded, tr('Floor area'), _sizeSqft, (v) => setState(() => _sizeSqft = v),
+                step: 100, min: 200, max: 20000, format: (v) => tr('{0} ft²', [money(v).substring(1)])),
             Divider(height: 1, color: AppColors.border),
-            _counterRow(Icons.view_quilt_rounded, 'Shooting sets', _sets, (v) => setState(() => _sets = v), max: 12),
+            _counterRow(Icons.view_quilt_rounded, tr('Shooting sets'), _sets, (v) => setState(() => _sets = v), max: 12),
             Divider(height: 1, color: AppColors.border),
-            _counterRow(Icons.groups_rounded, 'Max people', _capacity, (v) => setState(() => _capacity = v), max: 100),
+            _counterRow(Icons.groups_rounded, tr('Max people'), _capacity, (v) => setState(() => _capacity = v), max: 100),
           ]),
         ),
-        _label('Studio type', trailing: '${_studioKind.length} selected'),
+        _label(tr('Studio type'), trailing: tr('{0} selected', [_studioKind.length])),
         _multiChips(_studioKinds, _studioKind),
-        _label('Amenities', trailing: '${_amenities.length} selected'),
+        _label(tr('Amenities'), trailing: tr('{0} selected', [_amenities.length])),
         _multiChips(_amenityOptions, _amenities),
-        _label('Equipment included', trailing: 'Optional'),
+        _label(tr('Equipment included'), trailing: tr('Optional')),
         _multiChips(_equipmentOptions, _equipment),
       ];
 
   // ───────────────────────── Step: work ─────────────────────────
   List<Widget> _work() => [
-        _heading(_isStudio ? 'Show the studio' : 'Show off your work',
-            _isStudio ? 'Add at least 3 photos of your sets and space. The first one is your cover.' : 'Add at least 3 of your best shots. These become your portfolio.'),
+        _heading(_isStudio ? tr('Show the studio') : tr('Show off your work'),
+            _isStudio ? tr('Add at least 3 photos of your sets and space. The first one is your cover.') : tr('Add at least 3 of your best shots. These become your portfolio.')),
         GridView.count(
           crossAxisCount: 3,
           shrinkWrap: true,
@@ -835,7 +836,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
-                      child: Text('COVER', style: Txt.tiny.copyWith(color: Colors.white, fontSize: 9)),
+                      child: Text(tr('COVER'), style: Txt.tiny.copyWith(color: Colors.white, fontSize: 9)),
                     ),
                   ),
                 Positioned(
@@ -869,15 +870,15 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(Icons.add_photo_alternate_rounded, color: AppColors.accent),
                           const SizedBox(height: 4),
-                          Text('Add photos', style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
+                          Text(tr('Add photos'), style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
                         ]),
                 ),
               ),
           ],
         ),
         const SizedBox(height: 6),
-        Text('${_portfolio.length} added${_portfolio.length < 3 ? ' · ${3 - _portfolio.length} more needed' : ''}', style: Txt.small),
-        _label(_isStudio ? 'Best suited for' : _isCreator ? 'Your niches' : 'What do you shoot?', trailing: '${_specialties.length} selected'),
+        Text(tr('{0} added{1}', [_portfolio.length, _portfolio.length < 3 ? tr(' · {0} more needed', [3 - _portfolio.length]) : '']), style: Txt.small),
+        _label(_isStudio ? tr('Best suited for') : _isCreator ? tr('Your niches') : tr('What do you shoot?'), trailing: tr('{0} selected', [_specialties.length])),
         Wrap(spacing: 8, runSpacing: 8, children: [
           // The categories clients browse by, so partners are found under them.
           // Creators also keep finer niches that aren't categories.
@@ -892,30 +893,30 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
               ))
             _chip(label, _specialties.contains(t), () => setState(() => _specialties.contains(t) ? _specialties.remove(t) : _specialties.add(t))),
         ]),
-        _label('Experience'),
+        _label(tr('Experience')),
         Card2(
           child: Row(children: [
             Icon(Icons.workspace_premium_rounded, color: AppColors.accent, size: 20),
             const SizedBox(width: 10),
-            Expanded(child: Text(_isStudio ? 'Years operating' : _isCreator ? 'Years creating' : 'Years shooting', style: Txt.body)),
-            CountStepper(value: _experience, min: 0, max: 40, format: (v) => '$v yrs', onChanged: (v) => setState(() => _experience = v)),
+            Expanded(child: Text(_isStudio ? tr('Years operating') : _isCreator ? tr('Years creating') : tr('Years shooting'), style: Txt.body)),
+            CountStepper(value: _experience, min: 0, max: 40, format: (v) => tr('{0} yrs', [v]), onChanged: (v) => setState(() => _experience = v)),
           ]),
         ),
-        _label('Tagline', trailing: 'Optional'),
+        _label(tr('Tagline'), trailing: tr('Optional')),
         TextField(
           controller: _tagline,
           maxLength: 160,
           style: Txt.body,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: _isStudio ? 'e.g. Daylight studio with a white cyc' : 'e.g. Candid weddings across Punjab', counterText: ''),
+          decoration: InputDecoration(hintText: _isStudio ? tr('e.g. Daylight studio with a white cyc') : tr('e.g. Candid weddings across Punjab'), counterText: ''),
         ),
-        _label('About you', trailing: 'Optional'),
+        _label(tr('About you'), trailing: tr('Optional')),
         TextField(
           controller: _bio,
           maxLines: 3,
           style: Txt.body,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Your style, what clients can expect, gear…'),
+          decoration: InputDecoration(hintText: tr('Your style, what clients can expect, gear…')),
         ),
       ];
 
@@ -924,14 +925,14 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
     final packages = context.watch<AppState>().myPackages;
     return [
       _isCreator
-          ? _heading('Create your collab packages', 'e.g. Café reel: 1 reel + 3 stories. Brands book these by date.')
-          : _heading('Create your packages', 'Bundle a shoot for an occasion — e.g. Birthday: 10 reels, 5 posts, celebrations coverage. Clients book these by date.'),
+          ? _heading(tr('Create your collab packages'), tr('e.g. Café reel: 1 reel + 3 stories. Brands book these by date.'))
+          : _heading(tr('Create your packages'), tr('Bundle a shoot for an occasion — e.g. Birthday: 10 reels, 5 posts, celebrations coverage. Clients book these by date.')),
       if (packages.isEmpty)
         Card2(
           child: Row(children: [
             Icon(Icons.inventory_2_outlined, color: AppColors.muted),
             const SizedBox(width: 12),
-            Expanded(child: Text('No packages yet. Start from a template or build your own.', style: Txt.bodyMuted)),
+            Expanded(child: Text(tr('No packages yet. Start from a template or build your own.'), style: Txt.bodyMuted)),
           ]),
         ),
       for (final p in packages)
@@ -954,16 +955,16 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                   }
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Remove')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'edit', child: Text(tr('Edit'))),
+                PopupMenuItem(value: 'delete', child: Text(tr('Remove'))),
               ],
             ),
           ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.08),
         ),
       const SizedBox(height: 6),
       OutlineBtn(
-        label: packages.isEmpty ? 'Create your first package' : 'Add another package',
+        label: packages.isEmpty ? tr('Create your first package') : tr('Add another package'),
         icon: Icons.add_rounded,
         onTap: () async {
           final p = await showPackageEditor(context);
@@ -993,21 +994,21 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   List<Widget> _pricing() {
     final addOns = context.watch<AppState>().myAddOns;
     return [
-      _heading('Pricing & add-ons',
-          !_isStudio ? 'Set your full-day rate. Add-ons are offered to clients in the booking details step.' : 'Set your hourly and full-day rates, plus optional add-ons.'),
+      _heading(tr('Pricing & add-ons'),
+          !_isStudio ? tr('Set your full-day rate. Add-ons are offered to clients in the booking details step.') : tr('Set your hourly and full-day rates, plus optional add-ons.')),
       if (_isStudio) ...[
-        _label('Hourly rate', trailing: 'Required'),
-        _rupeeField(_hourlyRate, 'Per hour, e.g. 1500'),
-        _label('Minimum booking'),
+        _label(tr('Hourly rate'), trailing: tr('Required')),
+        _rupeeField(_hourlyRate, tr('Per hour, e.g. 1500')),
+        _label(tr('Minimum booking')),
         Card2(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          child: _counterRow(Icons.timelapse_rounded, 'Minimum hours', _minHours, (v) => setState(() => _minHours = v),
-              max: 12, format: (v) => '$v hr${v > 1 ? 's' : ''}'),
+          child: _counterRow(Icons.timelapse_rounded, tr('Minimum hours'), _minHours, (v) => setState(() => _minHours = v),
+              max: 12, format: (v) => tr('{0} hr{1}', [v, v > 1 ? 's' : ''])),
         ),
       ],
-      _label('Full-day rate', trailing: 'Required'),
-      _rupeeField(_dayRate, 'Whole-day coverage, e.g. 16000'),
-      _label('Add-ons', trailing: addOns.isEmpty ? 'Optional' : '${addOns.length} added'),
+      _label(tr('Full-day rate'), trailing: tr('Required')),
+      _rupeeField(_dayRate, tr('Whole-day coverage, e.g. 16000')),
+      _label(tr('Add-ons'), trailing: addOns.isEmpty ? tr('Optional') : tr('{0} added', [addOns.length])),
       for (final a in addOns)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -1020,7 +1021,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
               Expanded(child: Text(a.name, style: Txt.h3)),
               Text('+${money(a.price)}', style: Txt.h3),
               IconButton(
-                tooltip: 'Remove',
+                tooltip: tr('Remove'),
                 icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted),
                 onPressed: () async {
                   try {
@@ -1034,7 +1035,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
           ),
         ),
       OutlineBtn(
-        label: 'Add an add-on',
+        label: tr('Add an add-on'),
         icon: Icons.add_rounded,
         onTap: () => showAddOnEditor(context),
       ),
@@ -1043,10 +1044,10 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
 
   // ───────────────────────── Step: availability ─────────────────────────
   List<Widget> _availability() {
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final names = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
     return [
-      _heading('When are you available?', 'Clients can only pick dates on your working days.'),
-      _label('Working days', trailing: '${_days.length} days'),
+      _heading(tr('When are you available?'), tr('Clients can only pick dates on your working days.')),
+      _label(tr('Working days'), trailing: tr('{0} days', [_days.length])),
       Row(children: [
         for (var d = 1; d <= 7; d++) ...[
           if (d > 1) const SizedBox(width: 6),
@@ -1070,7 +1071,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
           ),
         ],
       ]),
-      _label('Working hours'),
+      _label(tr('Working hours')),
       Card2(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Column(children: [
@@ -1079,7 +1080,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             child: Row(children: [
               Icon(Icons.wb_twilight_rounded, size: 19, color: AppColors.accent),
               const SizedBox(width: 10),
-              Expanded(child: Text('Starts', style: Txt.body)),
+              Expanded(child: Text(tr('Starts'), style: Txt.body)),
               CountStepper(value: _openHour, min: 5, max: _closeHour - 1, format: (h) => hourLabel(h).replaceAll(':00', ''), onChanged: (h) => setState(() => _openHour = h)),
             ]),
           ),
@@ -1089,7 +1090,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             child: Row(children: [
               Icon(Icons.nights_stay_rounded, size: 19, color: AppColors.accent),
               const SizedBox(width: 10),
-              Expanded(child: Text('Ends', style: Txt.body)),
+              Expanded(child: Text(tr('Ends'), style: Txt.body)),
               CountStepper(value: _closeHour, min: _openHour + 1, max: 24, format: (h) => hourLabel(h).replaceAll(':00', ''), onChanged: (h) => setState(() => _closeHour = h)),
             ]),
           ),
@@ -1101,7 +1102,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   // ───────────────────────── Step: review ─────────────────────────
   // ───────────────────────── Step: review ─────────────────────────
   List<Widget> _review() {
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final names = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
     final days = (_days.toList()..sort()).map((d) => names[d - 1]).join(', ');
     Widget row(IconData i, String k, String v, _Step edit) => InkWell(
           onTap: () => _go(_steps.indexOf(edit)),
@@ -1118,7 +1119,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
           ),
         );
     return [
-      _heading(_editing ? 'Your profile' : 'Ready to submit?', _editing ? 'Everything is saved. Tap any row to edit.' : 'Check your details. Tap any row to edit.'),
+      _heading(_editing ? tr('Your profile') : tr('Ready to submit?'), _editing ? tr('Everything is saved. Tap any row to edit.') : tr('Check your details. Tap any row to edit.')),
       Card2(
         child: Row(children: [
           if (_portfolio.isNotEmpty) NetImg(_portfolio.first, width: 58, height: 58, radius: BorderRadius.circular(16)),
@@ -1131,7 +1132,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                 if (_app.myVendor?.verified ?? false) Icon(Icons.verified_rounded, color: AppColors.info, size: 18),
               ]),
               Text('${_type.label}${_isCreator ? ' · ${_handle.text}' : ''} · ${_area.text}', style: Txt.small),
-              Text(_specialties.join(' · '), style: Txt.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(_specialties.map(tr).join(' · '), style: Txt.small, maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
         ]),
@@ -1140,39 +1141,39 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
       Card2(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         child: Column(children: [
-          row(Icons.mail_outline_rounded, 'Email', _email.text, _steps.contains(_Step.contact) ? _Step.contact : _Step.account),
+          row(Icons.mail_outline_rounded, tr('Email'), _email.text, _steps.contains(_Step.contact) ? _Step.contact : _Step.account),
           Divider(height: 1, color: AppColors.border),
-          row(Icons.phone_iphone_rounded, 'Phone', '+91 ${_phone.text}${_otpState == 3 || (_app.user?.phoneVerified ?? false) ? ' ✓' : ''}', _steps.contains(_Step.contact) ? _Step.contact : _Step.account),
+          row(Icons.phone_iphone_rounded, tr('Phone'), '+91 ${_phone.text}${_otpState == 3 || (_app.user?.phoneVerified ?? false) ? ' ✓' : ''}', _steps.contains(_Step.contact) ? _Step.contact : _Step.account),
           if (_isStudio) ...[
             Divider(height: 1, color: AppColors.border),
-            row(Icons.person_outline_rounded, 'Owner', _owner.text, _Step.account),
+            row(Icons.person_outline_rounded, tr('Owner'), _owner.text, _Step.account),
           ],
           Divider(height: 1, color: AppColors.border),
           if (!_isCreator) row(Icons.verified_user_outlined, 'KYC', switch (context.watch<AppState>().kyc.status) {
-            KycState.notSubmitted => 'Not submitted yet. Needed to go live',
-            KycState.pending => 'Submitted · under review',
-            KycState.approved => 'Verified',
-            KycState.rejected => 'Needs changes',
+            KycState.notSubmitted => tr('Not submitted yet. Needed to go live'),
+            KycState.pending => tr('Submitted · under review'),
+            KycState.approved => tr('Verified'),
+            KycState.rejected => tr('Needs changes'),
           }, _Step.kyc),
           if (_isStudio) ...[
             Divider(height: 1, color: AppColors.border),
-            row(Icons.square_foot_rounded, 'Space', '${money(_sizeSqft).substring(1)} ft² · $_sets set${_sets > 1 ? 's' : ''} · up to $_capacity people', _Step.studio),
+            row(Icons.square_foot_rounded, tr('Space'), tr('{0} ft² · {1} set{2} · up to {3} people', [money(_sizeSqft).substring(1), _sets, _sets > 1 ? 's' : '', _capacity]), _Step.studio),
             Divider(height: 1, color: AppColors.border),
-            row(Icons.check_circle_outline_rounded, 'Amenities', [..._studioKind, ..._amenities].join(', '), _Step.studio),
+            row(Icons.check_circle_outline_rounded, tr('Amenities'), [..._studioKind, ..._amenities].map(tr).join(', '), _Step.studio),
           ],
           Divider(height: 1, color: AppColors.border),
-          row(Icons.photo_library_outlined, 'Portfolio', '${_portfolio.length} photos · $_experience yrs exp', _Step.work),
+          row(Icons.photo_library_outlined, tr('Portfolio'), tr('{0} photos · {1} yrs exp', [_portfolio.length, _experience]), _Step.work),
           if (!_isStudio) ...[
             Divider(height: 1, color: AppColors.border),
-            row(Icons.inventory_2_outlined, 'Packages', context.watch<AppState>().myPackages.map((p) => p.name).join(', '), _Step.packages),
+            row(Icons.inventory_2_outlined, tr('Packages'), context.watch<AppState>().myPackages.map((p) => p.name).join(', '), _Step.packages),
           ],
           Divider(height: 1, color: AppColors.border),
-          row(Icons.sell_outlined, 'Pricing',
-              '${_isStudio ? '${money(int.tryParse(_hourlyRate.text) ?? 0)}/hr (min $_minHours) · ' : ''}${money(int.tryParse(_dayRate.text) ?? 0)}/day', _Step.pricing),
+          row(Icons.sell_outlined, tr('Pricing'),
+              '${_isStudio ? tr('{0}/hr (min {1}) · ', [money(int.tryParse(_hourlyRate.text) ?? 0), _minHours]) : ''}${money(int.tryParse(_dayRate.text) ?? 0)}/day', _Step.pricing),
           Divider(height: 1, color: AppColors.border),
-          row(Icons.add_circle_outline_rounded, 'Add-ons', _app.myAddOns.isEmpty ? 'None' : _app.myAddOns.map((a) => a.name).join(', '), _Step.pricing),
+          row(Icons.add_circle_outline_rounded, tr('Add-ons'), _app.myAddOns.isEmpty ? tr('None') : _app.myAddOns.map((a) => a.name).join(', '), _Step.pricing),
           Divider(height: 1, color: AppColors.border),
-          row(Icons.schedule_rounded, 'Available', '$days\n${hourLabel(_openHour)} – ${hourLabel(_closeHour)}', _Step.availability),
+          row(Icons.schedule_rounded, tr('Available'), '$days\n${hourLabel(_openHour)} – ${hourLabel(_closeHour)}', _Step.availability),
         ]),
       ),
       const SizedBox(height: 16),
@@ -1192,7 +1193,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('I agree to the Art Crew Partner Terms, commission (10%) and cancellation policy.',
+            child: Text(tr('I agree to the Art Crew Partner Terms, commission (10%) and cancellation policy.'),
                 style: Txt.small.copyWith(color: AppColors.text)),
           ),
         ]),
@@ -1205,22 +1206,22 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
     final last = _index == _steps.length - 1;
     final ok = _valid(_step);
     final hint = switch (_step) {
-      _Step.contact => _otpRequired && _otpState != 3 && _emailOk ? 'Verify your phone to continue' : null,
+      _Step.contact => _otpRequired && _otpState != 3 && _emailOk ? tr('Verify your phone to continue') : null,
       _Step.work => _uploading > 0
-          ? 'Uploading $_uploading photo${_uploading == 1 ? '' : 's'}…'
+          ? tr('Uploading {0} photo{1}…', [_uploading, _uploading == 1 ? '' : 's'])
           : _portfolio.length < 3
-              ? 'Add at least 3 photos'
-              : (_specialties.isEmpty ? (_isStudio ? 'Pick what your studio suits' : _isCreator ? 'Pick your niches' : 'Pick what you shoot') : null),
-      _Step.packages => 'Add at least one package',
+              ? tr('Add at least 3 photos')
+              : (_specialties.isEmpty ? (_isStudio ? tr('Pick what your studio suits') : _isCreator ? tr('Pick your niches') : tr('Pick what you shoot')) : null),
+      _Step.packages => tr('Add at least one package'),
       _Step.pricing => _isStudio && (int.tryParse(_hourlyRate.text) ?? 0) <= 0
-          ? 'Enter your hourly rate to continue'
-          : 'Enter your full-day rate to continue',
-      _Step.review => _editing ? null : 'Tick the box to agree to the partner terms',
+          ? tr('Enter your hourly rate to continue')
+          : tr('Enter your full-day rate to continue'),
+      _Step.review => _editing ? null : tr('Tick the box to agree to the partner terms'),
       _ => null,
     };
     final label = last
-        ? (_editing ? 'Done' : _isCreator ? 'Submit & go live' : 'Submit for review')
-        : 'Continue';
+        ? (_editing ? tr('Done') : _isCreator ? tr('Submit & go live') : tr('Submit for review'))
+        : tr('Continue');
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
@@ -1277,14 +1278,14 @@ class _SubmitOverlay extends StatelessWidget {
                         child: Icon(live ? Icons.check_rounded : Icons.hourglass_top_rounded, color: AppColors.onPrimary, size: 44),
                       ).animate().scale(begin: const Offset(0.5, 0.5), end: const Offset(1, 1), duration: 600.ms, curve: Curves.elasticOut),
                       const SizedBox(height: 22),
-                      Text(live ? 'You\'re live, $name!' : 'Submitted, $name!', style: Txt.h1, textAlign: TextAlign.center),
+                      Text(live ? tr('You\'re live, {0}!', [name]) : tr('Submitted, {0}!', [name]), style: Txt.h1, textAlign: TextAlign.center),
                       const SizedBox(height: 6),
                       Text(
                         live
-                            ? 'Clients can now find and book you.'
+                            ? tr('Clients can now find and book you.')
                             : kycSent
-                                ? 'Our team will review your verification. You\'ll go live once it\'s approved.'
-                                : 'Verify your identity from your dashboard. You\'ll go live once it\'s approved.',
+                                ? tr('Our team will review your verification. You\'ll go live once it\'s approved.')
+                                : tr('Verify your identity from your dashboard. You\'ll go live once it\'s approved.'),
                         style: Txt.bodyMuted,
                         textAlign: TextAlign.center,
                       ),
@@ -1293,9 +1294,9 @@ class _SubmitOverlay extends StatelessWidget {
                 : Column(key: const ValueKey('busy'), mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(width: 64, height: 64, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.violet)),
                     const SizedBox(height: 22),
-                    Text('Submitting your profile', style: Txt.h3),
+                    Text(tr('Submitting your profile'), style: Txt.h3),
                     const SizedBox(height: 6),
-                    Text('Checking everything is in place…', style: Txt.small),
+                    Text(tr('Checking everything is in place…'), style: Txt.small),
                   ]),
           ),
         ),

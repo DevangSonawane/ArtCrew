@@ -1,4 +1,5 @@
 // Help & Support (SUPPORT_APP_API.md): tickets, messages, attachments, and rules.
+import '../core/l10n.dart';
 import 'api/api_client.dart' show ApiException;
 
 // ───────────────────────── Enums ─────────────────────────
@@ -25,13 +26,13 @@ extension TicketCategoryX on TicketCategory {
       };
 
   String get label => switch (this) {
-        TicketCategory.booking => 'Booking',
-        TicketCategory.payment => 'Payment',
-        TicketCategory.refund => 'Refund',
-        TicketCategory.account => 'Account',
-        TicketCategory.partnerOnboarding => 'Partner onboarding',
-        TicketCategory.appBug => 'App bug',
-        TicketCategory.other => 'Other',
+        TicketCategory.booking => tr('Booking'),
+        TicketCategory.payment => tr('Payment'),
+        TicketCategory.refund => tr('Refund'),
+        TicketCategory.account => tr('Account'),
+        TicketCategory.partnerOnboarding => tr('Partner onboarding'),
+        TicketCategory.appBug => tr('App bug'),
+        TicketCategory.other => tr('Other'),
       };
 
   static TicketCategory parse(String? s) => switch (s) {
@@ -64,11 +65,11 @@ extension TicketStatusX on TicketStatus {
 
   /// User-facing labels from SUPPORT_APP_API.md section 4.
   String get label => switch (this) {
-        TicketStatus.open => 'Waiting for support',
-        TicketStatus.inProgress => 'Support is working on it',
-        TicketStatus.waitingOnUser => 'Support replied: your turn',
-        TicketStatus.resolved => 'Solved',
-        TicketStatus.closed => 'Closed',
+        TicketStatus.open => tr('Waiting for support'),
+        TicketStatus.inProgress => tr('Support is working on it'),
+        TicketStatus.waitingOnUser => tr('Support replied: your turn'),
+        TicketStatus.resolved => tr('Solved'),
+        TicketStatus.closed => tr('Closed'),
       };
 
   static TicketStatus parse(String? s) => switch (s) {
@@ -113,13 +114,13 @@ extension DisputeCategoryX on DisputeCategory {
 
   /// User-facing labels from SUPPORT_APP_API.md section 8a.
   String get label => switch (this) {
-        DisputeCategory.noShow => 'Didn\'t show up',
-        DisputeCategory.late => 'Arrived late',
-        DisputeCategory.quality => 'Poor photo / video quality',
-        DisputeCategory.deliverables => 'Photos late or missing',
-        DisputeCategory.payment => 'Payment problem',
-        DisputeCategory.behaviour => 'Unprofessional behaviour',
-        DisputeCategory.other => 'Something else',
+        DisputeCategory.noShow => tr('Didn\'t show up'),
+        DisputeCategory.late => tr('Arrived late'),
+        DisputeCategory.quality => tr('Poor photo / video quality'),
+        DisputeCategory.deliverables => tr('Photos late or missing'),
+        DisputeCategory.payment => tr('Payment problem'),
+        DisputeCategory.behaviour => tr('Unprofessional behaviour'),
+        DisputeCategory.other => tr('Something else'),
       };
 
   static DisputeCategory parse(String? s) => switch (s) {
@@ -150,18 +151,18 @@ extension DisputeStatusX on DisputeStatus {
 
   /// Compact badge label.
   String get shortLabel => switch (this) {
-        DisputeStatus.open => 'Open',
-        DisputeStatus.inReview => 'In review',
-        DisputeStatus.resolved => 'Resolved',
-        DisputeStatus.rejected => 'Closed without action',
+        DisputeStatus.open => trIn('status', 'Open'),
+        DisputeStatus.inReview => tr('In review'),
+        DisputeStatus.resolved => tr('Resolved'),
+        DisputeStatus.rejected => tr('Closed without action'),
       };
 
   /// Full user-facing status description from SUPPORT_APP_API.md section 8b.
   String get label => switch (this) {
-        DisputeStatus.open => 'Received, waiting for the Art Crew team',
-        DisputeStatus.inReview => 'The team is looking into it',
-        DisputeStatus.resolved => 'Resolved',
-        DisputeStatus.rejected => 'Closed without action',
+        DisputeStatus.open => tr('Received, waiting for the Art Crew team'),
+        DisputeStatus.inReview => tr('The team is looking into it'),
+        DisputeStatus.resolved => tr('Resolved'),
+        DisputeStatus.rejected => tr('Closed without action'),
       };
 
   static DisputeStatus parse(String? s) => switch (s) {

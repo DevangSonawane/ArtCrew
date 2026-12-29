@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/l10n.dart';
+
 /// How a file transfer ended. [refused]: the server said no to the signed
 /// link (usually expired), so a new link is needed.
 enum TransferEnd { done, refused, failed, canceled }
@@ -28,6 +30,9 @@ abstract class Transfers {
   Future<Map<String, Future<TransferEnd>>> reattach(List<String> ids);
 
   Future<void> cancel(List<String> ids);
+
+  /// Puts the notification texts in the app's language.
+  void retitle() {}
 
   /// Asks for access to the phone's photo gallery. False when refused.
   Future<bool> canSave();
@@ -62,18 +67,25 @@ class BackgroundTransfers extends Transfers {
       ..registerCallbacks(group: _up, taskStatusCallback: _onUpload, taskProgressCallback: (u) {
         if (u.progress >= 0) _progress[u.task.taskId]?.call(u.progress);
       })
-      ..registerCallbacks(group: _down, taskStatusCallback: _onDownload)
+      ..registerCallbacks(group: _down, taskStatusCallback: _onDownload);
+    retitle();
+    await fd.start(doTrackTasks: false, doRescheduleKilledTasks: false);
+  }
+
+  @override
+  void retitle() {
+    if (_started == null) return;
+    FileDownloader()
       ..configureNotificationForGroup(_up,
-          running: const TaskNotification('Uploading to the gallery', '{numFinished} of {numTotal}'),
-          complete: const TaskNotification('Upload finished', '{numFinished} files uploaded'),
+          running: TaskNotification(tr('Uploading to the gallery'), tr('{numFinished} of {numTotal}')),
+          complete: TaskNotification(tr('Upload finished'), tr('{numFinished} files uploaded')),
           progressBar: true,
           groupNotificationId: _up)
       ..configureNotificationForGroup(_down,
-          running: const TaskNotification('Saving to your phone', '{numFinished} of {numTotal}'),
-          complete: const TaskNotification('Saved to your phone', '{numFinished} files saved'),
+          running: TaskNotification(tr('Saving to your phone'), tr('{numFinished} of {numTotal}')),
+          complete: TaskNotification(tr('Saved to your phone'), tr('{numFinished} files saved')),
           progressBar: true,
           groupNotificationId: _down);
-    await fd.start(doTrackTasks: false, doRescheduleKilledTasks: false);
   }
 
   static TransferEnd? _end(TaskStatusUpdate u) {

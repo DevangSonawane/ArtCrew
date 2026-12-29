@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/comms.dart';
@@ -57,10 +58,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
             children: [
               if (widget.showBack) ...[const Align(alignment: Alignment.centerLeft, child: BackBtn()), const SizedBox(height: 12)],
-              Text('Chats', style: Txt.display),
+              Text(tr('Chats'), style: Txt.display),
               if (state.unreadChats > 0) ...[
                 const SizedBox(height: 4),
-                Text('${state.unreadChats} unread', style: Txt.small),
+                Text(tr('{0} unread', [state.unreadChats]), style: Txt.small),
               ],
               const SizedBox(height: 16),
               if (!state.threadsLoaded && state.threadsError != null)
@@ -70,10 +71,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
               else if (threads.isEmpty)
                 EmptyState(
                   icon: Icons.chat_bubble_outline_rounded,
-                  title: 'No chats yet',
+                  title: tr('No chats yet'),
                   subtitle: partner
-                      ? 'A chat opens for every paid booking. Talk dates, ideas and deliverables there.'
-                      : 'A chat with your partner opens once you pay the advance for a booking.',
+                      ? tr('A chat opens for every paid booking. Talk dates, ideas and deliverables there.')
+                      : tr('A chat with your partner opens once you pay the advance for a booking.'),
                 )
               else ...[
                 for (var i = 0; i < threads.length; i++)
@@ -104,7 +105,7 @@ class _ThreadTile extends StatelessWidget {
     final unread = t.unread > 0;
     return Semantics(
       button: true,
-      label: '${t.other.name}, ${t.isEnquiry ? t.subtitle : 'booking ${t.bookingCode}'}. ${unread ? '${t.unread} unread. ' : ''}${t.lastPreview ?? ''}',
+      label: '${t.other.name}, ${t.isEnquiry ? t.subtitle : tr('booking {0}', [t.bookingCode])}. ${unread ? tr('{0} unread. ', [t.unread]) : ''}${t.lastPreview ?? ''}',
       excludeSemantics: true,
       child: InkWell(
         onTap: () => Navigator.of(context).push(fadeRoute(ChatScreen(threadId: t.id))),
@@ -137,7 +138,7 @@ class _ThreadTile extends StatelessWidget {
                 Row(children: [
                   Expanded(
                     child: Text(
-                      t.lastPreview ?? 'Say hello',
+                      t.lastPreview ?? tr('Say hello'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Txt.small.copyWith(color: unread ? AppColors.text : AppColors.muted, fontWeight: unread ? FontWeight.w600 : null),

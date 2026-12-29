@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/discovery.dart';
 import '../screens/customer/partners_screen.dart';
@@ -128,7 +129,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
         push(SearchScreen(initial: b.linkValue));
       case BannerLinkType.url:
         final ok = await launchUrl(Uri.parse(b.linkValue), mode: LaunchMode.externalApplication).catchError((_) => false);
-        if (!ok && mounted) showToast(context, 'Could not open the link', icon: Icons.error_outline_rounded);
+        if (!ok && mounted) showToast(context, tr('Could not open the link'), icon: Icons.error_outline_rounded);
       case BannerLinkType.partner:
         if (_opening) return;
         setState(() => _opening = true);

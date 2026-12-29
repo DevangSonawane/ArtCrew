@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/support.dart';
@@ -24,8 +25,8 @@ class PickedSupportFile {
 
   String get sizeLabel {
     if (bytes.length < 1024) return '${bytes.length} B';
-    if (bytes.length < 1024 * 1024) return '${(bytes.length / 1024).round()} KB';
-    return '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (bytes.length < 1024 * 1024) return tr('{0} KB', [(bytes.length / 1024).round()]);
+    return tr('{0} MB', [(bytes.length / (1024 * 1024)).toStringAsFixed(1)]);
   }
 }
 
@@ -81,7 +82,7 @@ class _SupportStatusPill extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: Txt.tiny.copyWith(color: color, letterSpacing: 0.2),
+              style: Txt.tiny.copyWith(color: color, letterSpacing: Txt.sp(0.2)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -104,14 +105,14 @@ Future<PickedSupportFile?> pickSupportAttachment(BuildContext context) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Attach screenshot or PDF', style: Txt.h2),
+            Text(tr('Attach screenshot or PDF'), style: Txt.h2),
             const SizedBox(height: 4),
-            Text('JPG, PNG, WebP, HEIC or PDF, up to 10 MB.', style: Txt.small),
+            Text(tr('JPG, PNG, WebP, HEIC or PDF, up to 10 MB.'), style: Txt.small),
             const SizedBox(height: 10),
-            for (final (key, icon, label) in const [
-              ('camera', Icons.photo_camera_outlined, 'Take a photo'),
-              ('gallery', Icons.photo_library_outlined, 'Choose a photo'),
-              ('file', Icons.picture_as_pdf_outlined, 'Choose a PDF or file'),
+            for (final (key, icon, label) in [
+              ('camera', Icons.photo_camera_outlined, tr('Take a photo')),
+              ('gallery', Icons.photo_library_outlined, tr('Choose a photo')),
+              ('file', Icons.picture_as_pdf_outlined, tr('Choose a PDF or file')),
             ])
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -138,7 +139,7 @@ Future<PickedSupportFile?> pickSupportAttachment(BuildContext context) async {
       final len = f.lengthSync() ?? await f.length();
       if (len != null && len > supportMaxFileBytes) {
         if (context.mounted) {
-          showToast(context, 'File is over 10 MB. Pick a smaller file.', icon: Icons.error_outline_rounded);
+          showToast(context, tr('File is over 10 MB. Pick a smaller file.'), icon: Icons.error_outline_rounded);
         }
         return null;
       }
@@ -157,7 +158,7 @@ Future<PickedSupportFile?> pickSupportAttachment(BuildContext context) async {
 
     if (bytes.length > supportMaxFileBytes) {
       if (context.mounted) {
-        showToast(context, 'File is over 10 MB. Pick a smaller file.', icon: Icons.error_outline_rounded);
+        showToast(context, tr('File is over 10 MB. Pick a smaller file.'), icon: Icons.error_outline_rounded);
       }
       return null;
     }
@@ -167,7 +168,7 @@ Future<PickedSupportFile?> pickSupportAttachment(BuildContext context) async {
     if (context.mounted) showToast(context, e.userMessage, icon: Icons.error_outline_rounded);
     return null;
   } catch (_) {
-    if (context.mounted) showToast(context, 'Couldn\'t open that file.', icon: Icons.error_outline_rounded);
+    if (context.mounted) showToast(context, tr('Couldn\'t open that file.'), icon: Icons.error_outline_rounded);
     return null;
   }
 }
@@ -182,7 +183,7 @@ Future<void> openSupportPdf(
   try {
     final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 60));
     if (res.statusCode == 403 || res.statusCode == 401) {
-      if (context.mounted) showToast(context, 'Link expired. Refreshing…', icon: Icons.refresh_rounded);
+      if (context.mounted) showToast(context, tr('Link expired. Refreshing…'), icon: Icons.refresh_rounded);
       if (onExpired != null) await onExpired();
       return;
     }
@@ -197,13 +198,13 @@ Future<void> openSupportPdf(
     if (r.type != ResultType.done && context.mounted) {
       showToast(
         context,
-        r.type == ResultType.noAppToOpen ? 'Install a PDF viewer to open this file.' : 'Couldn\'t open the PDF.',
+        r.type == ResultType.noAppToOpen ? tr('Install a PDF viewer to open this file.') : tr('Couldn\'t open the PDF.'),
         icon: Icons.error_outline_rounded,
       );
     }
   } catch (_) {
     if (context.mounted) {
-      showToast(context, 'Couldn\'t download the PDF. Try refreshing the ticket.', icon: Icons.error_outline_rounded);
+      showToast(context, tr('Couldn\'t download the PDF. Try refreshing the ticket.'), icon: Icons.error_outline_rounded);
     }
   }
 }
@@ -235,7 +236,7 @@ class SupportPhotoViewer extends StatelessWidget {
             top: MediaQuery.of(context).padding.top + 8,
             left: 8,
             child: IconButton(
-              tooltip: 'Close',
+              tooltip: tr('Close'),
               icon: const Icon(Icons.close_rounded, color: Colors.white),
               onPressed: () => Navigator.pop(context),
             ),

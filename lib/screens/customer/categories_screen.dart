@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/discovery.dart';
@@ -63,7 +64,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         bottom: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Padding(padding: EdgeInsets.fromLTRB(8, 4, 20, 0), child: BackBtn()),
-          Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 14), child: Text('Categories', style: Txt.display)),
+          Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 14), child: Text(tr('Categories'), style: Txt.display)),
           TypePills(selected: _type, onChanged: _pick),
           const SizedBox(height: 6),
           Expanded(
@@ -80,7 +81,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     for (var i = 0; i < 6; i++)
                       const Padding(padding: EdgeInsets.only(bottom: 10), child: ShimmerBox(height: 64, radius: 16))
                   else if (list.isEmpty)
-                    const EmptyState(icon: Icons.category_outlined, title: 'No categories yet', subtitle: 'Check back soon.')
+                    EmptyState(icon: Icons.category_outlined, title: tr('No categories yet'), subtitle: tr('Check back soon.'))
                   else
                     for (final c in list)
                       _CategoryRow(c, lang: lang, dim: isEmptyCategory(c, list), onTap: () {

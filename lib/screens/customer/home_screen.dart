@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/discovery.dart';
@@ -92,7 +93,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ]),
                     const SizedBox(height: 22),
-                    Text('Find your crew', style: Txt.display.copyWith(fontSize: 28))
+                    Text(tr('Find your crew'), style: Txt.display.copyWith(fontSize: 28))
                         .animate()
                         .fadeIn(duration: 400.ms)
                         .slideY(begin: 0.1),
@@ -119,7 +120,7 @@ class HomeScreen extends StatelessWidget {
                 child: Padding(padding: const EdgeInsets.only(top: 20), child: BannerCarousel(home.banners)),
               ),
             if (home.categories.isNotEmpty) ...[
-              _title('Categories', () => push(const CategoriesScreen())),
+              _title(tr('Categories'), () => push(const CategoriesScreen())),
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: 100,
@@ -139,7 +140,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
             for (final s in home.sections) ...[
-              _title(s.title, () => push(PartnersScreen(title: s.title, query: s.seeAll))),
+              _title(tr(s.title), () => push(PartnersScreen(title: tr(s.title), query: s.seeAll))),
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: 240,
@@ -159,9 +160,9 @@ class HomeScreen extends StatelessWidget {
               SliverToBoxAdapter(
                 child: EmptyState(
                   icon: Icons.storefront_outlined,
-                  title: 'Partners are joining',
+                  title: tr('Partners are joining'),
                   subtitle:
-                      'Studios, freelancers and creators in ${state.city?.name ?? 'your city'} will show up here as they go live.',
+                      tr('Studios, freelancers and creators in {0} will show up here as they go live.', [state.city?.name ?? tr('your city')]),
                 ),
               ),
           ],
@@ -180,7 +181,7 @@ class HomeScreen extends StatelessWidget {
   Widget _title(String title, VoidCallback onSeeAll) => SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-          child: SectionTitle(title, action: 'See all', onAction: onSeeAll),
+          child: SectionTitle(title, action: tr('See all'), onAction: onSeeAll),
         ),
       );
 }
@@ -193,7 +194,7 @@ class _SearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: 'Search',
+        label: tr('Search'),
         child: Pressable(
           onTap: onTap,
           child: Container(
@@ -209,7 +210,7 @@ class _SearchBar extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Try "kids photographer" or "haldi"',
+                  tr('Try "kids photographer" or "haldi"'),
                   style: Txt.bodyMuted,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -350,9 +351,9 @@ class _PartnerCta extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Are you a photographer, studio or creator?', style: Txt.h3.copyWith(fontSize: 13)),
+                Text(tr('Are you a photographer, studio or creator?'), style: Txt.h3.copyWith(fontSize: 13)),
                 const SizedBox(height: 4),
-                Text('List your work and get bookings on Art Crew.', style: Txt.small),
+                Text(tr('List your work and get bookings on Art Crew.'), style: Txt.small),
                 const SizedBox(height: 10),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -361,12 +362,12 @@ class _PartnerCta extends StatelessWidget {
                   children: [
                     Pressable(
                       onTap: () => openPartner(),
-                      child: Text('Join as partner', style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700)),
+                      child: Text(tr('Join as partner'), style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700)),
                     ),
                     Text('·', style: Txt.small),
                     Pressable(
                       onTap: () => openPartner(login: true),
-                      child: Text('Partner login', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+                      child: Text(tr('Partner login'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),

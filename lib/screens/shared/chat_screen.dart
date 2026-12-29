@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -108,12 +109,12 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       builder: (ctx) => SheetContainer(
         child: Column(children: [
-          Text('Send a photo', style: Txt.h2),
+          Text(tr('Send a photo'), style: Txt.h2),
           const SizedBox(height: 6),
-          Text('Only the two of you can see it.', style: Txt.bodyMuted),
+          Text(tr('Only the two of you can see it.'), style: Txt.bodyMuted),
           const SizedBox(height: 16),
-          _SheetRow(Icons.photo_camera_outlined, 'Take a photo', () => Navigator.pop(ctx, ImageSource.camera)),
-          _SheetRow(Icons.photo_library_outlined, 'Choose from gallery', () => Navigator.pop(ctx, ImageSource.gallery)),
+          _SheetRow(Icons.photo_camera_outlined, tr('Take a photo'), () => Navigator.pop(ctx, ImageSource.camera)),
+          _SheetRow(Icons.photo_library_outlined, tr('Choose from gallery'), () => Navigator.pop(ctx, ImageSource.gallery)),
         ]),
       ),
     );
@@ -127,7 +128,7 @@ class _ChatScreenState extends State<ChatScreen> {
     } on ApiException catch (e) {
       if (mounted) _explain(e);
     } on PlatformException {
-      if (mounted) showToast(context, 'Couldn\'t open the camera or gallery.', icon: Icons.error_outline_rounded);
+      if (mounted) showToast(context, tr('Couldn\'t open the camera or gallery.'), icon: Icons.error_outline_rounded);
     } finally {
       _picking = false;
     }
@@ -135,9 +136,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _explain(ApiException e) {
     final msg = switch (e.code) {
-      'CHAT_CLOSED' => 'This ${tIsEnquiry ? 'enquiry' : 'booking'} is closed.',
-      'ALREADY_SENT' => 'That photo was already sent.',
-      'INVALID_IMAGE' => 'Please choose a JPEG, PNG, WebP or HEIC photo.',
+      'CHAT_CLOSED' => tr('This {0} is closed.', [tIsEnquiry ? tr('enquiry') : tr('booking')]),
+      'ALREADY_SENT' => tr('That photo was already sent.'),
+      'INVALID_IMAGE' => tr('Please choose a JPEG, PNG, WebP or HEIC photo.'),
       _ => e.userMessage,
     };
     showToast(context, msg, icon: Icons.error_outline_rounded);
@@ -148,10 +149,10 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       builder: (ctx) => SheetContainer(
         child: Column(children: [
-          Text('Not sent', style: Txt.h2),
+          Text(tr('Not sent'), style: Txt.h2),
           const SizedBox(height: 16),
-          _SheetRow(Icons.refresh_rounded, 'Try again', () => Navigator.pop(ctx, 'retry')),
-          _SheetRow(Icons.delete_outline_rounded, 'Delete', () => Navigator.pop(ctx, 'delete')),
+          _SheetRow(Icons.refresh_rounded, tr('Try again'), () => Navigator.pop(ctx, 'retry')),
+          _SheetRow(Icons.delete_outline_rounded, tr('Delete'), () => Navigator.pop(ctx, 'delete')),
         ]),
       ),
     );
@@ -268,7 +269,7 @@ class _ChatScreenState extends State<ChatScreen> {
             decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Semantics(
-                label: 'Send a photo',
+                label: tr('Send a photo'),
                 button: true,
                 child: Pressable(
                   onTap: () => _attach(t),
@@ -298,7 +299,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     if (s.trim().isNotEmpty != _hasText) setState(() => _hasText = s.trim().isNotEmpty);
                   },
                   decoration: InputDecoration(
-                    hintText: 'Message…',
+                    hintText: tr('Message…'),
                     counterText: '',
                     isDense: true,
                     filled: true,
@@ -313,7 +314,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               const SizedBox(width: 8),
               Semantics(
-                label: 'Send',
+                label: tr('Send'),
                 button: true,
                 child: Pressable(
                   onTap: _hasText ? () => _send(t) : null,
@@ -349,7 +350,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     if (!context.mounted) return;
     if (bookingId == null || bookingId.isEmpty) {
-      showToast(context, 'Booking chat is not ready yet.', icon: Icons.info_outline_rounded);
+      showToast(context, tr('Booking chat is not ready yet.'), icon: Icons.info_outline_rounded);
       return;
     }
     await openBookingChat(context, bookingId);
@@ -365,10 +366,10 @@ class _ClosedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final booked = t.isEnquiry && t.enquiryStatus == 'booked';
     final msg = !t.isEnquiry
-        ? 'This booking was cancelled. You can still read the chat.'
+        ? tr('This booking was cancelled. You can still read the chat.')
         : booked
-            ? 'This enquiry was booked. Continue in the booking chat.'
-            : 'This enquiry is closed.';
+            ? tr('This enquiry was booked. Continue in the booking chat.')
+            : tr('This enquiry is closed.');
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + MediaQuery.of(context).padding.bottom),
@@ -385,7 +386,7 @@ class _ClosedBar extends StatelessWidget {
           if (booked) ...[
             const SizedBox(height: 10),
             OutlineBtn(
-              label: 'Open booking chat',
+              label: tr('Open booking chat'),
               icon: Icons.chat_bubble_outline_rounded,
               height: 40,
               onTap: onOpenBookingChat,
@@ -408,12 +409,12 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final subLabel = t.isEnquiry
         ? [
-            if (t.enquiryCode.isNotEmpty) 'Enquiry ${t.enquiryCode}' else 'Enquiry',
+            if (t.enquiryCode.isNotEmpty) tr('Enquiry {0}', [t.enquiryCode]) else tr('Enquiry'),
             if (t.enquiryShootType.isNotEmpty) t.enquiryShootType,
             if (t.dates.isNotEmpty) dateLabel(t.dates.first),
           ].join(' · ')
         : [
-            'Booking ${t.bookingCode}',
+            tr('Booking {0}', [t.bookingCode]),
             if (t.dates.isNotEmpty) dateLabel(t.dates.first),
           ].join(' · ');
 
@@ -426,7 +427,7 @@ class _Header extends StatelessWidget {
         Expanded(
           child: Semantics(
             button: true,
-            label: t.isEnquiry ? 'Open enquiry ${t.enquiryCode}' : 'Open booking ${t.bookingCode}',
+            label: t.isEnquiry ? tr('Open enquiry {0}', [t.enquiryCode]) : tr('Open booking {0}', [t.bookingCode]),
             child: InkWell(
               onTap: onOpenParent,
               borderRadius: BorderRadius.circular(12),
@@ -450,7 +451,7 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        if (showCall) Semantics(label: 'Call ${t.other.name}', button: true, child: IconBtn(icon: Icons.call_outlined, onTap: onCall)),
+        if (showCall) Semantics(label: tr('Call {0}', [t.other.name]), button: true, child: IconBtn(icon: Icons.call_outlined, onTap: onCall)),
       ]),
     );
   }
@@ -473,8 +474,8 @@ class _Intro extends StatelessWidget {
             Expanded(
               child: Text(
                 t.isEnquiry
-                    ? 'This chat is for enquiry ${t.enquiryCode}. Phone numbers, emails and UPI IDs are hidden to keep your enquiry protected.'
-                    : 'This chat is for booking ${t.bookingCode}. Phone numbers, emails and UPI IDs are hidden to keep your booking protected.',
+                    ? tr('This chat is for enquiry {0}. Phone numbers, emails and UPI IDs are hidden to keep your enquiry protected.', [t.enquiryCode])
+                    : tr('This chat is for booking {0}. Phone numbers, emails and UPI IDs are hidden to keep your booking protected.', [t.bookingCode]),
                 style: Txt.small.copyWith(height: 1.4),
               ),
             ),
@@ -498,7 +499,7 @@ class _DayLabel extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: Text(relativeDay(d).toUpperCase(), style: Txt.tiny.copyWith(letterSpacing: 0.9, fontSize: 10)),
+            child: Text(relativeDay(d).toUpperCase(), style: Txt.tiny.copyWith(letterSpacing: Txt.sp(0.9), fontSize: 10)),
           ),
         ),
       );
@@ -538,9 +539,9 @@ class _Bubble extends StatelessWidget {
           size: 13,
           color: fg.withValues(alpha: 0.75),
           semanticLabel: switch (m.state) {
-            MsgState.sending => 'Sending',
-            MsgState.failed => 'Not sent',
-            MsgState.sent => seen ? 'Seen' : 'Sent',
+            MsgState.sending => tr('Sending'),
+            MsgState.failed => tr('Not sent'),
+            MsgState.sent => seen ? tr('Seen') : tr('Sent'),
           },
         ),
       ],
@@ -593,7 +594,7 @@ class _Bubble extends StatelessWidget {
             if (failed)
               Padding(
                 padding: const EdgeInsets.only(top: 4, right: 4),
-                child: GestureDetector(onTap: onFailedTap, child: Text('Not sent. Tap to retry.', style: Txt.tiny.copyWith(color: AppColors.danger))),
+                child: GestureDetector(onTap: onFailedTap, child: Text(tr('Not sent. Tap to retry.'), style: Txt.tiny.copyWith(color: AppColors.danger))),
               ),
             if (m.masked)
               Padding(
@@ -604,7 +605,7 @@ class _Bubble extends StatelessWidget {
                     child: Icon(Icons.shield_outlined, size: 12, color: AppColors.muted),
                   ),
                   const SizedBox(width: 4),
-                  Flexible(child: Text(maskedNote, style: Txt.tiny.copyWith(fontSize: 10.5))),
+                  Flexible(child: Text(tr(maskedNote), style: Txt.tiny.copyWith(fontSize: 10.5))),
                 ]),
               ),
           ]),
@@ -645,7 +646,7 @@ class _Photo extends StatelessWidget {
     return Semantics(
       image: true,
       button: true,
-      label: 'Photo. Tap to open.',
+      label: tr('Photo. Tap to open.'),
       child: GestureDetector(
         onTap: () => Navigator.of(context).push(fadeRoute(_PhotoViewer(m: m))),
         child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Hero(tag: 'chat-${m.id}', child: img)),
@@ -681,7 +682,7 @@ class _PhotoViewer extends StatelessWidget {
           top: MediaQuery.of(context).padding.top + 8,
           left: 8,
           child: IconButton(
-            tooltip: 'Close',
+            tooltip: tr('Close'),
             icon: const Icon(Icons.close_rounded, color: Colors.white),
             onPressed: () => Navigator.pop(context),
           ),
@@ -722,7 +723,7 @@ Future<void> openBookingChat(BuildContext context, String bookingId) async {
     if (!context.mounted) return;
     showToast(
       context,
-      e.code == 'CHAT_NOT_AVAILABLE' ? 'Chat opens once the advance is paid.' : e.userMessage,
+      e.code == 'CHAT_NOT_AVAILABLE' ? tr('Chat opens once the advance is paid.') : e.userMessage,
       icon: Icons.chat_bubble_outline_rounded,
     );
   }

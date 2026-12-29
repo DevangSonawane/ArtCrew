@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -99,7 +100,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             area: _area.text.trim() != _u.area ? _area.text.trim() : null,
           );
       if (!mounted) return;
-      showToast(context, 'Profile saved');
+      showToast(context, tr('Profile saved'));
       Navigator.pop(context);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -123,18 +124,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Choose from gallery'),
+            title: Text(tr('Choose from gallery')),
             onTap: () => Navigator.pop(ctx, 'gallery'),
           ),
           ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Take a photo'),
+            title: Text(tr('Take a photo')),
             onTap: () => Navigator.pop(ctx, 'camera'),
           ),
           if (hasPhoto)
             ListTile(
               leading: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-              title: Text('Remove photo', style: TextStyle(color: AppColors.danger)),
+              title: Text(tr('Remove photo'), style: TextStyle(color: AppColors.danger)),
               onTap: () => Navigator.pop(ctx, 'remove'),
             ),
           ]),
@@ -144,7 +145,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (choice == null || !mounted) return;
     if (choice == 'remove') {
       setState(() => _photo = true);
-      await runAction(context, state.removeProfilePhoto, done: 'Photo removed');
+      await runAction(context, state.removeProfilePhoto, done: tr('Photo removed'));
       if (mounted) setState(() => _photo = false);
       return;
     }
@@ -155,7 +156,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
     if (x == null || !mounted) return;
     setState(() => _photo = true);
-    await runAction(context, () => state.uploadProfilePhoto(File(x.path)), done: 'Photo updated');
+    await runAction(context, () => state.uploadProfilePhoto(File(x.path)), done: tr('Photo updated'));
     if (mounted) setState(() => _photo = false);
   }
 
@@ -165,9 +166,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final user = state.user;
     if (user == null) return const SizedBox.shrink();
     return _Page(
-      title: 'Edit profile',
+      title: tr('Edit profile'),
       bottom: GradientButton(
-        label: 'Save',
+        label: tr('Save'),
         height: 52,
         loading: _saving,
         onTap: _changed && _name.text.trim().length >= 2 && !_saving ? _save : null,
@@ -196,15 +197,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ]),
           ),
         ),
-        const FieldLabel('Name'),
+        FieldLabel(tr('Name')),
         TextField(
           controller: _name,
           onChanged: (_) => setState(() => _errors.remove('name')),
           textCapitalization: TextCapitalization.words,
           style: Txt.body,
-          decoration: InputDecoration(hintText: 'Full name', errorText: _errors['name']),
+          decoration: InputDecoration(hintText: tr('Full name'), errorText: _errors['name']),
         ),
-        const FieldLabel('Email'),
+        FieldLabel(tr('Email')),
         TextField(
           controller: _email,
           onChanged: (_) => setState(() => _errors.remove('email')),
@@ -212,24 +213,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           style: Txt.body,
           decoration: InputDecoration(hintText: 'name@example.com', errorText: _errors['email']),
         ),
-        const FieldLabel('Locality'),
+        FieldLabel(tr('Locality')),
         TextField(
           controller: _area,
           onChanged: (_) => setState(() => _errors.remove('area')),
           textCapitalization: TextCapitalization.words,
           style: Txt.body,
-          decoration: InputDecoration(hintText: 'e.g. Sarabha Nagar', errorText: _errors['area']),
+          decoration: InputDecoration(hintText: tr('e.g. Sarabha Nagar'), errorText: _errors['area']),
         ),
-        const FieldLabel('Mobile number'),
+        FieldLabel(tr('Mobile number')),
         Card2(
           onTap: () => Navigator.of(context).push(fadeRoute(const ChangePhoneScreen())),
           child: Row(children: [
-            Expanded(child: Text((user.phone ?? '').isEmpty ? 'Add a number' : _prettyPhone(user.phone!), style: Txt.body)),
+            Expanded(child: Text((user.phone ?? '').isEmpty ? tr('Add a number') : _prettyPhone(user.phone!), style: Txt.body)),
             if (user.phoneVerified) ...[
               Icon(Icons.verified_rounded, size: 16, color: AppColors.success),
               const SizedBox(width: 8),
             ],
-            Text('Change', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+            Text(tr('Change'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
           ]),
         ),
       ],
@@ -283,7 +284,7 @@ class _ChangePhoneScreenState extends State<ChangePhoneScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.code == 'PHONE_TAKEN' ? 'This number belongs to another account.' : e.userMessage;
+        _error = e.code == 'PHONE_TAKEN' ? tr('This number belongs to another account.') : e.userMessage;
       });
     }
   }
@@ -299,7 +300,7 @@ class _ChangePhoneScreenState extends State<ChangePhoneScreen> {
       await context.read<AppState>().setPhone(_phone.text, token);
       if (!mounted) return;
       HapticFeedback.mediumImpact();
-      showToast(context, 'Number updated');
+      showToast(context, tr('Number updated'));
       Navigator.pop(context);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -315,23 +316,23 @@ class _ChangePhoneScreenState extends State<ChangePhoneScreen> {
   Widget build(BuildContext context) {
     final available = context.select<AppState, bool>((s) => s.authConfig.otpAvailable);
     if (!available) {
-      return const ComingSoonView(
+      return ComingSoonView(
         icon: Icons.sms_outlined,
-        title: 'Changing your number opens soon',
-        subtitle: 'We\'ll verify your new number by SMS once text messages are switched on.',
+        title: tr('Changing your number opens soon'),
+        subtitle: tr('We\'ll verify your new number by SMS once text messages are switched on.'),
         showBack: true,
       );
     }
     return _Page(
-      title: 'Change number',
+      title: tr('Change number'),
       bottom: GradientButton(
-        label: _sent ? 'Verify' : 'Send code',
+        label: _sent ? tr('Verify') : tr('Send code'),
         height: 52,
         loading: _busy,
         onTap: _busy ? null : (_sent ? (_code.text.length == 6 ? _verify : null) : (_phone.text.isNotEmpty ? _send : null)),
       ),
       children: [
-        Text(_sent ? 'Enter the code sent to +91 ${_phone.text}.' : 'We\'ll text a 6-digit code to your new number.', style: Txt.bodyMuted),
+        Text(_sent ? tr('Enter the code sent to +91 {0}.', [_phone.text]) : tr('We\'ll text a 6-digit code to your new number.'), style: Txt.bodyMuted),
         const SizedBox(height: 18),
         if (!_sent)
           PhoneField(controller: _phone, autofocus: true, onChanged: (_) => setState(() => _error = null), errorText: _error)
@@ -368,9 +369,9 @@ class _SecurityScreenState extends State<SecurityScreen> {
   Future<void> _signOutEverywhere() async {
     final ok = await _confirm(
       context,
-      title: 'Sign out of all devices?',
-      body: 'You\'ll need to log in again on every phone, including this one.',
-      action: 'Sign out everywhere',
+      title: tr('Sign out of all devices?'),
+      body: tr('You\'ll need to log in again on every phone, including this one.'),
+      action: tr('Sign out everywhere'),
     );
     if (!ok || !mounted) return;
     final state = context.read<AppState>();
@@ -387,10 +388,10 @@ class _SecurityScreenState extends State<SecurityScreen> {
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: SheetContainer(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Delete your account?', style: Txt.h1),
+            Text(tr('Delete your account?'), style: Txt.h1),
             const SizedBox(height: 6),
             Text(
-              'Your profile, saved partners and addresses will be removed and you\'ll be signed out. This can\'t be undone.',
+              tr('Your profile, saved partners and addresses will be removed and you\'ll be signed out. This can\'t be undone.'),
               style: Txt.bodyMuted,
             ),
             const SizedBox(height: 14),
@@ -399,11 +400,11 @@ class _SecurityScreenState extends State<SecurityScreen> {
               maxLength: 300,
               maxLines: 2,
               style: Txt.body,
-              decoration: const InputDecoration(hintText: 'Why are you leaving? (optional)', counterText: ''),
+              decoration: InputDecoration(hintText: tr('Why are you leaving? (optional)'), counterText: ''),
             ),
             const SizedBox(height: 14),
-            GradientButton(label: 'Delete my account', height: 50, onTap: () => Navigator.pop(ctx, true)),
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep my account')),
+            GradientButton(label: tr('Delete my account'), height: 50, onTap: () => Navigator.pop(ctx, true)),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep my account'))),
           ]),
         ),
       ),
@@ -415,7 +416,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
       await state.deleteAccount(reason: r.isEmpty ? null : r);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(fadeRoute(const AuthScreen()), (_) => false);
-      showToast(context, 'Your account was deleted');
+      showToast(context, tr('Your account was deleted'));
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -424,7 +425,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   @override
   Widget build(BuildContext context) {
     return _Page(
-      title: 'Password & security',
+      title: tr('Password & security'),
       onRefresh: _reload,
       children: [
         Card2(
@@ -432,22 +433,22 @@ class _SecurityScreenState extends State<SecurityScreen> {
           child: Row(children: [
             Icon(Icons.lock_outline_rounded, size: 21, color: AppColors.text),
             const SizedBox(width: 14),
-            Expanded(child: Text('Change password', style: Txt.body)),
+            Expanded(child: Text(tr('Change password'), style: Txt.body)),
             Icon(Icons.chevron_right_rounded, color: AppColors.muted),
           ]),
         ),
         const SizedBox(height: 24),
-        Text('SIGNED-IN DEVICES', style: Txt.tiny),
+        Text(tr('SIGNED-IN DEVICES'), style: Txt.tiny),
         const SizedBox(height: 10),
         FutureBuilder<List<DeviceSession>>(
           future: _sessions,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const ShimmerBox(height: 120, radius: 18);
             if (snap.hasError) {
-              return ErrorRetry(message: snap.error is ApiException ? (snap.error as ApiException).userMessage : 'Couldn\'t load devices.', onRetry: _reload);
+              return ErrorRetry(message: snap.error is ApiException ? (snap.error as ApiException).userMessage : tr('Couldn\'t load devices.'), onRetry: _reload);
             }
             final list = snap.data!;
-            if (list.isEmpty) return Text('No other devices.', style: Txt.bodyMuted);
+            if (list.isEmpty) return Text(tr('No other devices.'), style: Txt.bodyMuted);
             return Card2(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(children: [
@@ -462,8 +463,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
                     title: Text(d.deviceName ?? d.app, style: Txt.body),
                     subtitle: Text(
                       [
-                        if (d.isCurrent) 'This device',
-                        if (!d.isCurrent && d.lastUsed != null) 'Last used ${relativeDay(d.lastUsed!)}',
+                        if (d.isCurrent) tr('This device'),
+                        if (!d.isCurrent && d.lastUsed != null) tr('Last used {0}', [relativeDay(d.lastUsed!)]),
                         ?d.ip,
                       ].join(' · '),
                       style: Txt.small,
@@ -475,12 +476,12 @@ class _SecurityScreenState extends State<SecurityScreen> {
           },
         ),
         const SizedBox(height: 12),
-        OutlineBtn(label: 'Sign out of all devices', icon: Icons.devices_other_rounded, onTap: _signOutEverywhere),
+        OutlineBtn(label: tr('Sign out of all devices'), icon: Icons.devices_other_rounded, onTap: _signOutEverywhere),
         const SizedBox(height: 32),
         Center(
           child: TextButton(
             onPressed: _delete,
-            child: Text('Delete account', style: Txt.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600)),
+            child: Text(tr('Delete account'), style: Txt.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600)),
           ),
         ),
       ],
@@ -495,7 +496,7 @@ Future<bool> _confirm(BuildContext context, {required String title, required Str
       title: Text(title),
       content: Text(body),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
         TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
       ],
     ),
@@ -528,7 +529,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    if (_next.text != _confirmC.text) return setState(() => _errors = {'confirm_password': 'Passwords don\'t match'});
+    if (_next.text != _confirmC.text) return setState(() => _errors = {'confirm_password': tr('Passwords don\'t match')});
     setState(() {
       _busy = true;
       _errors = {};
@@ -536,7 +537,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     try {
       await context.read<AppState>().changePassword(_current.text, _next.text);
       if (!mounted) return;
-      showToast(context, 'Password changed');
+      showToast(context, tr('Password changed'));
       Navigator.pop(context);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -553,20 +554,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     void changed(_) => setState(() => _errors = {});
     return _Page(
-      title: 'Change password',
+      title: tr('Change password'),
       bottom: GradientButton(
-        label: 'Change password',
+        label: tr('Change password'),
         height: 52,
         loading: _busy,
         onTap: _current.text.isNotEmpty && _next.text.isNotEmpty && _confirmC.text.isNotEmpty && !_busy ? _save : null,
       ),
       children: [
-        const FieldLabel('Current password'),
-        PasswordField(controller: _current, hint: 'Current password', onChanged: changed, errorText: _errors['current_password']),
-        const FieldLabel('New password'),
-        PasswordField(controller: _next, hint: '8+ characters, a letter and a number', onChanged: changed, errorText: _errors['new_password']),
-        const FieldLabel('Confirm new password'),
-        PasswordField(controller: _confirmC, hint: 'Type it again', onChanged: changed, errorText: _errors['confirm_password']),
+        FieldLabel(tr('Current password')),
+        PasswordField(controller: _current, hint: tr('Current password'), onChanged: changed, errorText: _errors['current_password']),
+        FieldLabel(tr('New password')),
+        PasswordField(controller: _next, hint: tr('8+ characters, a letter and a number'), onChanged: changed, errorText: _errors['new_password']),
+        FieldLabel(tr('Confirm new password')),
+        PasswordField(controller: _confirmC, hint: tr('Type it again'), onChanged: changed, errorText: _errors['confirm_password']),
       ],
     );
   }
@@ -607,26 +608,26 @@ class _AddressesScreenState extends State<AddressesScreen> {
       builder: (_) => _AddressSheet(existing: a),
     );
     if (saved == null || !mounted) return;
-    await runAction(context, () => context.read<AppState>().saveAddress(saved), done: 'Address saved');
+    await runAction(context, () => context.read<AppState>().saveAddress(saved), done: tr('Address saved'));
   }
 
   @override
   Widget build(BuildContext context) {
     final list = context.watch<AppState>().addresses;
     return _Page(
-      title: 'Saved addresses',
+      title: tr('Saved addresses'),
       onRefresh: _load,
-      bottom: OutlineBtn(label: 'Add an address', icon: Icons.add_rounded, height: 50, onTap: () => _edit()),
+      bottom: OutlineBtn(label: tr('Add an address'), icon: Icons.add_rounded, height: 50, onTap: () => _edit()),
       children: [
         if (_loading)
           const ShimmerBox(height: 90, radius: 18)
         else if (_error != null)
           ErrorRetry(message: _error!, onRetry: _load)
         else if (list.isEmpty)
-          const EmptyState(
+          EmptyState(
             icon: Icons.location_on_outlined,
-            title: 'No addresses yet',
-            subtitle: 'Save your home or venue so partners know where to come.',
+            title: tr('No addresses yet'),
+            subtitle: tr('Save your home or venue so partners know where to come.'),
           )
         else
           for (final a in list)
@@ -641,10 +642,10 @@ class _AddressesScreenState extends State<AddressesScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Text(a.label, style: Txt.h3),
+                        Text(trIn('address', a.label), style: Txt.h3),
                         if (a.isDefault) ...[
                           const SizedBox(width: 8),
-                          Text('DEFAULT', style: Txt.tiny.copyWith(color: AppColors.accent)),
+                          Text(tr('DEFAULT'), style: Txt.tiny.copyWith(color: AppColors.accent)),
                         ],
                       ]),
                       const SizedBox(height: 2),
@@ -652,12 +653,12 @@ class _AddressesScreenState extends State<AddressesScreen> {
                     ]),
                   ),
                   IconButton(
-                    tooltip: 'Delete',
+                    tooltip: tr('Delete'),
                     icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.muted),
                     onPressed: () async {
-                      final ok = await _confirm(context, title: 'Delete this address?', body: a.oneLine, action: 'Delete');
+                      final ok = await _confirm(context, title: tr('Delete this address?'), body: a.oneLine, action: tr('Delete'));
                       if (ok && context.mounted) {
-                        await runAction(context, () => context.read<AppState>().deleteAddress(a.id), done: 'Address deleted');
+                        await runAction(context, () => context.read<AppState>().deleteAddress(a.id), done: tr('Address deleted'));
                       }
                     },
                   ),
@@ -706,11 +707,11 @@ class _AddressSheetState extends State<_AddressSheet> {
         child: Flexible(
           child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(widget.existing == null ? 'New address' : 'Edit address', style: Txt.h1),
+            Text(widget.existing == null ? tr('New address') : tr('Edit address'), style: Txt.h1),
             const SizedBox(height: 14),
             Wrap(spacing: 8, children: [
               for (final l in const ['Home', 'Work', 'Venue', 'Other'])
-                ChoiceChip(label: Text(l), selected: _label == l, onSelected: (_) => setState(() => _label = l)),
+                ChoiceChip(label: Text(trIn('address', l)), selected: _label == l, onSelected: (_) => setState(() => _label = l)),
             ]),
             const SizedBox(height: 12),
             TextField(
@@ -718,12 +719,12 @@ class _AddressSheetState extends State<_AddressSheet> {
               onChanged: (_) => setState(() {}),
               style: Txt.body,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'House / flat, street'),
+              decoration: InputDecoration(hintText: tr('House / flat, street')),
             ),
             const SizedBox(height: 10),
-            TextField(controller: _line2, style: Txt.body, decoration: const InputDecoration(hintText: 'Building, colony (optional)')),
+            TextField(controller: _line2, style: Txt.body, decoration: InputDecoration(hintText: tr('Building, colony (optional)'))),
             const SizedBox(height: 10),
-            TextField(controller: _landmark, style: Txt.body, decoration: const InputDecoration(hintText: 'Landmark (optional)')),
+            TextField(controller: _landmark, style: Txt.body, decoration: InputDecoration(hintText: tr('Landmark (optional)'))),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(
@@ -731,7 +732,7 @@ class _AddressSheetState extends State<_AddressSheet> {
                   controller: _area,
                   style: Txt.body,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(hintText: 'Locality'),
+                  decoration: InputDecoration(hintText: tr('Locality')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -743,7 +744,7 @@ class _AddressSheetState extends State<_AddressSheet> {
                   style: Txt.body,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                  decoration: const InputDecoration(hintText: 'PIN code'),
+                  decoration: InputDecoration(hintText: tr('PIN code')),
                 ),
               ),
             ]),
@@ -751,11 +752,11 @@ class _AddressSheetState extends State<_AddressSheet> {
               contentPadding: EdgeInsets.zero,
               value: _default,
               activeTrackColor: AppColors.text,
-              title: Text('Use as default', style: Txt.body),
+              title: Text(tr('Use as default'), style: Txt.body),
               onChanged: (v) => setState(() => _default = v),
             ),
             GradientButton(
-              label: 'Save address',
+              label: tr('Save address'),
               height: 50,
               onTap: ok
                   ? () => Navigator.pop(
@@ -849,7 +850,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             budgetMax: _budgetSet ? _budget.end.round() : null,
             channels: _channels,
           ),
-      done: 'Preferences saved',
+      done: tr('Preferences saved'),
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -859,30 +860,30 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   @override
   Widget build(BuildContext context) {
     return _Page(
-      title: 'Preferences',
-      bottom: _loading || _error != null ? null : GradientButton(label: 'Save', height: 52, loading: _saving, onTap: _saving ? null : _save),
+      title: tr('Preferences'),
+      bottom: _loading || _error != null ? null : GradientButton(label: tr('Save'), height: 52, loading: _saving, onTap: _saving ? null : _save),
       children: [
         if (_loading)
           const ShimmerBox(height: 240, radius: 18)
         else if (_error != null)
           ErrorRetry(message: _error!, onRetry: _load)
         else ...[
-          Text('WHAT YOU SHOOT', style: Txt.tiny),
+          Text(tr('WHAT YOU SHOOT'), style: Txt.tiny),
           const SizedBox(height: 4),
-          Text('We\'ll show these first.', style: Txt.small),
+          Text(tr('We\'ll show these first.'), style: Txt.small),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final (tag, label) in context.watch<AppState>().categoryTags(fallback: shootTypes, keep: _initialCats))
               FilterChip(
-                label: Text(label),
+                label: Text(tr(label)),
                 selected: _cats.contains(tag),
                 onSelected: (v) => setState(() => v ? _cats.add(tag) : _cats.remove(tag)),
               ),
           ]),
           const SizedBox(height: 26),
           Row(children: [
-            Expanded(child: Text('BUDGET', style: Txt.tiny)),
-            Text(_budgetSet ? '${money(_budget.start.round())} – ${money(_budget.end.round())}' : 'Any', style: Txt.small),
+            Expanded(child: Text(tr('BUDGET'), style: Txt.tiny)),
+            Text(_budgetSet ? '${money(_budget.start.round())} – ${money(_budget.end.round())}' : tr('Any'), style: Txt.small),
           ]),
           RangeSlider(
             values: _budget,
@@ -898,10 +899,10 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           if (_budgetSet)
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(onPressed: () => setState(() => _budgetSet = false), child: const Text('Any budget')),
+              child: TextButton(onPressed: () => setState(() => _budgetSet = false), child: Text(tr('Any budget'))),
             ),
           const SizedBox(height: 18),
-          Text('NOTIFY ME BY', style: Txt.tiny),
+          Text(tr('NOTIFY ME BY'), style: Txt.tiny),
           const SizedBox(height: 6),
           Card2(
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -911,7 +912,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                   contentPadding: EdgeInsets.zero,
                   value: _channels[e.key] ?? false,
                   activeTrackColor: AppColors.text,
-                  title: Text(e.value, style: Txt.body),
+                  title: Text(tr(e.value), style: Txt.body),
                   onChanged: (v) => setState(() => _channels = {..._channels, e.key: v}),
                 ),
             ]),
@@ -943,14 +944,14 @@ class _SavedPartnersScreenState extends State<SavedPartnersScreen> {
     final state = context.watch<AppState>();
     final list = state.favouriteVendors.where((v) => state.favourites.contains(v.id)).toList();
     return _Page(
-      title: 'Saved',
+      title: tr('Saved'),
       onRefresh: state.loadFavourites,
       children: [
         if (list.isEmpty)
-          const EmptyState(
+          EmptyState(
             icon: Icons.favorite_border_rounded,
-            title: 'Nothing saved yet',
-            subtitle: 'Tap the heart on any studio, photographer or creator to keep them here.',
+            title: tr('Nothing saved yet'),
+            subtitle: tr('Tap the heart on any studio, photographer or creator to keep them here.'),
           )
         else
           for (final v in list)

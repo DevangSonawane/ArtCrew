@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:tangoproductions/core/format.dart';
 import 'package:tangoproductions/core/theme.dart';
+import 'package:tangoproductions/data/discovery.dart';
 import 'package:tangoproductions/data/kyc.dart';
 import 'package:tangoproductions/data/mock_data.dart';
 import 'package:tangoproductions/data/models.dart';
@@ -99,8 +100,12 @@ AppState _partner(VendorType t, PartnerStatus status) {
     );
 }
 
+/// The language the screens are drawn in; every screen is checked in each.
+var _lang = AppLang.en;
+
 Future<void> _render(WidgetTester tester, AppState state, Widget screen, String name,
     {Future<void> Function()? interact}) async {
+  state.lang = _lang;
   final overflows = <String>[];
   final previous = FlutterError.onError;
   FlutterError.onError = (details) {
@@ -128,11 +133,23 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   setUp(() {
+    AppColors.dark = false;
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.physicalSize = _size * 3;
     binding.platformDispatcher.views.first.devicePixelRatio = 3;
   });
 
+  tearDownAll(() => AppState().lang = AppLang.en);
+
+  for (final l in AppLang.values) {
+    group(l.english, () {
+      setUp(() => _lang = l);
+      _screens();
+    });
+  }
+}
+
+void _screens() {
   for (final dark in [false, true]) {
     testWidgets('auth screens ${dark ? 'dark' : 'light'}', (tester) async {
       final s = AppState();

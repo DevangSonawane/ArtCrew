@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/gallery_api.dart';
@@ -70,10 +71,10 @@ class _DeliverySectionState extends State<DeliverySection> {
     if (id == null) {
       final ok = await askText(
         context,
-        title: 'Start the album',
-        body: 'Upload the design page by page for the client to review.',
-        hint: 'e.g. Wedding album, 40 pages',
-        confirm: 'Start',
+        title: tr('Start the album'),
+        body: tr('Upload the design page by page for the client to review.'),
+        hint: tr('e.g. Wedding album, 40 pages'),
+        confirm: trIn('button', 'Start'),
         onSave: (t) async {
           try {
             id = (await GalleryApi.createAlbum(widget.booking.id, t)).id;
@@ -96,13 +97,13 @@ class _DeliverySectionState extends State<DeliverySection> {
       // Nothing delivered for this booking, or not on this server.
       if (_error == null || _error!.isNotFound) return const SizedBox.shrink();
       return Row(children: [
-        Expanded(child: Text('Delivery progress didn\'t load.', style: Txt.small)),
-        TextButton(onPressed: _load, child: Text('Try again', style: Txt.h3)),
+        Expanded(child: Text(tr('Delivery progress didn\'t load.'), style: Txt.small)),
+        TextButton(onPressed: _load, child: Text(tr('Try again'), style: Txt.h3)),
       ]);
     }
     final next = d.steps.indexWhere((s) => !s.done);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Delivery', style: Txt.h3),
+      Text(tr('Delivery'), style: Txt.h3),
       const SizedBox(height: 8),
       Card2(
         child: Column(children: [
@@ -111,17 +112,17 @@ class _DeliverySectionState extends State<DeliverySection> {
       ),
       const SizedBox(height: 6),
       if (widget.partner) ...[
-        _Row(Icons.photo_library_outlined, d.galleryId == null ? 'Create the gallery' : 'Gallery', d.galleryId == null ? null : mediaCounts(d.photoCount, d.videoCount), _gallery),
-        _Row(Icons.auto_stories_outlined, d.albumId == null ? 'Start the album' : 'Album', d.albumStatus?.labelFor(partner: true), _album),
+        _Row(Icons.photo_library_outlined, d.galleryId == null ? tr('Create the gallery') : tr('Gallery'), d.galleryId == null ? null : mediaCounts(d.photoCount, d.videoCount), _gallery),
+        _Row(Icons.auto_stories_outlined, d.albumId == null ? tr('Start the album') : tr('Album'), d.albumStatus?.labelFor(partner: true), _album),
       ] else ...[
         if (d.galleryId != null)
           _Row(
             Icons.photo_library_outlined,
-            'Your photos',
-            d.galleryPublished ? mediaCounts(d.photoCount, d.videoCount) : 'Being edited',
+            tr('Your photos'),
+            d.galleryPublished ? mediaCounts(d.photoCount, d.videoCount) : tr('Being edited'),
             () => _open(ClientGalleryScreen(galleryId: d.galleryId!, expected: d.expectedDate)),
           ),
-        if (d.albumId != null) _Row(Icons.auto_stories_outlined, 'Your album', d.albumStatus?.labelFor(partner: false), () => _open(AlbumScreen(albumId: d.albumId!))),
+        if (d.albumId != null) _Row(Icons.auto_stories_outlined, tr('Your album'), d.albumStatus?.labelFor(partner: false), () => _open(AlbumScreen(albumId: d.albumId!))),
       ],
     ]);
   }
@@ -136,7 +137,7 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: '${step.label}, ${step.done ? 'done' : 'not yet'}',
+        label: '${step.label}, ${step.done ? 'done' : tr('not yet')}',
         excludeSemantics: true,
         child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -154,7 +155,7 @@ class _Step extends StatelessWidget {
             if (step.done && step.at != null)
               Text(dayYear(step.at!), style: Txt.small)
             else if (expected != null)
-              Text('Expected ${dayYear(expected!)}', style: Txt.small),
+              Text(tr('Expected {0}', [dayYear(expected!)]), style: Txt.small),
           ]),
         ),
       );

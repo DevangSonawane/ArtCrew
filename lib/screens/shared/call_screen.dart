@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/comms.dart';
@@ -32,10 +33,10 @@ Future<void> startBookingCall(
           child: Icon(Icons.shield_outlined, color: AppColors.text, size: 32),
         ).animate().scale(duration: 500.ms, curve: Curves.elasticOut),
         const SizedBox(height: 16),
-        Text('Call $name', style: Txt.h2, textAlign: TextAlign.center),
+        Text(tr('Call {0}', [name]), style: Txt.h2, textAlign: TextAlign.center),
         const SizedBox(height: 8),
         Text(
-          'Art Crew rings your phone first, then connects you. Neither of you sees the other\'s real number.',
+          tr('Art Crew rings your phone first, then connects you. Neither of you sees the other\'s real number.'),
           textAlign: TextAlign.center,
           style: Txt.bodyMuted,
         ),
@@ -51,7 +52,7 @@ Future<void> startBookingCall(
           ]),
         ),
         const SizedBox(height: 20),
-        GradientButton(label: 'Call now', icon: Icons.call_rounded, onTap: () => Navigator.pop(ctx, true)),
+        GradientButton(label: tr('Call now'), icon: Icons.call_rounded, onTap: () => Navigator.pop(ctx, true)),
       ]),
     ),
   );
@@ -65,19 +66,19 @@ Future<void> startBookingCall(
     if (!context.mounted) return;
     switch (e.code) {
       case 'PHONE_REQUIRED':
-        showToast(context, 'Add your phone number to make calls.', icon: Icons.phone_outlined);
+        showToast(context, tr('Add your phone number to make calls.'), icon: Icons.phone_outlined);
         await Navigator.of(context).push(fadeRoute(const ChangePhoneScreen()));
       case 'CALL_TOO_SOON':
         final s = e.retryAfter;
-        showToast(context, s == null ? 'You just called. Try again in a minute.' : 'You just called. Try again in $s seconds.', icon: Icons.schedule_rounded);
+        showToast(context, s == null ? tr('You just called. Try again in a minute.') : tr('You just called. Try again in {0} seconds.', [s]), icon: Icons.schedule_rounded);
       case 'CALL_NOT_AVAILABLE' || 'CALLS_NOT_CONFIGURED':
         await _suggestChat(
           context,
-          e.code == 'CALLS_NOT_CONFIGURED' ? 'Calling isn\'t available yet. You can message $name in the chat.' : e.message,
+          e.code == 'CALLS_NOT_CONFIGURED' ? tr('Calling isn\'t available yet. You can message {0} in the chat.', [name]) : e.message,
           onSuggestChat,
         );
       case 'CALL_FAILED':
-        showToast(context, 'The call didn\'t go through. Please try again.', icon: Icons.error_outline_rounded);
+        showToast(context, tr('The call didn\'t go through. Please try again.'), icon: Icons.error_outline_rounded);
       default:
         showError(context, e);
     }
@@ -95,7 +96,7 @@ Future<void> _showRinging(BuildContext context, CallStart r) => showModalBottomS
             child: Icon(Icons.phone_in_talk_rounded, color: AppColors.text, size: 32),
           ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(begin: const Offset(0.94, 0.94), duration: 700.ms),
           const SizedBox(height: 16),
-          Text('Connecting…', style: Txt.h2),
+          Text(tr('Connecting…'), style: Txt.h2),
           const SizedBox(height: 8),
           Text(r.message, textAlign: TextAlign.center, style: Txt.bodyMuted),
           if (r.callerId.isNotEmpty) ...[
@@ -105,16 +106,16 @@ Future<void> _showRinging(BuildContext context, CallStart r) => showModalBottomS
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(16)),
               child: Column(children: [
-                Text('It will ring from', style: Txt.small),
+                Text(tr('It will ring from'), style: Txt.small),
                 const SizedBox(height: 4),
                 Text(r.callerId, style: Txt.h2.copyWith(letterSpacing: 1)),
               ]),
             ),
           ],
           const SizedBox(height: 10),
-          Text('Calls can last up to ${r.maxMinutes} minutes.', style: Txt.small),
+          Text(tr('Calls can last up to {0} minutes.', [r.maxMinutes]), style: Txt.small),
           const SizedBox(height: 18),
-          OutlineBtn(label: 'Done', onTap: () => Navigator.pop(ctx)),
+          OutlineBtn(label: tr('Done'), onTap: () => Navigator.pop(ctx)),
         ]),
       ),
     );
@@ -128,11 +129,11 @@ Future<void> _suggestChat(BuildContext context, String message, VoidCallback? on
     context: context,
     builder: (ctx) => SheetContainer(
       child: Column(children: [
-        Text('Can\'t call right now', style: Txt.h2),
+        Text(tr('Can\'t call right now'), style: Txt.h2),
         const SizedBox(height: 8),
         Text(message, textAlign: TextAlign.center, style: Txt.bodyMuted),
         const SizedBox(height: 20),
-        GradientButton(label: 'Open chat', icon: Icons.chat_bubble_outline_rounded, onTap: () => Navigator.pop(ctx, true)),
+        GradientButton(label: tr('Open chat'), icon: Icons.chat_bubble_outline_rounded, onTap: () => Navigator.pop(ctx, true)),
       ]),
     ),
   );

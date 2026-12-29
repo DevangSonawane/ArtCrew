@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -309,8 +310,8 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Book ${v.name}', style: Txt.h3, overflow: TextOverflow.ellipsis),
-                              Text('Step ${_step + 1} of 2', style: Txt.small),
+                              Text(tr('Book {0}', [v.name]), style: Txt.h3, overflow: TextOverflow.ellipsis),
+                              Text(tr('Step {0} of 2', [_step + 1]), style: Txt.small),
                             ],
                           ),
                         ),
@@ -362,7 +363,7 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 160),
       children: [
-        Text(packages.isEmpty ? 'Book a full day' : 'Choose a package', style: Txt.h1.copyWith(fontSize: 20))
+        Text(packages.isEmpty ? tr('Book a full day') : tr('Choose a package'), style: Txt.h1.copyWith(fontSize: 20))
             .animate()
             .fadeIn()
             .slideY(begin: 0.2),
@@ -379,15 +380,15 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
           const SizedBox(height: 22),
           Row(
             children: [
-              Expanded(child: Text('Services', style: Txt.h3)),
+              Expanded(child: Text(tr('Services'), style: Txt.h3)),
               Text(
-                _wholePackage ? 'Complete package' : '${_partIds.length} of ${_package!.parts.length} selected',
+                _wholePackage ? tr('Complete package') : tr('{0} of {1} selected', [_partIds.length, _package!.parts.length]),
                 style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Text('Untick anything you don\'t need.', style: Txt.small),
+          Text(tr('Untick anything you don\'t need.'), style: Txt.small),
           const SizedBox(height: 10),
           Card2(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -406,13 +407,13 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
           ),
           if (_partIds.isEmpty) ...[
             const SizedBox(height: 8),
-            Text('Pick at least one service', style: Txt.small.copyWith(color: AppColors.danger)),
+            Text(tr('Pick at least one service'), style: Txt.small.copyWith(color: AppColors.danger)),
           ],
         ],
         const SizedBox(height: 26),
-        Text('Select dates', style: Txt.h3),
+        Text(tr('Select dates'), style: Txt.h3),
         const SizedBox(height: 4),
-        Text('One date, or up to 10 for a longer shoot', style: Txt.small),
+        Text(tr('One date, or up to 10 for a longer shoot'), style: Txt.small),
         const SizedBox(height: 12),
         BookingCalendar(
           availability: _availability,
@@ -425,7 +426,7 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
           _infoRow(Icons.check_circle_rounded, AppColors.success, _sortedDates.map(dateLabel).join(', ')),
           if (_package == null && _dates.length > 1) ...[
             const SizedBox(height: 8),
-            _infoRow(Icons.receipt_long_rounded, AppColors.accent, '${money(v.dayRate)} × ${_dates.length} days = ${money(_base)}'),
+            _infoRow(Icons.receipt_long_rounded, AppColors.accent, tr('{0} × {1} days = {2}', [money(v.dayRate), _dates.length, money(_base)])),
           ],
         ],
         ..._addOnsSection(),
@@ -443,11 +444,11 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 160),
       children: [
-        Text('When do you need the studio?', style: Txt.h1.copyWith(fontSize: 20)).animate().fadeIn().slideY(begin: 0.2),
+        Text(tr('When do you need the studio?'), style: Txt.h1.copyWith(fontSize: 20)).animate().fadeIn().slideY(begin: 0.2),
         const SizedBox(height: 18),
         if (both) ...[
           SegmentedToggle(
-            options: const ['By the hour', 'Full day'],
+            options: [tr('By the hour'), tr('Full day')],
             icons: const [Icons.schedule_rounded, Icons.wb_sunny_rounded],
             index: _fullDay ? 1 : 0,
             onChanged: (i) => setState(() => _fullDay = i == 1),
@@ -468,7 +469,7 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
         else ...[
           Row(
             children: [
-              Text('Duration', style: Txt.h3),
+              Text(tr('Duration'), style: Txt.h3),
               const Spacer(),
               _Stepper(
                 value: _hours,
@@ -482,10 +483,10 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
             ],
           ),
           const SizedBox(height: 22),
-          Text('Start time', style: Txt.h3),
+          Text(tr('Start time'), style: Txt.h3),
           const SizedBox(height: 12),
           if (_date == null)
-            Text('Pick a date to see free hours.', style: Txt.bodyMuted)
+            Text(tr('Pick a date to see free hours.'), style: Txt.bodyMuted)
           else
             HourGrid(
               open: _open,
@@ -517,18 +518,18 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Full day', style: Txt.h3)),
+              Expanded(child: Text(tr('Full day'), style: Txt.h3)),
               Text(money(v.dayRate), style: Txt.h3),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            '${hourLabel(_open)} – ${hourLabel(_close)}${v.hourlyRate > 0 && saved > 0 ? ' · saves ${money(saved)}' : ''}',
+            '${hourLabel(_open)} – ${hourLabel(_close)}${v.hourlyRate > 0 && saved > 0 ? tr(' · saves {0}', [money(saved)]) : ''}',
             style: Txt.small,
           ),
           if (_date != null && _dayPartlyBooked) ...[
             const SizedBox(height: 10),
-            Text('Some hours are already booked on this day. Pick another date.', style: Txt.small.copyWith(color: AppColors.danger)),
+            Text(tr('Some hours are already booked on this day. Pick another date.'), style: Txt.small.copyWith(color: AppColors.danger)),
           ],
         ],
       ),
@@ -551,8 +552,8 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
       const SizedBox(height: 26),
       Row(
         children: [
-          Expanded(child: Text('Add-ons', style: Txt.h3)),
-          Text(_addOnIds.isEmpty ? 'Optional' : '+${money(_addOnsTotal)}', style: Txt.small),
+          Expanded(child: Text(tr('Add-ons'), style: Txt.h3)),
+          Text(_addOnIds.isEmpty ? tr('Optional') : '+${money(_addOnsTotal)}', style: Txt.small),
         ],
       ),
       const SizedBox(height: 12),
@@ -576,18 +577,18 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 160),
       children: [
-        Text('Review & pay', style: Txt.h1.copyWith(fontSize: 20)),
+        Text(tr('Review & pay'), style: Txt.h1.copyWith(fontSize: 20)),
         const SizedBox(height: 18),
         Card2(
           child: Column(
             children: [
-              _kv(_dates.length > 1 ? 'Dates' : 'Date', _sortedDates.map(dateLabel).join(', ')),
+              _kv(_dates.length > 1 ? tr('Dates') : tr('Date'), _sortedDates.map(dateLabel).join(', ')),
               if (_byDate)
-                _kv(_package == null ? 'Booking' : 'Package', _package?.name ?? 'Full day')
+                _kv(_package == null ? tr('Booking') : tr('Package'), _package?.name ?? tr('Full day'))
               else
                 _kv(
-                  'Time',
-                  _fullDay || _startHour == null ? 'Full day' : '${hourLabel(_startHour!)} – ${hourLabel(_startHour! + _hours)}',
+                  tr('Time'),
+                  _fullDay || _startHour == null ? tr('Full day') : '${hourLabel(_startHour!)} – ${hourLabel(_startHour! + _hours)}',
                 ),
             ],
           ),
@@ -603,15 +604,15 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Divider(color: AppColors.border, height: 1),
               ),
-              _price('Total', money(q.total), bold: true),
+              _price(tr('Total'), money(q.total), bold: true),
               const SizedBox(height: 8),
-              _price('Pay now (${q.advancePercent}%)', money(q.advance), bold: true),
-              _price('Pay ${v.isStudio ? 'the studio' : v.name.split(' ').first} directly', money(q.balance)),
+              _price(tr('Pay now ({0}%)', [q.advancePercent]), money(q.advance), bold: true),
+              _price(tr('Pay {0} directly', [v.isStudio ? tr('the studio') : v.name.split(' ').first]), money(q.balance)),
             ],
           ),
         ),
         const SizedBox(height: 22),
-        Text(v.isStudio ? 'Studio address' : 'Shoot location', style: Txt.h3),
+        Text(v.isStudio ? tr('Studio address') : tr('Shoot location'), style: Txt.h3),
         const SizedBox(height: 10),
         TextField(
           controller: _location,
@@ -623,15 +624,15 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
           decoration: InputDecoration(
             counterText: '',
             prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.accent),
-            hintText: 'Where should they come?',
+            hintText: tr('Where should they come?'),
           ),
         ),
         if (_location.text.trim().isEmpty) ...[
           const SizedBox(height: 6),
-          Text('Add a location to continue', style: Txt.small.copyWith(color: AppColors.danger)),
+          Text(tr('Add a location to continue'), style: Txt.small.copyWith(color: AppColors.danger)),
         ],
         const SizedBox(height: 18),
-        Text('Notes (optional)', style: Txt.h3),
+        Text(tr('Notes (optional)'), style: Txt.h3),
         const SizedBox(height: 10),
         TextField(
           controller: _notes,
@@ -639,15 +640,14 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
           maxLength: 1000,
           style: Txt.body,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             counterText: '',
-            hintText: 'Timings, mood, number of people…',
+            hintText: tr('Timings, mood, number of people…'),
           ),
         ),
         const SizedBox(height: 18),
         Text(
-          'Full refund if ${v.isStudio ? 'the studio' : v.name.split(' ').first} can\'t take it, or if you cancel 7 days or more before the shoot. '
-          '50% up to 48 hours before.',
+          tr('Full refund if {0} can\'t take it, or if you cancel 7 days or more before the shoot. 50% up to 48 hours before.', [v.isStudio ? tr('the studio') : v.name.split(' ').first]),
           style: Txt.small,
         ),
       ],
@@ -696,7 +696,7 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Total', style: Txt.small),
+                    Text(tr('Total'), style: Txt.small),
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 250),
                       child: Text(money(_total), key: ValueKey(_total), style: Txt.h2),
@@ -707,7 +707,7 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
               ],
               Expanded(
                 child: GradientButton(
-                  label: _step == 0 ? 'Continue' : 'Pay ${money(_quote?.advance ?? 0)}',
+                  label: _step == 0 ? tr('Continue') : tr('Pay {0}', [money(_quote?.advance ?? 0)]),
                   icon: _step == 1 ? Icons.lock_rounded : Icons.arrow_forward_rounded,
                   loading: _busy,
                   onTap: _busy ? () {} : (_canContinue ? (_step == 0 ? _continue : _pay) : null),
@@ -766,9 +766,9 @@ class _FullDayOption extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Full day', style: Txt.h3.copyWith(fontSize: 15)),
+                  Text(tr('Full day'), style: Txt.h3.copyWith(fontSize: 15)),
                   const SizedBox(height: 2),
-                  Text('Whole-day coverage', style: Txt.small),
+                  Text(tr('Whole-day coverage'), style: Txt.small),
                 ],
               ),
             ),
@@ -817,8 +817,8 @@ class _PackagePickerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final serviceLabel = package.hasParts
-        ? '${package.parts.length} bookable services'
-        : package.duration;
+        ? tr('{0} bookable services', [package.parts.length])
+        : tr(package.duration);
     return Pressable(
       onTap: onTap,
       child: AnimatedContainer(
@@ -860,7 +860,7 @@ class _PackagePickerTile extends StatelessWidget {
               children: [
                 Text(money(package.price), style: Txt.h3),
                 Text(
-                  package.hasParts ? 'all services' : 'per package',
+                  package.hasParts ? tr('all services') : tr('per package'),
                   style: Txt.small.copyWith(fontSize: 10),
                 ),
               ],
@@ -1024,7 +1024,7 @@ class _StepIndicator extends StatelessWidget {
                     if (done) const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        _labels[i],
+                        tr(_labels[i]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Txt.small.copyWith(
@@ -1094,7 +1094,7 @@ class _Stepper extends StatelessWidget {
               duration: const Duration(milliseconds: 200),
               transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
               child: Text(
-                '$value hr${value > 1 ? 's' : ''}',
+                tr('{0} hr{1}', [value, value > 1 ? 's' : '']),
                 key: ValueKey(value),
                 textAlign: TextAlign.center,
                 style: Txt.h3,
@@ -1156,9 +1156,9 @@ class _PayingOverlay extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 24),
-                      Text('Finishing your booking', style: Txt.h3),
+                      Text(tr('Finishing your booking'), style: Txt.h3),
                       const SizedBox(height: 6),
-                      Text('Please don\'t close the app', style: Txt.small),
+                      Text(tr('Please don\'t close the app'), style: Txt.small),
                     ],
                   )
                   .animate()

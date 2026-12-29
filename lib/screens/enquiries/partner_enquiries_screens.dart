@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/enquiries.dart';
+import '../../data/gallery.dart' show countLabel;
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../shared/booking_detail_screen.dart';
@@ -78,33 +80,33 @@ class _EnquiryInboxScreenState extends State<EnquiryInboxScreen> {
                 const BackBtn(),
                 const Spacer(),
                 OutlineBtn(
-                  label: 'Customers',
+                  label: tr('Customers'),
                   icon: Icons.people_outline_rounded,
                   height: 38,
                   onTap: () => Navigator.of(context).push(fadeRoute(const CustomersScreen())),
                 ),
               ]),
               const SizedBox(height: 12),
-              Text('Enquiries', style: Txt.display),
+              Text(tr('Enquiries'), style: Txt.display),
               const SizedBox(height: 6),
-              Text('Clients asking for a custom quote. Reply with a quotation; they book by paying the advance.', style: Txt.bodyMuted),
+              Text(tr('Clients asking for a custom quote. Reply with a quotation; they book by paying the advance.'), style: Txt.bodyMuted),
               const SizedBox(height: 14),
               Row(children: [
                 Expanded(
                   child: TextField(
                     onChanged: (v) => setState(() => _q = v.trim()),
                     style: Txt.body,
-                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Code, client or shoot type'),
+                    decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: tr('Code, client or shoot type')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 PopupMenuButton<EnquiryStatus?>(
-                  tooltip: 'Filter by status',
+                  tooltip: tr('Filter by status'),
                   initialValue: _status,
                   color: AppColors.surface,
                   onSelected: (s) => setState(() => _status = s),
                   itemBuilder: (_) => [
-                    PopupMenuItem<EnquiryStatus?>(value: null, child: Text('Any status', style: Txt.body)),
+                    PopupMenuItem<EnquiryStatus?>(value: null, child: Text(tr('Any status'), style: Txt.body)),
                     for (final s in EnquiryStatus.values) PopupMenuItem(value: s, child: Text(s.partnerLabel, style: Txt.body)),
                   ],
                   child: Container(
@@ -124,7 +126,7 @@ class _EnquiryInboxScreenState extends State<EnquiryInboxScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: InputChip(
-                    label: Text('Status: ${_status!.partnerLabel}'),
+                    label: Text(tr('Status: {0}', [_status!.partnerLabel])),
                     onDeleted: () => setState(() => _status = null),
                   ),
                 ),
@@ -133,7 +135,7 @@ class _EnquiryInboxScreenState extends State<EnquiryInboxScreen> {
               SizedBox(
                 height: 38,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
-                  _chip('All', all.length, _tab == null, () => _select(null)),
+                  _chip(tr('All'), all.length, _tab == null, () => _select(null)),
                   for (final c in CrmStatus.values) _chip(c.label, counts[c]!, _tab == c, () => _select(c), highlight: c == CrmStatus.fresh),
                 ]),
               ),
@@ -145,10 +147,10 @@ class _EnquiryInboxScreenState extends State<EnquiryInboxScreen> {
               else if (list.isEmpty)
                 EmptyState(
                   icon: Icons.inbox_outlined,
-                  title: _q.isNotEmpty || _status != null ? 'No matches' : (_tab == null ? 'No enquiries yet' : 'Nothing in ${_tab!.label}'),
+                  title: _q.isNotEmpty || _status != null ? tr('No matches') : (_tab == null ? tr('No enquiries yet') : tr('Nothing in {0}', [_tab!.label])),
                   subtitle: _q.isNotEmpty || _status != null
-                      ? 'Try another name, code or status.'
-                      : 'When a client taps "Get quotes" on your profile, their request lands here.',
+                      ? tr('Try another name, code or status.')
+                      : tr('When a client taps "Get quotes" on your profile, their request lands here.'),
                 )
               else
                 for (final (i, e) in list.indexed)
@@ -186,7 +188,7 @@ class _EnquiryInboxScreenState extends State<EnquiryInboxScreen> {
                 ),
                 child: Text(
                   '$n',
-                  style: Txt.tiny.copyWith(color: on ? AppColors.onPrimary : (highlight ? AppColors.bg : AppColors.text), letterSpacing: 0),
+                  style: Txt.tiny.copyWith(color: on ? AppColors.onPrimary : (highlight ? AppColors.bg : AppColors.text), letterSpacing: Txt.sp(0)),
                 ),
               ),
             ],
@@ -203,7 +205,7 @@ class InboxTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fresh = e.crmStatus == CrmStatus.fresh && e.status.isActive;
-    final name = e.client?.name ?? 'Client';
+    final name = e.client?.name ?? tr('Client');
     return Card2(
       onTap: () => Navigator.of(context).push(fadeRoute(PartnerEnquiryScreen(enquiryId: e.id))),
       child: Row(children: [
@@ -231,7 +233,7 @@ class InboxTile extends StatelessWidget {
             ]),
             const SizedBox(height: 2),
             Text(
-              [if (e.shootType.isNotEmpty) e.shootType, datesLabel(e.dates, show: 1)].join(' · '),
+              [if (e.shootType.isNotEmpty) tr(e.shootType), datesLabel(e.dates, show: 1)].join(' · '),
               style: Txt.small,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -242,7 +244,7 @@ class InboxTile extends StatelessWidget {
               if (e.quotation != null && e.status != EnquiryStatus.open)
                 Text(money(e.quotation!.total), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600))
               else if (budgetLabel(e.budgetMin, e.budgetMax) case final b?)
-                Text('Budget $b', style: Txt.small.copyWith(fontSize: 11)),
+                Text(tr('Budget {0}', [b]), style: Txt.small.copyWith(fontSize: 11)),
             ]),
           ]),
         ),
@@ -298,15 +300,15 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
     final state = context.read<AppState>();
     final reason = await askReason(
       context,
-      title: 'Decline this enquiry?',
-      body: '${e.client?.name ?? 'The client'} sees your reason.${e.hasActiveQuote ? ' Your quotation is withdrawn.' : ''}',
-      hint: 'e.g. Already booked on the 15th',
-      confirm: 'Decline',
+      title: tr('Decline this enquiry?'),
+      body: tr('{0} sees your reason.{1}', [e.client?.name ?? tr('The client'), e.hasActiveQuote ? tr(' Your quotation is withdrawn.') : '']),
+      hint: tr('e.g. Already booked on the 15th'),
+      confirm: tr('Decline'),
       requireReason: true,
       maxLength: 500,
     );
     if (reason == null || reason.isEmpty || !mounted) return;
-    await _run('decline', () => state.declineEnquiry(e, reason), done: 'Enquiry declined');
+    await _run('decline', () => state.declineEnquiry(e, reason), done: tr('Enquiry declined'));
   }
 
   Future<void> _quote(Enquiry e) async {
@@ -349,16 +351,16 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
     );
     if (r == null || !mounted) return;
     final state = context.read<AppState>();
-    await _run('followup', () => state.addFollowup(e, r.$1, note: r.$2), done: 'Reminder set for ${timeLabel(r.$1)}, ${relativeDay(r.$1).toLowerCase()}');
+    await _run('followup', () => state.addFollowup(e, r.$1, note: r.$2), done: tr('Reminder set for {0}, {1}', [timeLabel(r.$1), relativeDay(r.$1).toLowerCase()]));
   }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final e = state.enquiryById(widget.enquiryId);
-    if (e == null) return LoadingScaffold(title: 'Enquiry', error: _error, onRetry: _load);
+    if (e == null) return LoadingScaffold(title: tr('Enquiry'), error: _error, onRetry: _load);
     final c = e.client;
-    final name = c?.name ?? 'Client';
+    final name = c?.name ?? tr('Client');
     final older = e.quotations.where((q) => q.id != e.quotation?.id).toList();
     final canQuote = e.status == EnquiryStatus.open && !e.hasActiveQuote;
     final canRevise = e.status.isActive && e.hasActiveQuote;
@@ -368,7 +370,7 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          ScreenHeader(e.code.isEmpty ? 'Enquiry' : 'Enquiry ${e.code}', trailing: EnquiryStatusPill(e.status, partner: true)),
+          ScreenHeader(e.code.isEmpty ? tr('Enquiry') : tr('Enquiry {0}', [e.code]), trailing: EnquiryStatusPill(e.status, partner: true)),
           Expanded(
             child: RefreshIndicator(
               color: AppColors.text,
@@ -388,12 +390,12 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                           GestureDetector(
                             onTap: () {
                               Clipboard.setData(ClipboardData(text: c.phone!));
-                              showToast(context, 'Number copied');
+                              showToast(context, tr('Number copied'));
                             },
                             child: Text(c!.phone!, style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
                           )
                         else
-                          Text('Their number shows once they book you', style: Txt.small),
+                          Text(tr('Their number shows once they book you'), style: Txt.small),
                       ]),
                     ),
                   ]),
@@ -401,7 +403,7 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                   const SizedBox(height: 12),
                   ActionRow(
                     Icons.chat_bubble_outline_rounded,
-                    'Chat with $name',
+                    tr('Chat with {0}', [name]),
                     busy: _busy == 'chat',
                     onTap: () async {
                       if (_busy != null) return;
@@ -411,7 +413,7 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                     },
                   ),
                   const SizedBox(height: 18),
-                  Text('Stage', style: Txt.h3),
+                  Text(tr('Stage'), style: Txt.h3),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final s in CrmStatus.values)
@@ -424,7 +426,7 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                   ]),
                   if (e.quotation != null) ...[
                     const SizedBox(height: 20),
-                    Text('Quotation', style: Txt.h3),
+                    Text(tr('Quotation'), style: Txt.h3),
                     const SizedBox(height: 8),
                     _QuoteTile(e.quotation!, onTap: () => open(QuotationScreen(quotationId: e.quotation!.id))),
                     for (final q in older)
@@ -435,10 +437,10 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                   ],
                   if (e.status == EnquiryStatus.booked && e.bookingId != null) ...[
                     const SizedBox(height: 8),
-                    ActionRow(Icons.event_available_rounded, 'View booking', onTap: () => open(BookingDetailScreen(bookingId: e.bookingId!))),
+                    ActionRow(Icons.event_available_rounded, tr('View booking'), onTap: () => open(BookingDetailScreen(bookingId: e.bookingId!))),
                   ],
                   const SizedBox(height: 20),
-                  KvSection(title: 'The request', rows: enquiryRequestRows(e)),
+                  KvSection(title: tr('The request'), rows: enquiryRequestRows(e)),
                   if (e.details.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Card2(child: Text(e.details, style: Txt.body.copyWith(height: 1.5))),
@@ -449,22 +451,22 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                   ],
                   const SizedBox(height: 22),
                   Row(children: [
-                    Expanded(child: Text('Follow-ups', style: Txt.h3)),
+                    Expanded(child: Text(tr('Follow-ups'), style: Txt.h3)),
                     TextButton.icon(
                       onPressed: _busy != null ? null : () => _addFollowup(e),
                       icon: Icon(Icons.alarm_add_rounded, size: 18, color: AppColors.text),
-                      label: Text('Remind me', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+                      label: Text(tr('Remind me'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
                     ),
                   ]),
                   if (e.followups.isEmpty)
-                    Text('Set a reminder to call or check in. You\'ll get a push at that time.', style: Txt.small)
+                    Text(tr('Set a reminder to call or check in. You\'ll get a push at that time.'), style: Txt.small)
                   else
                     for (final f in [...e.openFollowups, ...e.followups.where((f) => f.done)])
                       _FollowupTile(f, onDone: f.done || _busy != null ? null : () => _run('done', () => state.completeFollowup(e, f))),
                   const SizedBox(height: 22),
-                  Text('Private notes', style: Txt.h3),
+                  Text(tr('Private notes'), style: Txt.h3),
                   const SizedBox(height: 4),
-                  Text('Only you see these.', style: Txt.small),
+                  Text(tr('Only you see these.'), style: Txt.small),
                   const SizedBox(height: 10),
                   for (final n in e.notes)
                     Padding(
@@ -486,7 +488,7 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       counterText: '',
-                      hintText: 'Add a note, e.g. Bring 2nd shooter',
+                      hintText: tr('Add a note, e.g. Bring 2nd shooter'),
                       suffixIcon: IconButton(
                         icon: Icon(Icons.send_rounded, color: _note.text.trim().isEmpty ? AppColors.muted : AppColors.text),
                         onPressed: _note.text.trim().isEmpty ? null : () => _addNote(e),
@@ -495,7 +497,7 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                   ),
                   if (e.status.isActive) ...[
                     const SizedBox(height: 14),
-                    ActionRow(Icons.block_rounded, 'Decline enquiry', color: AppColors.danger, busy: _busy == 'decline', onTap: () => _decline(e)),
+                    ActionRow(Icons.block_rounded, tr('Decline enquiry'), color: AppColors.danger, busy: _busy == 'decline', onTap: () => _decline(e)),
                   ],
                 ],
               ),
@@ -503,12 +505,12 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
           ),
           if (canQuote)
             BottomBar(children: [
-              GradientButton(label: 'Send quotation', icon: Icons.request_quote_rounded, onTap: () => _quote(e)),
+              GradientButton(label: tr('Send quotation'), icon: Icons.request_quote_rounded, onTap: () => _quote(e)),
             ])
           else if (canRevise)
             BottomBar(children: [
               GradientButton(
-                label: e.quotation!.status == QuotationStatus.expired ? 'Renew quotation' : 'Revise quotation',
+                label: e.quotation!.status == QuotationStatus.expired ? tr('Renew quotation') : tr('Revise quotation'),
                 icon: Icons.edit_rounded,
                 loading: _busy == 'revise',
                 onTap: () => _revise(e),
@@ -520,19 +522,19 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
   }
 
   String? _statusNote(Enquiry e) {
-    final name = e.client?.name ?? 'The client';
+    final name = e.client?.name ?? tr('The client');
     return switch (e.status) {
       EnquiryStatus.open => e.quotation?.status == QuotationStatus.rejected
-          ? '$name declined your quotation. Open it to read why, then send a better one.'
-          : 'Reply with a quotation. $name may have asked other partners too.',
+          ? tr('{0} declined your quotation. Open it to read why, then send a better one.', [name])
+          : tr('Reply with a quotation. {0} may have asked other partners too.', [name]),
       EnquiryStatus.quoted => e.quotation?.status == QuotationStatus.expired
-          ? 'Your quotation expired. Renew it so $name can still book.'
-          : 'Quotation sent. $name can accept and pay the advance.',
-      EnquiryStatus.booked => 'Booked and paid. It\'s on your calendar; payout follows the shoot.',
-      EnquiryStatus.declined => e.declineReason == null ? 'You declined this enquiry.' : 'You declined: ${e.declineReason}',
-      EnquiryStatus.cancelled => '$name cancelled this request.',
-      EnquiryStatus.closed => '$name booked another partner.',
-      EnquiryStatus.expired => 'The first date passed without a booking.',
+          ? tr('Your quotation expired. Renew it so {0} can still book.', [name])
+          : tr('Quotation sent. {0} can accept and pay the advance.', [name]),
+      EnquiryStatus.booked => tr('Booked and paid. It\'s on your calendar; payout follows the shoot.'),
+      EnquiryStatus.declined => e.declineReason == null ? tr('You declined this enquiry.') : tr('You declined: {0}', [e.declineReason]),
+      EnquiryStatus.cancelled => tr('{0} cancelled this request.', [name]),
+      EnquiryStatus.closed => tr('{0} booked another partner.', [name]),
+      EnquiryStatus.expired => tr('The first date passed without a booking.'),
     };
   }
 }
@@ -550,11 +552,11 @@ class _QuoteTile extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text([if (q.code.isNotEmpty) q.code else 'Quotation', if (q.revision > 1) 'v${q.revision}'].join(' · '), style: Txt.h3),
+              Text([if (q.code.isNotEmpty) q.code else tr('Quotation'), if (q.revision > 1) 'v${q.revision}'].join(' · '), style: Txt.h3),
               Text(
                 [
-                  '${money(q.advance)} advance',
-                  if (q.validUntil != null) 'valid till ${dateLabel(q.validUntil!)}',
+                  tr('{0} advance', [money(q.advance)]),
+                  if (q.validUntil != null) tr('valid till {0}', [dateLabel(q.validUntil!)]),
                 ].join(' · '),
                 style: Txt.small,
               ),
@@ -597,7 +599,7 @@ class _FollowupTile extends StatelessWidget {
               if (f.note.isNotEmpty) Text(f.note, style: Txt.small),
             ]),
           ),
-          if (!f.done) TextButton(onPressed: onDone, child: Text('Done', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w700))),
+          if (!f.done) TextButton(onPressed: onDone, child: Text(tr('Done'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w700))),
         ]),
       ),
     );
@@ -640,17 +642,17 @@ class _FollowupSheetState extends State<_FollowupSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SheetContainer(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Remind me', style: Txt.h1),
+          Text(tr('Remind me'), style: Txt.h1),
           const SizedBox(height: 4),
-          Text('You\'ll get a push at this time, once.', style: Txt.bodyMuted),
+          Text(tr('You\'ll get a push at this time, once.'), style: Txt.bodyMuted),
           const SizedBox(height: 14),
           Wrap(spacing: 8, children: [
-            ActionChip(label: const Text('In 1 hour'), onPressed: () => _quick(const Duration(hours: 1))),
-            ActionChip(label: const Text('Tomorrow 10 AM'), onPressed: () => setState(() {
+            ActionChip(label: Text(tr('In 1 hour')), onPressed: () => _quick(const Duration(hours: 1))),
+            ActionChip(label: Text(tr('Tomorrow 10 AM')), onPressed: () => setState(() {
                   _day = dayOnly(DateTime.now().add(const Duration(days: 1)));
                   _time = const TimeOfDay(hour: 10, minute: 0);
                 })),
-            ActionChip(label: const Text('In 3 days'), onPressed: () => setState(() {
+            ActionChip(label: Text(tr('In 3 days')), onPressed: () => setState(() {
                   _day = dayOnly(DateTime.now().add(const Duration(days: 3)));
                   _time = const TimeOfDay(hour: 10, minute: 0);
                 })),
@@ -686,14 +688,14 @@ class _FollowupSheetState extends State<_FollowupSheet> {
             maxLength: 300,
             style: Txt.body,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(counterText: '', hintText: 'Note (optional), e.g. Call about album'),
+            decoration: InputDecoration(counterText: '', hintText: tr('Note (optional), e.g. Call about album')),
           ),
           if (!future) ...[
             const SizedBox(height: 8),
-            Text('Pick a time in the future.', style: Txt.small.copyWith(color: AppColors.danger)),
+            Text(tr('Pick a time in the future.'), style: Txt.small.copyWith(color: AppColors.danger)),
           ],
           const SizedBox(height: 14),
-          GradientButton(label: 'Set reminder', onTap: future ? () => Navigator.pop(context, (_due, _note.text.trim())) : null),
+          GradientButton(label: tr('Set reminder'), onTap: future ? () => Navigator.pop(context, (_due, _note.text.trim())) : null),
         ]),
       ),
     );
@@ -777,9 +779,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
               children: [
                 const Align(alignment: Alignment.centerLeft, child: BackBtn()),
                 const SizedBox(height: 12),
-                Text('Customers', style: Txt.display),
+                Text(tr('Customers'), style: Txt.display),
                 const SizedBox(height: 6),
-                Text('Everyone who asked you for a quote or booked you.', style: Txt.bodyMuted),
+                Text(tr('Everyone who asked you for a quote or booked you.'), style: Txt.bodyMuted),
                 const SizedBox(height: 14),
                 TextField(
                   style: Txt.body,
@@ -790,7 +792,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       _load();
                     });
                   },
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Search by name'),
+                  decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: tr('Search by name')),
                 ),
                 const SizedBox(height: 14),
                 if (_items.isEmpty && _error != null)
@@ -800,8 +802,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 else if (_items.isEmpty)
                   EmptyState(
                     icon: Icons.people_outline_rounded,
-                    title: _q.isEmpty ? 'No customers yet' : 'No matches',
-                    subtitle: _q.isEmpty ? 'Clients appear here after their first enquiry or booking.' : 'Try another name.',
+                    title: _q.isEmpty ? tr('No customers yet') : tr('No matches'),
+                    subtitle: _q.isEmpty ? tr('Clients appear here after their first enquiry or booking.') : tr('Try another name.'),
                   )
                 else ...[
                   for (final c in _items) Padding(padding: const EdgeInsets.only(bottom: 10), child: _CustomerTile(c)),
@@ -822,7 +824,6 @@ class _CustomerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String n(int x, String one) => '$x $one${x == 1 ? '' : 's'}';
     return Card2(
       child: Row(children: [
         Avatar(url: c.avatar, name: c.name, size: 42),
@@ -831,18 +832,18 @@ class _CustomerTile extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Flexible(child: Text(c.name, style: Txt.h3, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              if (c.repeatCustomer) ...[const SizedBox(width: 8), Pill('Repeat', AppColors.success)],
+              if (c.repeatCustomer) ...[const SizedBox(width: 8), Pill(tr('Repeat'), AppColors.success)],
             ]),
             const SizedBox(height: 2),
             Text(
-              [n(c.enquiries, 'enquiry').replaceAll('enquirys', 'enquiries'), n(c.bookings, 'booking'), if (c.completed > 0) '${c.completed} done'].join(' · '),
+              [countLabel(c.enquiries, 'enquiry', 'enquiries'), countLabel(c.bookings, 'booking'), if (c.completed > 0) tr('{0} done', [c.completed])].join(' · '),
               style: Txt.small,
             ),
             if (c.phone != null)
               GestureDetector(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: c.phone!));
-                  showToast(context, 'Number copied');
+                  showToast(context, tr('Number copied'));
                 },
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2),

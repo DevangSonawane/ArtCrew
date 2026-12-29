@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -72,15 +73,15 @@ class _QuotationScreenState extends State<QuotationScreen> {
     final state = context.read<AppState>();
     final reason = await askReason(
       context,
-      title: 'Decline or ask for changes',
-      body: '${q.partner?.name ?? 'The partner'} sees your message and can send a better quotation.',
-      hint: 'e.g. Over our budget, can you do it for ₹75,000?',
-      confirm: 'Send',
+      title: tr('Decline or ask for changes'),
+      body: tr('{0} sees your message and can send a better quotation.', [q.partner?.name ?? tr('The partner')]),
+      hint: tr('e.g. Over our budget, can you do it for ₹75,000?'),
+      confirm: tr('Send'),
       requireReason: true,
       maxLength: 500,
     );
     if (reason == null || reason.isEmpty || !mounted) return;
-    await _run('reject', () => state.rejectQuotation(q, reason), done: 'Sent. We\'ll let you know if they reply.');
+    await _run('reject', () => state.rejectQuotation(q, reason), done: tr('Sent. We\'ll let you know if they reply.'));
   }
 
   Future<void> _accept(Quotation q) async {
@@ -116,12 +117,12 @@ class _QuotationScreenState extends State<QuotationScreen> {
 
   void _acceptRefused(ApiException e) {
     final msg = switch (e.code) {
-      'QUOTATION_EXPIRED' => 'This quote has expired. Ask the partner to renew it.',
-      'INVALID_STATUS' => 'This quotation changed. Here\'s the latest.',
-      'NOT_AVAILABLE' || 'SLOT_TAKEN' => 'The partner is no longer free on these dates.',
-      'VALIDATION_ERROR' => 'The quoted date has passed. Ask the partner for new dates.',
-      'PAYMENTS_DISABLED' => 'Payments are unavailable right now. Please try again later.',
-      'PHONE_NOT_VERIFIED' => 'Add and verify your phone number to book.',
+      'QUOTATION_EXPIRED' => tr('This quote has expired. Ask the partner to renew it.'),
+      'INVALID_STATUS' => tr('This quotation changed. Here\'s the latest.'),
+      'NOT_AVAILABLE' || 'SLOT_TAKEN' => tr('The partner is no longer free on these dates.'),
+      'VALIDATION_ERROR' => tr('The quoted date has passed. Ask the partner for new dates.'),
+      'PAYMENTS_DISABLED' => tr('Payments are unavailable right now. Please try again later.'),
+      'PHONE_NOT_VERIFIED' => tr('Add and verify your phone number to book.'),
       _ => e.userMessage,
     };
     showToast(context, msg, icon: Icons.info_outline_rounded);
@@ -142,31 +143,31 @@ class _QuotationScreenState extends State<QuotationScreen> {
     final state = context.read<AppState>();
     final ok = await askReason(
       context,
-      title: 'Withdraw this quotation?',
-      body: 'The client can no longer accept it. The enquiry goes back to open, so you can send a new one.',
-      confirm: 'Withdraw',
+      title: tr('Withdraw this quotation?'),
+      body: tr('The client can no longer accept it. The enquiry goes back to open, so you can send a new one.'),
+      confirm: tr('Withdraw'),
       withReason: false,
     );
     if (ok == null || !mounted) return;
-    await _run('withdraw', () => state.withdrawQuotation(q), done: 'Quotation withdrawn');
+    await _run('withdraw', () => state.withdrawQuotation(q), done: tr('Quotation withdrawn'));
   }
 
   @override
   Widget build(BuildContext context) {
     final q = _q;
-    if (q == null) return LoadingScaffold(title: 'Quotation', error: _error, onRetry: _load);
+    if (q == null) return LoadingScaffold(title: tr('Quotation'), error: _error, onRetry: _load);
     final state = context.watch<AppState>();
     final partner = state.role == Role.vendor;
     final prev = q.previous;
     final booking = q.booking == null ? null : (state.bookingById(q.booking!.id) ?? q.booking!);
     final heldHere = booking != null && booking.status == BookingStatus.held && state.orderFor(booking) != null;
-    final who = partner ? q.client?.name ?? 'Client' : q.partner?.name ?? 'Partner';
+    final who = partner ? q.client?.name ?? tr('Client') : q.partner?.name ?? tr('Partner');
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          ScreenHeader(q.code.isEmpty ? 'Quotation' : 'Quotation ${q.code}', trailing: QuoteStatusPill(q.status)),
+          ScreenHeader(q.code.isEmpty ? tr('Quotation') : tr('Quotation {0}', [q.code]), trailing: QuoteStatusPill(q.status)),
           Expanded(
             child: RefreshIndicator(
               color: AppColors.text,
@@ -189,7 +190,7 @@ class _QuotationScreenState extends State<QuotationScreen> {
                         ]),
                         Text(
                           partner
-                              ? [if (q.shootType.isNotEmpty) q.shootType, if (q.enquiryCode.isNotEmpty) 'Enquiry ${q.enquiryCode}'].join(' · ')
+                              ? [if (q.shootType.isNotEmpty) tr(q.shootType), if (q.enquiryCode.isNotEmpty) tr('Enquiry {0}', [q.enquiryCode])].join(' · ')
                               : [
                                   if (q.partner != null) q.partner!.type.label,
                                   if ((q.partner?.reviewCount ?? 0) > 0) '★ ${q.partner!.rating.toStringAsFixed(1)} (${q.partner!.reviewCount})',
@@ -206,12 +207,12 @@ class _QuotationScreenState extends State<QuotationScreen> {
                       icon: prev.total > q.total ? Icons.trending_down_rounded : Icons.trending_up_rounded,
                       color: prev.total > q.total ? AppColors.success : AppColors.secondary,
                       text: prev.total > q.total
-                          ? 'Price dropped from ${money(prev.total)} to ${money(q.total)}'
-                          : 'Price changed from ${money(prev.total)} to ${money(q.total)}',
+                          ? tr('Price dropped from {0} to {1}', [money(prev.total), money(q.total)])
+                          : tr('Price changed from {0} to {1}', [money(prev.total), money(q.total)]),
                     ),
                   ] else if (q.revision > 1) ...[
                     const SizedBox(height: 10),
-                    _Banner(icon: Icons.edit_note_rounded, color: AppColors.info, text: 'Updated quotation (version ${q.revision})'),
+                    _Banner(icon: Icons.edit_note_rounded, color: AppColors.info, text: tr('Updated quotation (version {0})', [q.revision])),
                   ],
                   ..._statusNote(q, partner, booking),
                   if (!partner && booking != null && booking.status == BookingStatus.held && booking.holdExpiresAt != null) ...[
@@ -222,14 +223,14 @@ class _QuotationScreenState extends State<QuotationScreen> {
                   _ItemsCard(q),
                   const SizedBox(height: 16),
                   KvSection(rows: [
-                    (q.dates.length > 1 ? 'Dates' : 'Date', q.dates.isEmpty ? '—' : q.dates.map(dateLabel).join(', ')),
-                    if (q.isHourly) ('Time', '${hourLabel(q.startHour!)} – ${hourLabel(q.endHour ?? q.startHour! + q.hours!)}'),
-                    if (q.location.isNotEmpty) ('Location', q.location),
-                    if (q.validUntil != null) ('Valid till', dateLabel(q.validUntil!)),
+                    (q.dates.length > 1 ? tr('Dates') : tr('Date'), q.dates.isEmpty ? '—' : q.dates.map(dateLabel).join(', ')),
+                    if (q.isHourly) (tr('Time'), '${hourLabel(q.startHour!)} – ${hourLabel(q.endHour ?? q.startHour! + q.hours!)}'),
+                    if (q.location.isNotEmpty) (tr('Location'), q.location),
+                    if (q.validUntil != null) (tr('Valid till'), dateLabel(q.validUntil!)),
                   ]),
                   if (q.terms.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Text('Terms', style: Txt.h3),
+                    Text(tr('Terms'), style: Txt.h3),
                     const SizedBox(height: 8),
                     Card2(child: Text(q.terms, style: Txt.body.copyWith(height: 1.5))),
                   ],
@@ -241,26 +242,26 @@ class _QuotationScreenState extends State<QuotationScreen> {
                   if (booking != null)
                     ActionRow(
                       Icons.event_available_rounded,
-                      'Booking ${booking.code}',
+                      tr('Booking {0}', [booking.code]),
                       onTap: () => Navigator.of(context).push(fadeRoute(BookingDetailScreen(bookingId: booking.id))),
                     ),
-                  ActionRow(Icons.picture_as_pdf_outlined, 'Download PDF', busy: _busy == 'pdf', onTap: () async {
+                  ActionRow(Icons.picture_as_pdf_outlined, tr('Download PDF'), busy: _busy == 'pdf', onTap: () async {
                     if (_busy != null) return;
                     setState(() => _busy = 'pdf');
                     await openQuotationPdf(context, q);
                     if (mounted) setState(() => _busy = null);
                   }),
                   if (partner && q.status == QuotationStatus.sent)
-                    ActionRow(Icons.undo_rounded, 'Withdraw quotation', color: AppColors.danger, busy: _busy == 'withdraw', onTap: () => _withdraw(q)),
+                    ActionRow(Icons.undo_rounded, tr('Withdraw quotation'), color: AppColors.danger, busy: _busy == 'withdraw', onTap: () => _withdraw(q)),
                 ],
               ),
             ),
           ),
           if (!partner && q.canAccept)
             BottomBar(children: [
-              OutlineBtn(label: 'Decline', height: 50, onTap: _busy != null ? null : () => _reject(q)),
+              OutlineBtn(label: tr('Decline'), height: 50, onTap: _busy != null ? null : () => _reject(q)),
               GradientButton(
-                label: 'Book · ${money(q.advance)}',
+                label: tr('Book · {0}', [money(q.advance)]),
                 icon: Icons.lock_rounded,
                 loading: _busy == 'accept',
                 onTap: () => _accept(q),
@@ -269,7 +270,7 @@ class _QuotationScreenState extends State<QuotationScreen> {
           else if (!partner && heldHere)
             BottomBar(children: [
               GradientButton(
-                label: 'Pay ${money(booking.advance)}',
+                label: tr('Pay {0}', [money(booking.advance)]),
                 icon: Icons.lock_rounded,
                 loading: _busy == 'pay',
                 onTap: () async {
@@ -283,7 +284,7 @@ class _QuotationScreenState extends State<QuotationScreen> {
           else if (partner && (q.status == QuotationStatus.sent || q.status == QuotationStatus.expired))
             BottomBar(children: [
               GradientButton(
-                label: q.status == QuotationStatus.expired ? 'Renew quotation' : 'Revise quotation',
+                label: q.status == QuotationStatus.expired ? tr('Renew quotation') : tr('Revise quotation'),
                 icon: Icons.edit_rounded,
                 onTap: _busy != null ? null : () => _edit(q),
               ),
@@ -294,25 +295,25 @@ class _QuotationScreenState extends State<QuotationScreen> {
   }
 
   List<Widget> _statusNote(Quotation q, bool partner, Booking? booking) {
-    final name = partner ? q.client?.name ?? 'The client' : q.partner?.name ?? 'The partner';
+    final name = partner ? q.client?.name ?? tr('The client') : q.partner?.name ?? tr('The partner');
     final text = switch (q.status) {
       QuotationStatus.sent when q.canAccept || partner => partner
-          ? 'Waiting for $name to reply.'
-          : 'Pay ${money(q.advance)} now to book. You pay the ${money(q.balance)} balance to $name directly. Your booking is confirmed straight away.',
+          ? tr('Waiting for {0} to reply.', [name])
+          : tr('Pay {0} now to book. You pay the {1} balance to {2} directly. Your booking is confirmed straight away.', [money(q.advance), money(q.balance), name]),
       QuotationStatus.sent => null,
       QuotationStatus.accepted => switch (booking?.status) {
-          BookingStatus.held => partner ? '$name accepted and is paying the advance.' : 'Your dates are held. Pay the advance to confirm.',
-          BookingStatus.confirmed || BookingStatus.completed => partner ? 'Accepted and paid. It\'s on your calendar.' : 'Accepted and paid. You\'re booked.',
-          BookingStatus.cancelled => 'Accepted, then the booking was cancelled.',
-          _ => partner ? '$name accepted this quotation.' : 'You accepted this quotation.',
+          BookingStatus.held => partner ? tr('{0} accepted and is paying the advance.', [name]) : tr('Your dates are held. Pay the advance to confirm.'),
+          BookingStatus.confirmed || BookingStatus.completed => partner ? tr('Accepted and paid. It\'s on your calendar.') : tr('Accepted and paid. You\'re booked.'),
+          BookingStatus.cancelled => tr('Accepted, then the booking was cancelled.'),
+          _ => partner ? tr('{0} accepted this quotation.', [name]) : tr('You accepted this quotation.'),
         },
       QuotationStatus.rejected => q.rejectReason == null
-          ? (partner ? '$name declined this quotation.' : 'You declined this quotation.')
-          : (partner ? '$name said: "${q.rejectReason}"' : 'You said: "${q.rejectReason}"'),
-      QuotationStatus.withdrawn => partner ? 'You withdrew this quotation.' : '$name withdrew this quotation.',
+          ? (partner ? tr('{0} declined this quotation.', [name]) : tr('You declined this quotation.'))
+          : (partner ? tr('{0} said: "{1}"', [name, q.rejectReason]) : tr('You said: "{0}"', [q.rejectReason])),
+      QuotationStatus.withdrawn => partner ? tr('You withdrew this quotation.') : tr('{0} withdrew this quotation.', [name]),
       QuotationStatus.expired => partner
-          ? 'This quotation expired. Renew it with a new "valid till" date.'
-          : 'This quote has expired. Ask $name to renew it.',
+          ? tr('This quotation expired. Renew it with a new "valid till" date.')
+          : tr('This quote has expired. Ask {0} to renew it.', [name]),
     };
     if (text == null) return const [];
     return [const SizedBox(height: 14), Text(text, style: Txt.bodyMuted)];
@@ -369,13 +370,13 @@ class _ItemsCard extends StatelessWidget {
         ],
         Divider(height: 24, color: AppColors.border),
         if (q.discount > 0) ...[
-          line('Subtotal', money(q.subtotal)),
-          line('Discount', '− ${money(q.discount)}', color: AppColors.success),
+          line(tr('Subtotal'), money(q.subtotal)),
+          line(tr('Discount'), '− ${money(q.discount)}', color: AppColors.success),
         ],
-        line('Total', money(q.total), strong: true),
+        line(tr('Total'), money(q.total), strong: true),
         const SizedBox(height: 6),
-        line('Advance (${q.advancePercent}%) · on Art Crew', money(q.advance)),
-        line('Balance · paid to the partner', money(q.balance)),
+        line(tr('Advance ({0}%) · on Art Crew', [q.advancePercent]), money(q.advance)),
+        line(tr('Balance · paid to the partner'), money(q.balance)),
       ]),
     );
   }
@@ -397,7 +398,7 @@ class _Revisions extends StatelessWidget {
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
           iconColor: AppColors.muted,
           collapsedIconColor: AppColors.muted,
-          title: Text('Earlier versions (${list.length})', style: Txt.h3),
+          title: Text(tr('Earlier versions ({0})', [list.length]), style: Txt.h3),
           children: [
             for (final r in list)
               Padding(
@@ -405,11 +406,11 @@ class _Revisions extends StatelessWidget {
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Version ${r.revision}', style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
+                      Text(tr('Version {0}', [r.revision]), style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
                       Text(
                         [
-                          if (r.discount > 0) '${money(r.discount)} off',
-                          if (r.replacedAt != null) 'replaced ${relativeDay(r.replacedAt!).toLowerCase()}',
+                          if (r.discount > 0) tr('{0} off', [money(r.discount)]),
+                          if (r.replacedAt != null) tr('replaced {0}', [relativeDay(r.replacedAt!).toLowerCase()]),
                         ].join(' · '),
                         style: Txt.small,
                       ),

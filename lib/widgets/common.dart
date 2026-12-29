@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../core/l10n.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/api_client.dart';
@@ -596,12 +597,12 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
-      BookingStatus.held => ('Unpaid', AppColors.secondary),
-      BookingStatus.expired => ('Expired', AppColors.muted),
-      BookingStatus.pending => ('Awaiting', AppColors.secondary),
-      BookingStatus.confirmed => ('Confirmed', AppColors.success),
-      BookingStatus.completed => ('Completed', AppColors.info),
-      BookingStatus.cancelled => ('Cancelled', AppColors.danger),
+      BookingStatus.held => (tr('Unpaid'), AppColors.secondary),
+      BookingStatus.expired => (tr('Expired'), AppColors.muted),
+      BookingStatus.pending => (tr('Awaiting'), AppColors.secondary),
+      BookingStatus.confirmed => (tr('Confirmed'), AppColors.success),
+      BookingStatus.completed => (tr('Completed'), AppColors.info),
+      BookingStatus.cancelled => (tr('Cancelled'), AppColors.danger),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -620,7 +621,7 @@ class StatusChip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: Txt.tiny.copyWith(color: color, letterSpacing: 0.2),
+            style: Txt.tiny.copyWith(color: color, letterSpacing: Txt.sp(0.2)),
           ),
         ],
       ),
@@ -649,7 +650,7 @@ class Tag extends StatelessWidget {
             Icon(icon, size: 14, color: AppColors.accent),
             const SizedBox(width: 6),
           ],
-          Text(label, style: Txt.small.copyWith(color: AppColors.text)),
+          Flexible(child: Text(tr(label), style: Txt.small.copyWith(color: AppColors.text))),
         ],
       ),
     );
@@ -866,7 +867,7 @@ class SheetContainer extends StatelessWidget {
 String showError(BuildContext context, Object e) {
   final msg = switch (e) {
     ApiException x => x.userMessage,
-    _ => 'Something went wrong. Please try again.',
+    _ => tr('Something went wrong. Please try again.'),
   };
   if (context.mounted) showToast(context, msg, icon: Icons.error_outline_rounded);
   return msg;
@@ -874,7 +875,7 @@ String showError(BuildContext context, Object e) {
 
 /// Toast for features whose backend arrives in a later phase.
 void showComingSoon(BuildContext context, String feature) =>
-    showToast(context, '$feature: coming soon', icon: Icons.schedule_rounded);
+    showToast(context, tr('{0}: coming soon', [feature]), icon: Icons.schedule_rounded);
 
 /// A full tab or screen for a feature that isn't on the server yet.
 class ComingSoonView extends StatelessWidget {
@@ -914,7 +915,7 @@ class ComingSoonView extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(20)),
-                  child: Text('COMING SOON', style: Txt.tiny.copyWith(color: AppColors.text, letterSpacing: 1)),
+                  child: Text(tr('COMING SOON'), style: Txt.tiny.copyWith(color: AppColors.text, letterSpacing: Txt.sp(1))),
                 ),
                 const SizedBox(height: 12),
                 Padding(
@@ -945,7 +946,7 @@ class ErrorRetry extends StatelessWidget {
           const SizedBox(height: 12),
           Text(message, style: Txt.bodyMuted, textAlign: TextAlign.center),
           const SizedBox(height: 14),
-          SizedBox(width: 160, child: OutlineBtn(label: 'Try again', icon: Icons.refresh_rounded, onTap: onRetry)),
+          SizedBox(width: 160, child: OutlineBtn(label: tr('Try again'), icon: Icons.refresh_rounded, onTap: onRetry)),
         ]),
       );
 }

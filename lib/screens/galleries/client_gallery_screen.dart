@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/gallery_api.dart';
@@ -119,7 +120,7 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
   void _tap(GalleryMedia m) {
     if (_selected.isNotEmpty) return _toggle(m);
     Navigator.of(context).push(fadeRoute(MediaViewer(pager: _pager!, startId: m.id, picks: _picks, actions: [
-      if (_canDownload) ViewerAction(Icons.download_rounded, 'Save', (_, m) async { await _download([m.id]); return false; }),
+      if (_canDownload) ViewerAction(Icons.download_rounded, tr('Save'), (_, m) async { await _download([m.id]); return false; }),
     ])));
   }
 
@@ -142,9 +143,9 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
     final f = g.folders.where((f) => f.id == _folder).firstOrNull;
     final ok = await askReason(
       context,
-      title: f == null ? 'Download everything?' : 'Download ${f.name}?',
-      body: '${countLabel(f?.mediaCount ?? g.mediaCount, 'file')}, full size, saved to your phone\'s gallery. Wi-Fi is best.',
-      confirm: 'Download',
+      title: f == null ? tr('Download everything?') : tr('Download {0}?', [f.name]),
+      body: tr('{0}, full size, saved to your phone\'s gallery. Wi-Fi is best.', [countLabel(f?.mediaCount ?? g.mediaCount, 'file')]),
+      confirm: tr('Download'),
       withReason: false,
     );
     if (ok != null && mounted) await _download(null);
@@ -159,7 +160,7 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
     setState(() => _submitting = true);
     try {
       await _picks!.submit();
-      if (mounted) showToast(context, 'Sent to ${_g!.partnerName.isEmpty ? 'your photographer' : _g!.partnerName}');
+      if (mounted) showToast(context, tr('Sent to {0}', [_g!.partnerName.isEmpty ? tr('your photographer') : _g!.partnerName]));
     } catch (e) {
       if (mounted) showToast(context, galleryError(e), icon: Icons.info_outline_rounded);
     }
@@ -168,7 +169,7 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
 
   void _markSelected({bool? favourite, bool? forAlbum, bool? rejected}) {
     if (!_picks!.mark(_selected.values, favourite: favourite, forAlbum: forAlbum, rejected: rejected)) {
-      return showToast(context, 'You can pick ${_picks!.limit} photos for the album', icon: Icons.info_outline_rounded);
+      return showToast(context, tr('You can pick {0} photos for the album', [_picks!.limit]), icon: Icons.info_outline_rounded);
     }
     setState(_selected.clear);
   }
@@ -180,7 +181,7 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          GalleryHeader(g?.title.isNotEmpty == true ? g!.title : 'Your photos', subtitle: g?.partnerName),
+          GalleryHeader(g?.title.isNotEmpty == true ? g!.title : tr('Your photos'), subtitle: g?.partnerName),
           Expanded(child: _body(g)),
           const DownloadLine(),
           if (_selected.isNotEmpty) _selectionBar() else if (_tab == 1 && _picks != null && !_closed) _submitBar(),
@@ -191,7 +192,7 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
 
   Widget _body(Gallery? g) {
     if (_closed) {
-      return const Center(child: EmptyState(icon: Icons.lock_clock_outlined, title: 'This gallery has closed', subtitle: 'Ask your photographer to extend it.'));
+      return Center(child: EmptyState(icon: Icons.lock_clock_outlined, title: tr('This gallery has closed'), subtitle: tr('Ask your photographer to extend it.')));
     }
     if (g == null) return Center(child: _error == null ? const CenterSpinner() : ErrorRetry(message: _error!, onRetry: _load));
     if (!g.published) {
@@ -202,8 +203,8 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
           const SizedBox(height: 60),
           EmptyState(
             icon: Icons.auto_fix_high_rounded,
-            title: 'Your photos are being edited',
-            subtitle: _expected == null ? 'We\'ll let you know the moment they\'re ready.' : 'Expected ${dayYear(_expected!)}',
+            title: tr('Your photos are being edited'),
+            subtitle: _expected == null ? tr('We\'ll let you know the moment they\'re ready.') : tr('Expected {0}', [dayYear(_expected!)]),
           ),
         ]),
       );
@@ -223,19 +224,19 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text([mediaCounts(g.photoCount, g.videoCount), if (g.expiresAt != null) 'open until ${dayYear(g.expiresAt!)}'].join(' · '), style: Txt.bodyMuted),
+                Text([mediaCounts(g.photoCount, g.videoCount), if (g.expiresAt != null) tr('open until {0}', [dayYear(g.expiresAt!)])].join(' · '), style: Txt.bodyMuted),
                 const SizedBox(height: 12),
                 ListenableBuilder(
                   listenable: faceSearchOff,
                   builder: (_, _) => Wrap(children: [
-                    if (_canFind) QuietAction(Icons.face_retouching_natural_outlined, 'Find my photos', _find),
-                    if (_canDownload) QuietAction(Icons.download_rounded, 'Download', _downloadAll),
+                    if (_canFind) QuietAction(Icons.face_retouching_natural_outlined, tr('Find my photos'), _find),
+                    if (_canDownload) QuietAction(Icons.download_rounded, tr('Download'), _downloadAll),
                     if (g.settings.clientCanShare)
-                      QuietAction(Icons.ios_share_rounded, 'Share', () => Navigator.of(context).push(fadeRoute(ShareLinksScreen(galleryId: g.id, downloadsAllowed: _canDownload)))),
+                      QuietAction(Icons.ios_share_rounded, tr('Share'), () => Navigator.of(context).push(fadeRoute(ShareLinksScreen(galleryId: g.id, downloadsAllowed: _canDownload)))),
                   ]),
                 ),
                 const SizedBox(height: 4),
-                SegmentedToggle(options: const ['Photos', 'My picks'], index: _tab, onChanged: (i) {
+                SegmentedToggle(options: [tr('Photos'), tr('My picks')], index: _tab, onChanged: (i) {
                   if (i == _tab) return;
                   _tab = i;
                   _open();
@@ -262,7 +263,7 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
             selected: _selected.keys.toSet(),
             onTap: _tap,
             onLongPress: _toggle,
-            empty: _tab == 0 ? ('No photos here', 'This folder is empty.') : ('Nothing here yet', 'Open a photo, or hold one to pick several.'),
+            empty: _tab == 0 ? (tr('No photos here'), tr('This folder is empty.')) : (tr('Nothing here yet'), tr('Open a photo, or hold one to pick several.')),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ]),
@@ -289,13 +290,12 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
             final at = s.submittedAt ?? _g!.submittedAt;
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(
-                '${s.limit == null ? '${s.album} picked' : '${s.album} / ${s.limit} picked'} for the album'
-                '${at == null ? '' : '. Sent ${dayYear(at)}; you can still change them.'}',
+                tr('{0} for the album{1}', [s.limit == null ? tr('{0} picked', [s.album]) : tr('{0} / {1} picked', [s.album, s.limit]), at == null ? '' : tr('. Sent {0}; you can still change them.', [dayYear(at)])]),
                 style: Txt.small,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
-              GradientButton(label: at == null ? 'Done picking' : 'Send again', loading: _submitting, onTap: _submit),
+              GradientButton(label: at == null ? tr('Done picking') : tr('Send again'), loading: _submitting, onTap: _submit),
             ]);
           },
         ),
@@ -303,14 +303,14 @@ class _ClientGalleryScreenState extends State<ClientGalleryScreen> {
 
   Widget _selectionBar() => BottomBar(
         child: Row(children: [
-          IconButton(tooltip: 'Stop selecting', onPressed: () => setState(_selected.clear), icon: const Icon(Icons.close_rounded)),
+          IconButton(tooltip: tr('Stop selecting'), onPressed: () => setState(_selected.clear), icon: const Icon(Icons.close_rounded)),
           Expanded(child: Text('${_selected.length}', style: Txt.h3)),
-          IconButton(tooltip: 'Favourite', onPressed: () => _markSelected(favourite: true), icon: const Icon(Icons.favorite_border_rounded)),
-          IconButton(tooltip: 'For the album', onPressed: () => _markSelected(forAlbum: true), icon: const Icon(Icons.auto_stories_outlined)),
-          IconButton(tooltip: 'Reject', onPressed: () => _markSelected(rejected: true), icon: const Icon(Icons.block_rounded)),
+          IconButton(tooltip: tr('Favourite'), onPressed: () => _markSelected(favourite: true), icon: const Icon(Icons.favorite_border_rounded)),
+          IconButton(tooltip: tr('For the album'), onPressed: () => _markSelected(forAlbum: true), icon: const Icon(Icons.auto_stories_outlined)),
+          IconButton(tooltip: tr('Reject'), onPressed: () => _markSelected(rejected: true), icon: const Icon(Icons.block_rounded)),
           if (_canDownload)
             IconButton(
-              tooltip: 'Download',
+              tooltip: tr('Download'),
               onPressed: () {
                 final ids = _selected.keys.toList();
                 setState(_selected.clear);

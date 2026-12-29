@@ -6,14 +6,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/l10n.dart';
 import 'api/mappers.dart';
 import 'models.dart';
 
 /// Languages the server translates discovery content into.
 enum AppLang {
   en('English', 'English'),
-  hi('हिन्दी', 'Hindi'),
-  pa('ਪੰਜਾਬੀ', 'Punjabi');
+  hi('हिन्दी', 'Hindi');
 
   /// Name in its own script, and in English.
   final String native, english;
@@ -167,8 +167,10 @@ enum PartnerSort {
   priceLow('price_asc', 'Price: low to high'),
   priceHigh('price_desc', 'Price: high to low');
 
-  final String api, label;
-  const PartnerSort(this.api, this.label);
+  final String api, _label;
+  const PartnerSort(this.api, this._label);
+
+  String get label => tr(_label);
 }
 
 /// Filters of `GET /partners`. A null sort leaves the order to the server.

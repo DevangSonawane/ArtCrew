@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -104,7 +105,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
   Future<void> _pickFile() async {
     if (_files.length >= supportMaxAttachments) {
-      showToast(context, 'Up to $supportMaxAttachments files per reply.', icon: Icons.info_outline_rounded);
+      showToast(context, tr('Up to {0} files per reply.', [supportMaxAttachments]), icon: Icons.info_outline_rounded);
       return;
     }
     final f = await pickSupportAttachment(context);
@@ -140,11 +141,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Close this ticket?', style: Txt.h2),
-        content: Text('Mark ${t.code} as solved & closed? ("My problem is fixed")', style: Txt.bodyMuted),
+        title: Text(tr('Close this ticket?'), style: Txt.h2),
+        content: Text(tr('Mark {0} as solved & closed? ("My problem is fixed")', [t.code]), style: Txt.bodyMuted),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: Txt.body)),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Close ticket', style: Txt.h3)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'), style: Txt.body)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Close ticket'), style: Txt.h3)),
         ],
       ),
     );
@@ -152,7 +153,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     setState(() => _acting = true);
     try {
       await _state.closeTicket(t.id);
-      if (mounted) showToast(context, 'Ticket closed');
+      if (mounted) showToast(context, tr('Ticket closed'));
     } on ApiException catch (e) {
       if (mounted) {
         showError(context, e);
@@ -166,10 +167,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   Future<void> _reopen(SupportTicket t) async {
     final reason = await askReason(
       context,
-      title: 'Reopen ${t.code}?',
-      body: 'Tell support what still needs help (optional).',
-      confirm: 'Reopen ticket',
-      hint: 'Reason (optional)',
+      title: tr('Reopen {0}?', [t.code]),
+      body: tr('Tell support what still needs help (optional).'),
+      confirm: tr('Reopen ticket'),
+      hint: tr('Reason (optional)'),
       maxLength: supportReopenReasonMax,
     );
     if (reason == null || !mounted || _acting) return;
@@ -177,7 +178,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     try {
       await _state.reopenTicket(t.id, reason: reason.isEmpty ? null : reason);
       if (mounted) {
-        showToast(context, 'Ticket reopened');
+        showToast(context, tr('Ticket reopened'));
         _scrollDown();
       }
     } on ApiException catch (e) {
@@ -200,7 +201,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     setState(() => _acting = true);
     try {
       await _state.rateTicket(t.id, rating: res.rating, comment: res.comment.isEmpty ? null : res.comment);
-      if (mounted) showToast(context, 'Thanks for your feedback!');
+      if (mounted) showToast(context, tr('Thanks for your feedback!'));
     } on ApiException catch (e) {
       if (mounted) {
         showError(context, e);
@@ -281,7 +282,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                               Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 child: Center(
-                                  child: Text(relativeDay(m.createdAt).toUpperCase(), style: Txt.tiny.copyWith(letterSpacing: 1)),
+                                  child: Text(relativeDay(m.createdAt).toUpperCase(), style: Txt.tiny.copyWith(letterSpacing: Txt.sp(1))),
                                 ),
                               ),
                             _MessageItem(
@@ -305,7 +306,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                   children: [
                                     Icon(Icons.star_rounded, size: 15, color: AppColors.secondary),
                                     const SizedBox(width: 5),
-                                    Text('You rated support ${t.satisfactionRating}/5', style: Txt.small),
+                                    Text(tr('You rated support {0}/5', [t.satisfactionRating]), style: Txt.small),
                                   ],
                                 ),
                               ),
@@ -368,7 +369,7 @@ class _Header extends StatelessWidget {
                   GestureDetector(
                     onTap: onBookingTap,
                     child: Text(
-                      'Booking ${ticket.booking!.code} ›',
+                      tr('Booking {0} ›', [ticket.booking!.code]),
                       style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -400,7 +401,7 @@ class _SubjectCard extends StatelessWidget {
           Text(ticket.subject, style: Txt.h3),
           const SizedBox(height: 4),
           Text(
-            'Opened ${dateLabel(ticket.createdAt)} at ${timeLabel(ticket.createdAt)}',
+            tr('Opened {0} at {1}', [dateLabel(ticket.createdAt), timeLabel(ticket.createdAt)]),
             style: Txt.small,
           ),
         ],
@@ -446,7 +447,7 @@ class _MessageItem extends StatelessWidget {
           if (!mine)
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 4),
-              child: Text('Art Crew Support', style: Txt.tiny.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700)),
+              child: Text(tr('Art Crew Support'), style: Txt.tiny.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700)),
             ),
           Container(
             constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
@@ -527,7 +528,7 @@ class _AttachmentTile extends StatelessWidget {
               Icon(Icons.picture_as_pdf_outlined, size: 18, color: fg),
               const SizedBox(width: 8),
               Flexible(
-                child: Text('PDF attachment · Tap to open', style: Txt.small.copyWith(color: fg, fontWeight: FontWeight.w600)),
+                child: Text(tr('PDF attachment · Tap to open'), style: Txt.small.copyWith(color: fg, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -612,7 +613,7 @@ class _BottomBar extends StatelessWidget {
       if (t.status == TicketStatus.resolved && t.canRate)
         Expanded(
           child: GradientButton(
-            label: 'Rate support',
+            label: tr('Rate support'),
             icon: Icons.star_outline_rounded,
             height: 44,
             onTap: acting ? null : onRate,
@@ -622,7 +623,7 @@ class _BottomBar extends StatelessWidget {
       if (t.status == TicketStatus.open || t.status == TicketStatus.inProgress || t.status == TicketStatus.waitingOnUser)
         Expanded(
           child: OutlineBtn(
-            label: 'Close ticket',
+            label: tr('Close ticket'),
             icon: Icons.check_circle_outline_rounded,
             height: 42,
             onTap: acting ? null : onClose,
@@ -631,7 +632,7 @@ class _BottomBar extends StatelessWidget {
       else if (t.status == TicketStatus.resolved)
         Expanded(
           child: OutlineBtn(
-            label: 'Close',
+            label: tr('Close'),
             icon: Icons.check_circle_outline_rounded,
             height: 44,
             onTap: acting ? null : onClose,
@@ -641,7 +642,7 @@ class _BottomBar extends StatelessWidget {
         if (t.canReopen)
           Expanded(
             child: OutlineBtn(
-              label: 'Reopen',
+              label: tr('Reopen'),
               icon: Icons.refresh_rounded,
               height: 48,
               onTap: acting ? null : onReopen,
@@ -651,7 +652,7 @@ class _BottomBar extends StatelessWidget {
         if (t.canRate)
           Expanded(
             child: GradientButton(
-              label: 'Rate support',
+              label: tr('Rate support'),
               icon: Icons.star_outline_rounded,
               height: 48,
               onTap: acting ? null : onRate,
@@ -661,7 +662,7 @@ class _BottomBar extends StatelessWidget {
           if (t.canRate) const SizedBox(width: 10),
           Expanded(
             child: OutlineBtn(
-              label: 'Raise a new ticket',
+              label: tr('Raise a new ticket'),
               icon: Icons.add_rounded,
               height: 48,
               onTap: acting ? null : onRaiseNew,
@@ -689,7 +690,7 @@ class _BottomBar extends StatelessWidget {
             if (t.status == TicketStatus.resolved)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('Replying will reopen this ticket.', style: Txt.tiny),
+                child: Text(tr('Replying will reopen this ticket.'), style: Txt.tiny),
               ),
             if (files.isNotEmpty) ...[
               PickedAttachmentsStrip(files: files, onRemove: onRemoveFile),
@@ -699,7 +700,7 @@ class _BottomBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Semantics(
-                  label: 'Attach screenshot or PDF',
+                  label: tr('Attach screenshot or PDF'),
                   button: true,
                   child: IconBtn(icon: Icons.attach_file_rounded, onTap: sending ? null : onPickFile),
                 ),
@@ -715,7 +716,7 @@ class _BottomBar extends StatelessWidget {
                     textCapitalization: TextCapitalization.sentences,
                     onChanged: (_) => onReplyChanged(),
                     decoration: InputDecoration(
-                      hintText: 'Reply to support…',
+                      hintText: tr('Reply to support…'),
                       counterText: '',
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
@@ -726,7 +727,7 @@ class _BottomBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Semantics(
-                  label: 'Send',
+                  label: tr('Send'),
                   button: true,
                   child: Pressable(
                     onTap: canSend ? onSend : null,
@@ -783,16 +784,16 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Rate support for ${widget.code}', style: Txt.h1),
+            Text(tr('Rate support for {0}', [widget.code]), style: Txt.h1),
             const SizedBox(height: 6),
-            Text('How helpful was our team?', style: Txt.bodyMuted),
+            Text(tr('How helpful was our team?'), style: Txt.bodyMuted),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 1; i <= 5; i++)
                   IconButton(
-                    tooltip: '$i star${i == 1 ? '' : 's'}',
+                    tooltip: tr('{0} star{1}', [i, i == 1 ? '' : 's']),
                     onPressed: () => setState(() => _rating = i),
                     icon: Icon(
                       i <= _rating ? Icons.star_rounded : Icons.star_outline_rounded,
@@ -809,14 +810,14 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
               maxLength: supportFeedbackCommentMax,
               textCapitalization: TextCapitalization.sentences,
               style: Txt.body,
-              decoration: const InputDecoration(
-                hintText: 'Anything else to share? (optional)',
+              decoration: InputDecoration(
+                hintText: tr('Anything else to share? (optional)'),
                 counterText: '',
               ),
             ),
             const SizedBox(height: 16),
             GradientButton(
-              label: 'Submit rating',
+              label: tr('Submit rating'),
               onTap: _rating == 0 ? null : () => Navigator.pop(context, (rating: _rating, comment: _comment.text.trim())),
             ),
           ],

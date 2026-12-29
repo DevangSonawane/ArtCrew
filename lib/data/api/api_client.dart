@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleFor
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/l10n.dart';
+
 /// Base URL of the Art Crew API. Override at build time with
 /// `--dart-define=API_BASE_URL=https://staging.example.com/api/v1`.
 const apiBaseUrl = String.fromEnvironment(
@@ -17,8 +19,11 @@ const apiBaseUrl = String.fromEnvironment(
 /// One field-level validation message from a 422 response.
 class FieldError {
   final String field;
-  final String message;
-  const FieldError(this.field, this.message);
+  final String _message;
+  const FieldError(this.field, this._message);
+
+  /// In the chosen language where the app knows the line.
+  String get message => tr(_message);
 }
 
 /// Server messages can name the raw field ("bank_ifsc is required").
@@ -38,7 +43,7 @@ String plainFieldMessage(String field, String message) {
 class ApiException implements Exception {
   final int status;
   final String code;
-  final String message;
+  final String _message;
   final List<FieldError> errors;
   final int? retryAfter;
 
@@ -48,11 +53,14 @@ class ApiException implements Exception {
   const ApiException({
     required this.status,
     required this.code,
-    required this.message,
+    required this._message,
     this.errors = const [],
     this.retryAfter,
     this.body = const {},
   });
+
+  /// In the chosen language where the app knows the line.
+  String get message => tr(_message);
 
   /// `partner_ids` of ENQUIRY_EXISTS / PARTNER_UNAVAILABLE (top level or in `data`/`details`).
   List<String> get partnerIds {
@@ -289,7 +297,7 @@ class ApiClient {
     throw ApiException(
       status: res.statusCode,
       code: json?['code'] as String? ?? (res.statusCode == 404 ? 'NOT_FOUND' : 'SERVER_ERROR'),
-      message: json?['message'] as String? ?? 'Something went wrong (${res.statusCode}). Please try again.',
+      message: json?['message'] as String? ?? tr('Something went wrong ({0}). Please try again.', [res.statusCode]),
       errors: [
         for (final e in (json?['errors'] as List? ?? const []))
           if (e is Map) FieldError('${e['field'] ?? ''}', plainFieldMessage('${e['field'] ?? ''}', '${e['message'] ?? ''}')),
@@ -354,7 +362,7 @@ class ApiClient {
         throw ApiException(
           status: res.statusCode,
           code: code ?? 'UPLOAD_FAILED',
-          message: message ?? 'Upload failed (${res.statusCode}). Please try again.',
+          message: message ?? tr('Upload failed ({0}). Please try again.', [res.statusCode]),
         );
       }
     } on TimeoutException {

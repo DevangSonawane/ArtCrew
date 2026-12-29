@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/l10n.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/api/api_client.dart';
@@ -27,7 +28,7 @@ class FavButton extends StatelessWidget {
       color: fav ? const Color(0xFFF87171) : Colors.white,
       onTap: () async {
         final state = context.read<AppState>();
-        if (state.role != Role.customer) return showToast(context, 'Log in as a client to save partners', icon: Icons.info_outline_rounded);
+        if (state.role != Role.customer) return showToast(context, tr('Log in as a client to save partners'), icon: Icons.info_outline_rounded);
         try {
           await state.toggleFavourite(vendorId);
         } catch (e) {
@@ -40,8 +41,8 @@ class FavButton extends StatelessWidget {
 
 String _priceLine(BuildContext context, Vendor v) {
   final p = context.read<AppState>().startingPrice(v);
-  if (p <= 0) return 'Price on request';
-  return v.isStudio ? '${money(p)}/hr' : 'from ${money(p)}';
+  if (p <= 0) return tr('Price on request');
+  return v.isStudio ? tr('{0}/hr', [money(p)]) : tr('from {0}', [money(p)]);
 }
 
 /// Tall image-led card for the "Top rated" carousel.
@@ -161,7 +162,7 @@ class VendorListCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 2),
                   Text(
-                    v.isCreator && v.handle != null ? (v.followers == null ? v.handle! : '${v.handle} · ${v.followers} followers') : v.tagline,
+                    v.isCreator && v.handle != null ? (v.followers == null ? v.handle! : tr('{0} · {1} followers', [v.handle, v.followers])) : v.tagline,
                     style: Txt.small,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -192,7 +193,7 @@ class VendorListCard extends StatelessWidget {
               children: [
                 if (context.read<AppState>().startingPrice(v) case final p when p > 0) ...[
                   Text(money(p), style: Txt.h3),
-                  Text(v.isStudio ? 'per hour' : 'starting', style: Txt.small.copyWith(fontSize: 11)),
+                  Text(v.isStudio ? tr('per hour') : tr('starting'), style: Txt.small.copyWith(fontSize: 11)),
                 ],
               ],
             ),
@@ -288,7 +289,7 @@ class ReviewTile extends StatelessWidget {
               ),
               if (r.id.isNotEmpty)
                 PopupMenuButton<String>(
-                  tooltip: 'Review options',
+                  tooltip: tr('Review options'),
                   color: AppColors.surface,
                   icon: Icon(Icons.more_vert_rounded, size: 18, color: AppColors.muted),
                   onSelected: (v) {
@@ -301,7 +302,7 @@ class ReviewTile extends StatelessWidget {
                         children: [
                           Icon(Icons.flag_outlined, size: 18, color: AppColors.text),
                           const SizedBox(width: 8),
-                          Text('Report', style: Txt.body),
+                          Text(tr('Report'), style: Txt.body),
                         ],
                       ),
                     ),
@@ -328,7 +329,7 @@ class ReviewTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Response from $who${reply.isEdited ? ' (edited)' : ''}',
+                    tr('Response from {0}{1}', [who, reply.isEdited ? tr(' (edited)') : '']),
                     style: Txt.tiny.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
@@ -393,12 +394,12 @@ class _ReportReviewSheetState extends State<_ReportReviewSheet> {
       await ArtCrewApi.reportReview(widget.reviewId, reason: _reason, note: _note.text.trim());
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'Thanks, our team will look at this review');
+      showToast(context, tr('Thanks, our team will look at this review'));
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 'ALREADY_REPORTED') {
         Navigator.pop(context);
-        showToast(context, 'Thanks, our team will look at this review');
+        showToast(context, tr('Thanks, our team will look at this review'));
         return;
       }
       setState(() {
@@ -420,9 +421,9 @@ class _ReportReviewSheetState extends State<_ReportReviewSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Report review', style: Txt.h1),
+              Text(tr('Report review'), style: Txt.h1),
               const SizedBox(height: 4),
-              Text('Why are you reporting this review?', style: Txt.bodyMuted),
+              Text(tr('Why are you reporting this review?'), style: Txt.bodyMuted),
               const SizedBox(height: 12),
               for (final r in _reportReasons)
                 InkWell(
@@ -441,7 +442,7 @@ class _ReportReviewSheetState extends State<_ReportReviewSheet> {
                           color: _reason == r.$1 ? AppColors.text : AppColors.muted,
                         ),
                         const SizedBox(width: 10),
-                        Expanded(child: Text(r.$2, style: Txt.body)),
+                        Expanded(child: Text(tr(r.$2), style: Txt.body)),
                       ],
                     ),
                   ),
@@ -455,14 +456,14 @@ class _ReportReviewSheetState extends State<_ReportReviewSheet> {
                 style: Txt.body,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  hintText: _reason == 'other' ? 'Tell us what\'s wrong (required)' : 'Additional note (optional)',
+                  hintText: _reason == 'other' ? tr('Tell us what\'s wrong (required)') : tr('Additional note (optional)'),
                   counterText: '',
                   errorText: _error,
                 ),
               ),
               const SizedBox(height: 14),
               GradientButton(
-                label: 'Submit report',
+                label: tr('Submit report'),
                 loading: _busy,
                 onTap: _canSubmit ? _submit : null,
               ),

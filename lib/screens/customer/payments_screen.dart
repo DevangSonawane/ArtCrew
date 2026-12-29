@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -39,7 +40,7 @@ Future<void> downloadPaymentReceipt(
   bool share = false,
 }) async {
   if (kIsWeb) {
-    showToast(context, 'Receipts open in the phone app.', icon: Icons.info_outline_rounded);
+    showToast(context, tr('Receipts open in the phone app.'), icon: Icons.info_outline_rounded);
     return;
   }
   try {
@@ -50,14 +51,14 @@ Future<void> downloadPaymentReceipt(
     final file = File('${dir.path}/$safeName');
     await file.writeAsBytes(res.bytes, flush: true);
     if (share) {
-      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: 'Art Crew receipt ${p.booking?.code ?? ''}'));
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: tr('Art Crew receipt {0}', [p.booking?.code ?? ''])));
       return;
     }
     final r = await OpenFilex.open(file.path, type: 'application/pdf');
     if (r.type != ResultType.done && context.mounted) {
       showToast(
         context,
-        r.type == ResultType.noAppToOpen ? 'Install a PDF viewer to open receipts.' : 'Couldn\'t open the receipt.',
+        r.type == ResultType.noAppToOpen ? tr('Install a PDF viewer to open receipts.') : tr('Couldn\'t open the receipt.'),
         icon: Icons.error_outline_rounded,
       );
     }
@@ -197,8 +198,8 @@ class _ClientPaymentsScreenState extends State<ClientPaymentsScreen> {
   }
 
   List<(String?, String)> get _statusOptions => switch (_tab) {
-        1 => const [(null, 'All'), ('paid', 'Paid'), ('failed', 'Failed')],
-        2 => const [(null, 'All'), ('pending', 'On the way'), ('processed', 'Refunded'), ('failed', 'Delayed')],
+        1 => [(null, tr('All')), ('paid', tr('Paid')), ('failed', tr('Failed'))],
+        2 => [(null, tr('All')), ('pending', tr('On the way')), ('processed', tr('Refunded')), ('failed', tr('Delayed'))],
         _ => const [],
       };
 
@@ -225,7 +226,7 @@ class _ClientPaymentsScreenState extends State<ClientPaymentsScreen> {
                     const BackBtn(),
                     const Spacer(),
                     IconButton(
-                      tooltip: 'Filter by date',
+                      tooltip: tr('Filter by date'),
                       icon: Icon(
                         _from != null ? Icons.date_range_rounded : Icons.date_range_outlined,
                         color: _from != null ? AppColors.accent : AppColors.text,
@@ -241,16 +242,15 @@ class _ClientPaymentsScreenState extends State<ClientPaymentsScreen> {
                           });
                           _reload();
                         },
-                        child: Text('Clear dates', style: Txt.small.copyWith(color: AppColors.accent)),
+                        child: Text(tr('Clear dates'), style: Txt.small.copyWith(color: AppColors.accent)),
                       ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text('Payments & refunds', style: Txt.display),
+                Text(tr('Payments & refunds'), style: Txt.display),
                 const SizedBox(height: 6),
                 Text(
-                  'You pay an advance online through Art Crew and the balance directly to the partner. '
-                  'Refunds go back to your original payment method in 5–7 working days.',
+                  tr('You pay an advance online through Art Crew and the balance directly to the partner. Refunds go back to your original payment method in 5–7 working days.'),
                   style: Txt.small.copyWith(height: 1.4),
                 ),
                 const SizedBox(height: 16),
@@ -265,7 +265,7 @@ class _ClientPaymentsScreenState extends State<ClientPaymentsScreen> {
                   const SizedBox(height: 16),
                 ],
                 SegmentedToggle(
-                  options: const ['All', 'Payments', 'Refunds'],
+                  options: [tr('All'), tr('Payments'), tr('Refunds')],
                   index: _tab,
                   onChanged: _setTab,
                 ),
@@ -311,10 +311,10 @@ class _ClientPaymentsScreenState extends State<ClientPaymentsScreen> {
                 else if (_items.isEmpty)
                   EmptyState(
                     icon: _tab == 2 ? Icons.currency_rupee_rounded : Icons.receipt_long_outlined,
-                    title: _tab == 2 ? 'No refunds' : 'No payments yet',
+                    title: _tab == 2 ? tr('No refunds') : tr('No payments yet'),
                     subtitle: _tab == 2
-                        ? 'Any booking refunds and their bank arrival dates appear here.'
-                        : 'Advances you pay for bookings will show up here with receipts.',
+                        ? tr('Any booking refunds and their bank arrival dates appear here.')
+                        : tr('Advances you pay for bookings will show up here with receipts.'),
                   )
                 else ...[
                   for (final (i, p) in _items.indexed)
@@ -371,7 +371,7 @@ class _SummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Paid ${money(summary.totalPaid)} · Refunded ${money(summary.totalRefunded)}',
+            tr('Paid {0} · Refunded {1}', [money(summary.totalPaid), money(summary.totalRefunded)]),
             style: Txt.h3,
           ),
           if (summary.refundsInProgressCount > 0) ...[
@@ -391,7 +391,7 @@ class _SummaryCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${money(summary.refundsInProgress)} refund on the way',
+                        tr('{0} refund on the way', [money(summary.refundsInProgress)]),
                         style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -431,9 +431,9 @@ class _PaymentCard extends StatelessWidget {
 
     String? dateLine;
     if (p.isRefund && p.status == 'pending' && p.expectedBy != null) {
-      dateLine = 'Expected by ${istDateLabel(p.expectedBy!)}';
+      dateLine = tr('Expected by {0}', [istDateLabel(p.expectedBy!)]);
     } else if (p.isRefund && p.status == 'processed' && p.refundedAt != null) {
-      dateLine = 'Refunded on ${istDateLabel(toIst(p.refundedAt!))}';
+      dateLine = tr('Refunded on {0}', [istDateLabel(toIst(p.refundedAt!))]);
     } else {
       dateLine = istDateTimeLabel(p.createdAt);
     }
@@ -492,13 +492,13 @@ class _PaymentCard extends StatelessWidget {
                     child: GestureDetector(
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: p.reference!));
-                        showToast(context, 'Reference copied');
+                        showToast(context, tr('Reference copied'));
                       },
                       child: Row(
                         children: [
                           Flexible(
                             child: Text(
-                              'Ref: ${p.reference!}',
+                              tr('Ref: {0}', [p.reference!]),
                               style: Txt.tiny.copyWith(color: AppColors.muted),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -515,7 +515,7 @@ class _PaymentCard extends StatelessWidget {
                 if (onReceipt != null) ...[
                   const SizedBox(width: 8),
                   OutlineBtn(
-                    label: busyReceipt ? 'Loading…' : 'Receipt',
+                    label: busyReceipt ? tr('Loading…') : tr('Receipt'),
                     icon: Icons.receipt_outlined,
                     height: 32,
                     onTap: busyReceipt ? null : onReceipt,
@@ -530,8 +530,8 @@ class _PaymentCard extends StatelessWidget {
               onTap: onContactSupport,
               child: Text(
                 p.status == 'failed'
-                    ? 'Contact support →'
-                    : 'Taking longer than usual? Contact support →',
+                    ? tr('Contact support →')
+                    : tr('Taking longer than usual? Contact support →'),
                 style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
               ),
             ),
@@ -600,7 +600,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                 children: [
                   const BackBtn(),
                   const SizedBox(width: 4),
-                  Expanded(child: Text(p == null ? 'Payment detail' : p.kind.label, style: Txt.h3)),
+                  Expanded(child: Text(p == null ? tr('Payment detail') : p.kind.label, style: Txt.h3)),
                 ],
               ),
             ),
@@ -608,7 +608,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
               child: _loading
                   ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.text))
                   : _error != null || p == null
-                      ? Center(child: ErrorRetry(message: _error ?? 'Could not load payment.', onRetry: _load))
+                      ? Center(child: ErrorRetry(message: _error ?? tr('Could not load payment.'), onRetry: _load))
                       : RefreshIndicator(
                           color: AppColors.text,
                           onRefresh: _load,
@@ -639,8 +639,8 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                                       const SizedBox(height: 10),
                                       OutlineBtn(
                                         label: p.status == 'failed'
-                                            ? 'Contact support'
-                                            : 'Taking longer than usual? Contact support',
+                                            ? tr('Contact support')
+                                            : tr('Taking longer than usual? Contact support'),
                                         icon: Icons.support_agent_rounded,
                                         height: 40,
                                         onTap: () => Navigator.of(context).push(
@@ -658,41 +658,41 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                               ),
                               const SizedBox(height: 16),
                               _KeyValueCard(
-                                title: 'Details',
+                                title: tr('Details'),
                                 rows: [
-                                  ('Type', p.kind.label),
-                                  if (p.methodLabel.isNotEmpty) ('Method', p.methodLabel),
-                                  if (p.reference != null) ('Reference', p.reference!),
-                                  if (p.reason != null) ('Reason', p.reason!),
+                                  (tr('Type'), p.kind.label),
+                                  if (p.methodLabel.isNotEmpty) (tr('Method'), p.methodLabel),
+                                  if (p.reference != null) (tr('Reference'), p.reference!),
+                                  if (p.reason != null) (tr('Reason'), p.reason!),
                                   if (p.expectedBy != null && p.status != 'processed')
-                                    ('Expected by', istDateLabel(p.expectedBy!)),
-                                  if (p.refundedAt != null) ('Refunded on', istDateTimeLabel(p.refundedAt!)),
+                                    (tr('Expected by'), istDateLabel(p.expectedBy!)),
+                                  if (p.refundedAt != null) (tr('Refunded on'), istDateTimeLabel(p.refundedAt!)),
                                 ],
-                                copyableKey: 'Reference',
+                                copyableKey: tr('Reference'),
                               ),
                               if (b != null) ...[
                                 const SizedBox(height: 16),
                                 _KeyValueCard(
-                                  title: 'Booking money',
+                                  title: tr('Booking money'),
                                   trailing: TextButton(
                                     onPressed: () => Navigator.of(context).push(
                                       fadeRoute(BookingDetailScreen(bookingId: b.id)),
                                     ),
-                                    child: Text('Open ${b.code} ›', style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
+                                    child: Text(tr('Open {0} ›', [b.code]), style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
                                   ),
                                   rows: [
-                                    if (b.partner != null && b.partner!.name.isNotEmpty) ('Partner', b.partner!.name),
-                                    if (b.dates.isNotEmpty) ('Shoot dates', b.dates.map(istDateLabel).join(', ')),
-                                    if (b.total != null) ('Total', money(b.total!)),
-                                    if (b.advance != null) ('Advance paid', money(b.advance!)),
-                                    if (b.refundAmount != null && b.refundAmount! > 0) ('Refunded', money(b.refundAmount!)),
-                                    if (b.balance != null) ('Pay partner directly', money(b.balance!)),
+                                    if (b.partner != null && b.partner!.name.isNotEmpty) (tr('Partner'), b.partner!.name),
+                                    if (b.dates.isNotEmpty) (tr('Shoot dates'), b.dates.map(istDateLabel).join(', ')),
+                                    if (b.total != null) (tr('Total'), money(b.total!)),
+                                    if (b.advance != null) (tr('Advance paid'), money(b.advance!)),
+                                    if (b.refundAmount != null && b.refundAmount! > 0) (tr('Refunded'), money(b.refundAmount!)),
+                                    if (b.balance != null) (tr('Pay partner directly'), money(b.balance!)),
                                   ],
                                 ),
                               ],
                               if (p.related.isNotEmpty) ...[
                                 const SizedBox(height: 16),
-                                Text('Related', style: Txt.h3),
+                                Text(tr('Related'), style: Txt.h3),
                                 const SizedBox(height: 8),
                                 for (final r in p.related)
                                   Padding(
@@ -734,7 +734,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                     if (p.hasReceipt)
                       Expanded(
                         child: GradientButton(
-                          label: 'Download receipt',
+                          label: tr('Download receipt'),
                           icon: Icons.receipt_outlined,
                           loading: _downloading,
                           onTap: () async {
@@ -748,7 +748,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                     if (bookingObj != null)
                       Expanded(
                         child: OutlineBtn(
-                          label: 'Booking invoice',
+                          label: tr('Booking invoice'),
                           icon: Icons.picture_as_pdf_outlined,
                           height: 50,
                           onTap: () => openInvoice(context, bookingObj),
@@ -803,7 +803,7 @@ class _KeyValueCard extends StatelessWidget {
                           onTap: rows[i].$1 == copyableKey
                               ? () {
                                   Clipboard.setData(ClipboardData(text: rows[i].$2));
-                                  showToast(context, '${rows[i].$1} copied');
+                                  showToast(context, tr('{0} copied', [rows[i].$1]));
                                 }
                               : null,
                           child: Row(

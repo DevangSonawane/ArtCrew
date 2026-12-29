@@ -1,3 +1,5 @@
+import 'l10n.dart';
+
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _monthsLong = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -24,15 +26,15 @@ String money(num value) {
   return '${neg ? '-' : ''}₹$s';
 }
 
-String monthShort(int m) => _months[m - 1];
-String monthLong(int m) => _monthsLong[m - 1];
+String monthShort(int m) => tr(_months[m - 1]);
+String monthLong(int m) => tr(_monthsLong[m - 1]);
 
 /// The server's "2026-12" as "December 2026". Anything else is left as it is.
 String monthYearLabel(String ym) {
   final m = RegExp(r'^(\d{4})-(0[1-9]|1[0-2])').firstMatch(ym);
   return m == null ? ym : '${monthLong(int.parse(m[2]!))} ${m[1]}';
 }
-String weekdayShort(DateTime d) => _days[d.weekday - 1];
+String weekdayShort(DateTime d) => tr(_days[d.weekday - 1]);
 
 /// "Tue, 26 Nov"
 String dateLabel(DateTime d) => '${weekdayShort(d)}, ${d.day} ${monthShort(d.month)}';
@@ -57,26 +59,26 @@ DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 String relativeDay(DateTime d) {
   final today = dayOnly(DateTime.now());
   final diff = dayOnly(d).difference(today).inDays;
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Tomorrow';
-  if (diff == -1) return 'Yesterday';
+  if (diff == 0) return tr('Today');
+  if (diff == 1) return tr('Tomorrow');
+  if (diff == -1) return tr('Yesterday');
   return dateLabel(d);
 }
 
 String timeAgo(DateTime d) {
   final diff = DateTime.now().difference(d);
-  if (diff.inSeconds < 60) return 'Just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  if (diff.inSeconds < 60) return tr('Just now');
+  if (diff.inMinutes < 60) return tr('{0}m ago', [diff.inMinutes]);
+  if (diff.inHours < 24) return tr('{0}h ago', [diff.inHours]);
+  if (diff.inDays < 7) return tr('{0}d ago', [diff.inDays]);
   return dateLabel(d);
 }
 
 String greeting() {
   final h = DateTime.now().hour;
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return tr('Good morning');
+  if (h < 17) return tr('Good afternoon');
+  return tr('Good evening');
 }
 
 String initials(String name) {

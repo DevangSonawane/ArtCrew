@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../widgets/common.dart';
@@ -30,17 +31,17 @@ enum Joiner {
       };
 
   String get title => switch (this) {
-        Joiner.client => 'Client',
-        Joiner.freelancer => 'Freelancer',
-        Joiner.studio => 'Studio',
-        Joiner.creator => 'Creator',
+        Joiner.client => tr('Client'),
+        Joiner.freelancer => tr('Freelancer'),
+        Joiner.studio => tr('Studio'),
+        Joiner.creator => tr('Creator'),
       };
 
   String get caption => switch (this) {
-        Joiner.client => 'Book a shoot',
-        Joiner.freelancer => 'Photo & video',
-        Joiner.studio => 'Rent your space',
-        Joiner.creator => 'Brand collabs',
+        Joiner.client => tr('Book a shoot'),
+        Joiner.freelancer => tr('Photo & video'),
+        Joiner.studio => tr('Rent your space'),
+        Joiner.creator => tr('Brand collabs'),
       };
 }
 

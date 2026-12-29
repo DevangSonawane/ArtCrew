@@ -6,6 +6,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/enquiries.dart';
@@ -14,16 +15,16 @@ import '../../widgets/common.dart';
 
 /// "Sun, 14 Feb · Mon, 15 Feb", or the first two and "+3 more".
 String datesLabel(List<DateTime> dates, {int show = 3}) {
-  if (dates.isEmpty) return 'No dates';
+  if (dates.isEmpty) return tr('No dates');
   final shown = dates.take(show).map(dateLabel).join(' · ');
-  return dates.length > show ? '$shown +${dates.length - show} more' : shown;
+  return dates.length > show ? tr('{0} +{1} more', [shown, dates.length - show]) : shown;
 }
 
 /// "₹80,000 – ₹1,50,000", "From ₹80,000", "Up to ₹1,50,000".
 String? budgetLabel(int? min, int? max) {
   if (min != null && max != null) return min == max ? money(min) : '${money(min)} – ${money(max)}';
-  if (min != null) return 'From ${money(min)}';
-  if (max != null) return 'Up to ${money(max)}';
+  if (min != null) return tr('From {0}', [money(min)]);
+  if (max != null) return tr('Up to {0}', [money(max)]);
   return null;
 }
 
@@ -32,7 +33,7 @@ String? hoursLabel(int? start, int? hours) {
   if (start == null && hours == null) return null;
   final parts = [
     if (start != null) hourLabel(start),
-    if (hours != null) '$hours hr${hours == 1 ? '' : 's'}',
+    if (hours != null) tr('{0} hr{1}', [hours, hours == 1 ? '' : 's']),
   ];
   return parts.join(' · ');
 }
@@ -50,7 +51,7 @@ class Pill extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Text(label, style: Txt.tiny.copyWith(color: color, letterSpacing: 0.2)),
+          Text(label, style: Txt.tiny.copyWith(color: color, letterSpacing: Txt.sp(0.2))),
         ]),
       );
 }
@@ -242,7 +243,7 @@ class PhotoStrip extends StatelessWidget {
 
 /// Downloads the quotation PDF and opens it in the phone's viewer.
 Future<void> openQuotationPdf(BuildContext context, Quotation q) async {
-  if (kIsWeb) return showToast(context, 'Quotations open in the phone app.', icon: Icons.info_outline_rounded);
+  if (kIsWeb) return showToast(context, tr('Quotations open in the phone app.'), icon: Icons.info_outline_rounded);
   try {
     final bytes = await context.read<AppState>().quotationPdf(q.id);
     final dir = await getTemporaryDirectory();
@@ -253,7 +254,7 @@ Future<void> openQuotationPdf(BuildContext context, Quotation q) async {
     if (r.type != ResultType.done && context.mounted) {
       showToast(
         context,
-        r.type == ResultType.noAppToOpen ? 'Install a PDF viewer to open quotations.' : 'Couldn\'t open the quotation.',
+        r.type == ResultType.noAppToOpen ? tr('Install a PDF viewer to open quotations.') : tr('Couldn\'t open the quotation.'),
         icon: Icons.error_outline_rounded,
       );
     }

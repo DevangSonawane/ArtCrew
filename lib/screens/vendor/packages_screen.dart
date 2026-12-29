@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart' show ApiException;
@@ -33,7 +34,7 @@ class PackagesScreen extends StatelessWidget {
             child: Row(children: [
               const BackBtn(),
               const SizedBox(width: 4),
-              Expanded(child: Text('Packages & add-ons', style: Txt.h3)),
+              Expanded(child: Text(tr('Packages & add-ons'), style: Txt.h3)),
             ]),
           ),
           Expanded(
@@ -41,31 +42,31 @@ class PackagesScreen extends StatelessWidget {
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
               children: [
-                Text(v.isStudio ? 'BASE RATES' : 'BASE RATE', style: Txt.tiny),
+                Text(v.isStudio ? tr('BASE RATES') : tr('BASE RATE'), style: Txt.tiny),
                 const SizedBox(height: 8),
                 if (v.isStudio)
                   Row(children: [
-                    Expanded(child: _RateCard('Hourly', money(v.hourlyRate), Icons.schedule_rounded)),
+                    Expanded(child: _RateCard(tr('Hourly'), money(v.hourlyRate), Icons.schedule_rounded)),
                     const SizedBox(width: 10),
-                    Expanded(child: _RateCard('Full day', money(v.dayRate), Icons.wb_sunny_rounded)),
+                    Expanded(child: _RateCard(tr('Full day'), money(v.dayRate), Icons.wb_sunny_rounded)),
                   ]).animate().fadeIn(duration: 300.ms)
                 else
-                  _RateCard('Full day', money(v.dayRate), Icons.wb_sunny_rounded).animate().fadeIn(duration: 300.ms),
+                  _RateCard(tr('Full day'), money(v.dayRate), Icons.wb_sunny_rounded).animate().fadeIn(duration: 300.ms),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () => Navigator.of(context).push(fadeRoute(const CreatorSignupScreen(startAt: 'pricing'))),
-                    child: Text('Edit rates', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+                    child: Text(tr('Edit rates'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
                   ),
                 ),
                 if (!v.isStudio) ...[
                   const SizedBox(height: 24),
                   Row(children: [
-                    Expanded(child: Text('PACKAGES', style: Txt.tiny)),
+                    Expanded(child: Text(tr('PACKAGES'), style: Txt.tiny)),
                     Text('${packages.length}', style: Txt.small),
                   ]),
                   const SizedBox(height: 4),
-                  Text('Occasion bundles clients book by date — reels, posts, photos and extras.', style: Txt.small),
+                  Text(tr('Occasion bundles clients book by date — reels, posts, photos and extras.'), style: Txt.small),
                   const SizedBox(height: 10),
                   for (final (i, p) in packages.indexed)
                     Padding(
@@ -79,45 +80,45 @@ class PackagesScreen extends StatelessWidget {
                             if (k == 'edit') {
                               final edited = await showPackageEditor(context, existing: p);
                               if (edited != null && context.mounted) {
-                                await runAction(context, () => context.read<AppState>().savePackage(edited), done: '${edited.name} updated');
+                                await runAction(context, () => context.read<AppState>().savePackage(edited), done: tr('{0} updated', [edited.name]));
                               }
                             } else {
                               await runAction(context, () => context.read<AppState>().removePackage(p.id),
-                                  done: '${p.name} removed', icon: Icons.delete_outline_rounded);
+                                  done: tr('{0} removed', [p.name]), icon: Icons.delete_outline_rounded);
                             }
                           },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'edit', child: Text('Edit')),
-                            PopupMenuItem(value: 'delete', child: Text('Remove')),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 'edit', child: Text(tr('Edit'))),
+                            PopupMenuItem(value: 'delete', child: Text(tr('Remove'))),
                           ],
                         ),
                       ).animate().fadeIn(delay: (40 * i).ms).slideX(begin: 0.05),
                     ),
                   OutlineBtn(
-                    label: 'Create a package',
+                    label: tr('Create a package'),
                     icon: Icons.add_rounded,
                     onTap: () async {
                       final p = await showPackageEditor(context);
                       if (p != null && context.mounted) {
-                        await runAction(context, () => context.read<AppState>().savePackage(p), done: '${p.name} saved');
+                        await runAction(context, () => context.read<AppState>().savePackage(p), done: tr('{0} saved', [p.name]));
                       }
                     },
                   ),
                 ],
                 const SizedBox(height: 24),
                 Row(children: [
-                  Expanded(child: Text('ADD-ONS', style: Txt.tiny)),
+                  Expanded(child: Text(tr('ADD-ONS'), style: Txt.tiny)),
                   Text('${addOns.length}', style: Txt.small),
                 ]),
                 const SizedBox(height: 4),
-                Text('Clients pick these in the booking details step. Charged once per booking.', style: Txt.small),
+                Text(tr('Clients pick these in the booking details step. Charged once per booking.'), style: Txt.small),
                 const SizedBox(height: 10),
                 if (addOns.isEmpty)
                   Card2(
                     child: Row(children: [
                       Icon(Icons.inventory_2_outlined, color: AppColors.muted),
                       const SizedBox(width: 12),
-                      Expanded(child: Text('No add-ons yet. Add lighting, props or extra wallpaper to earn more per booking.', style: Txt.bodyMuted)),
+                      Expanded(child: Text(tr('No add-ons yet. Add lighting, props or extra wallpaper to earn more per booking.'), style: Txt.bodyMuted)),
                     ]),
                   )
                 else
@@ -129,7 +130,7 @@ class PackagesScreen extends StatelessWidget {
                     ),
                 const SizedBox(height: 8),
                 OutlineBtn(
-                  label: 'Add an add-on',
+                  label: tr('Add an add-on'),
                   icon: Icons.add_rounded,
                   onTap: () => showAddOnEditor(context),
                 ),
@@ -191,10 +192,10 @@ class _AddOnRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text(money(a.price), style: Txt.h3),
         IconButton(
-          tooltip: 'Remove',
+          tooltip: tr('Remove'),
           icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.muted),
           onPressed: () => runAction(context, () => context.read<AppState>().removeAddOn(a.id),
-              done: '${a.name} removed', icon: Icons.delete_outline_rounded),
+              done: tr('{0} removed', [a.name]), icon: Icons.delete_outline_rounded),
         ),
       ]),
     );
@@ -284,12 +285,12 @@ class _AddOnEditorState extends State<_AddOnEditor> {
       await context.read<AppState>().saveAddOn(a);
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, widget.existing == null ? '${a.name} added' : '${a.name} updated');
+      showToast(context, widget.existing == null ? tr('{0} added', [a.name]) : tr('{0} updated', [a.name]));
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e is ApiException ? e.userMessage : 'Something went wrong. Please try again.';
+        _error = e is ApiException ? e.userMessage : tr('Something went wrong. Please try again.');
       });
     }
   }
@@ -300,9 +301,9 @@ class _AddOnEditorState extends State<_AddOnEditor> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SheetContainer(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(widget.existing == null ? 'New add-on' : 'Edit add-on', style: Txt.h2),
+          Text(widget.existing == null ? tr('New add-on') : tr('Edit add-on'), style: Txt.h2),
           const SizedBox(height: 16),
-          Text('Type', style: Txt.h3),
+          Text(tr('Type'), style: Txt.h3),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final k in AddOnKind.values)
@@ -331,14 +332,14 @@ class _AddOnEditorState extends State<_AddOnEditor> {
             onChanged: (_) => setState(() {}),
             style: Txt.body,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Name, e.g. Extra wallpaper'),
+            decoration: InputDecoration(hintText: tr('Name, e.g. Extra wallpaper')),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _desc,
             style: Txt.body,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Short description (optional)'),
+            decoration: InputDecoration(hintText: tr('Short description (optional)')),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -347,8 +348,8 @@ class _AddOnEditorState extends State<_AddOnEditor> {
             style: Txt.body,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-            decoration: const InputDecoration(
-              hintText: 'Price per booking',
+            decoration: InputDecoration(
+              hintText: tr('Price per booking'),
               prefixIcon: Padding(
                 padding: EdgeInsets.only(left: 14, right: 6),
                 child: Text('₹', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -362,7 +363,7 @@ class _AddOnEditorState extends State<_AddOnEditor> {
           ],
           const SizedBox(height: 20),
           GradientButton(
-            label: widget.existing == null ? 'Add to my packages' : 'Save changes',
+            label: widget.existing == null ? tr('Add to my packages') : tr('Save changes'),
             icon: Icons.check_rounded,
             loading: _busy,
             onTap: _valid && !_busy ? _save : null,

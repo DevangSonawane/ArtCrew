@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -82,7 +83,7 @@ class _PublicShortlistScreenState extends State<PublicShortlistScreen> {
       );
       if (!mounted) return;
       setState(() => _list = updated);
-      showToast(context, 'Vote saved');
+      showToast(context, tr('Vote saved'));
     } on ApiException catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -102,7 +103,7 @@ class _PublicShortlistScreenState extends State<PublicShortlistScreen> {
               child: _loading
                   ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.text))
                   : _error != null || s == null
-                      ? Center(child: ErrorRetry(message: _error ?? 'Shortlist unavailable.', onRetry: _load))
+                      ? Center(child: ErrorRetry(message: _error ?? tr('Shortlist unavailable.'), onRetry: _load))
                       : RefreshIndicator(
                           color: AppColors.text,
                           onRefresh: _load,
@@ -114,7 +115,7 @@ class _PublicShortlistScreenState extends State<PublicShortlistScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 [
-                                  if (s.ownerName.isNotEmpty) 'Shared by ${s.ownerName}',
+                                  if (s.ownerName.isNotEmpty) tr('Shared by {0}', [s.ownerName]),
                                   if (s.eventDate != null) dateLabel(s.eventDate!),
                                   if (s.category != null) s.category!,
                                 ].join(' · '),
@@ -249,14 +250,14 @@ class _VoteSheetState extends State<_VoteSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('${widget.vote == 'up' ? '👍' : '👎'} Vote on ${widget.partnerName}', style: Txt.h2),
+            Text(tr('{0} Vote on {1}', [widget.vote == 'up' ? '👍' : '👎', widget.partnerName]), style: Txt.h2),
             const SizedBox(height: 12),
             TextField(
               controller: _name,
               onChanged: (_) => setState(() {}),
               textCapitalization: TextCapitalization.words,
               style: Txt.body,
-              decoration: const InputDecoration(hintText: 'Your name (e.g. Mummy)'),
+              decoration: InputDecoration(hintText: tr('Your name (e.g. Mummy)')),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -265,11 +266,11 @@ class _VoteSheetState extends State<_VoteSheet> {
               maxLength: 300,
               textCapitalization: TextCapitalization.sentences,
               style: Txt.body,
-              decoration: const InputDecoration(hintText: 'Comment (optional)', counterText: ''),
+              decoration: InputDecoration(hintText: tr('Comment (optional)'), counterText: ''),
             ),
             const SizedBox(height: 14),
             GradientButton(
-              label: 'Submit vote',
+              label: tr('Submit vote'),
               onTap: ok ? () => Navigator.pop(context, (name: _name.text.trim(), comment: _comment.text.trim())) : null,
             ),
           ],

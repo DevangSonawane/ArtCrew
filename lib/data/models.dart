@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 
@@ -9,14 +10,14 @@ enum VendorType { photographer, studio, creator }
 
 extension VendorTypeX on VendorType {
   String get label => switch (this) {
-        VendorType.photographer => 'Freelancer',
-        VendorType.studio => 'Studio',
-        VendorType.creator => 'Content creator',
+        VendorType.photographer => tr('Freelancer'),
+        VendorType.studio => tr('Studio'),
+        VendorType.creator => tr('Content creator'),
       };
   String get plural => switch (this) {
-        VendorType.photographer => 'Freelancers',
-        VendorType.studio => 'Studios',
-        VendorType.creator => 'Creators',
+        VendorType.photographer => tr('Freelancers'),
+        VendorType.studio => tr('Studios'),
+        VendorType.creator => tr('Creators'),
       };
   IconData get icon => switch (this) {
         VendorType.photographer => Icons.camera_alt_outlined,
@@ -169,7 +170,7 @@ class Vendor {
   });
 
   bool get isNew => reviewCount == 0;
-  String get ratingLabel => isNew ? 'New' : '$rating';
+  String get ratingLabel => isNew ? tr('New') : '$rating';
   bool get isStudio => type == VendorType.studio;
   bool get isCreator => type == VendorType.creator;
   String get typeLabel => type.label;
@@ -208,10 +209,10 @@ class AddOn {
   );
 
   static String kindLabel(AddOnKind k) => switch (k) {
-    AddOnKind.lighting => 'Lighting',
-    AddOnKind.props => 'Props',
-    AddOnKind.wallpaper => 'Wallpaper',
-    AddOnKind.other => 'Other',
+    AddOnKind.lighting => tr('Lighting'),
+    AddOnKind.props => tr('Props'),
+    AddOnKind.wallpaper => tr('Wallpaper'),
+    AddOnKind.other => tr('Other'),
   };
 
   static IconData kindIcon(AddOnKind k) => switch (k) {
@@ -236,10 +237,10 @@ class Deliverable {
   String toString() => '$count $displayLabel';
   String get displayLabel {
     if (count == 1 && label.endsWith('s')) {
-      return label.substring(0, label.length - 1);
+      return tr(label.substring(0, label.length - 1));
     }
-    if (count > 1 && !label.endsWith('s')) return '${label}s';
-    return label;
+    if (count > 1 && !label.endsWith('s')) return tr('${label}s');
+    return tr(label);
   }
 }
 
@@ -598,10 +599,10 @@ class Booking {
       ? packageName!
       : isHourly
           ? '${hourLabel(startHour!)} – ${hourLabel(startHour! + hours!)}'
-          : 'Full day';
+          : tr('Full day');
 
   /// "Sun, 14 Feb" or "Sun, 14 Feb + 2 more".
-  String get datesShort => dates.length == 1 ? relativeDay(start) : '${relativeDay(start)} + ${dates.length - 1} more';
+  String get datesShort => dates.length == 1 ? relativeDay(start) : tr('{0} + {1} more', [relativeDay(start), dates.length - 1]);
 }
 
 /// A bell item (`GET /notifications`) or a banner for a live event.
@@ -699,10 +700,10 @@ extension PartnerStatusX on PartnerStatus {
         _ => PartnerStatus.draft,
       };
   String get label => switch (this) {
-        PartnerStatus.draft => 'Draft',
-        PartnerStatus.pendingKyc => 'In review',
-        PartnerStatus.live => 'Live',
-        PartnerStatus.suspended => 'Suspended',
+        PartnerStatus.draft => tr('Draft'),
+        PartnerStatus.pendingKyc => tr('In review'),
+        PartnerStatus.live => tr('Live'),
+        PartnerStatus.suspended => tr('Suspended'),
       };
 }
 

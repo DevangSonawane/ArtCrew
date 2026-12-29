@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -79,33 +80,33 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     final refund = b.cancelPreview;
     final reason = await askReason(
       context,
-      title: held ? 'Release this time?' : 'Cancel this booking?',
+      title: held ? tr('Release this time?') : tr('Cancel this booking?'),
       body: held
-          ? 'Nothing has been paid. Others will be able to book it.'
+          ? tr('Nothing has been paid. Others will be able to book it.')
           : partner
-              ? '${b.clientName} gets the full ${money(b.advance)} advance back.'
+              ? tr('{0} gets the full {1} advance back.', [b.clientName, money(b.advance)])
               : refund == null
-                  ? 'Your refund depends on how close the shoot is.'
+                  ? tr('Your refund depends on how close the shoot is.')
                   : refund.amount == 0
-                      ? 'It\'s too close to the shoot, so the ${money(b.advance)} advance isn\'t refunded.'
-                      : 'You\'ll get ${money(refund.amount)} back (${refund.percent}% of the advance).',
-      confirm: held ? 'Release time' : 'Cancel booking',
+                      ? tr('It\'s too close to the shoot, so the {0} advance isn\'t refunded.', [money(b.advance)])
+                      : tr('You\'ll get {0} back ({1}% of the advance).', [money(refund.amount), refund.percent]),
+      confirm: held ? tr('Release time') : tr('Cancel booking'),
       withReason: !held,
     );
     if (reason == null || !mounted) return;
-    await _run('cancel', () => state.cancelBooking(b, reason: reason.isEmpty ? null : reason), done: held ? 'Time released' : 'Booking cancelled');
+    await _run('cancel', () => state.cancelBooking(b, reason: reason.isEmpty ? null : reason), done: held ? tr('Time released') : tr('Booking cancelled'));
   }
 
   Future<void> _decline(Booking b) async {
     final state = context.read<AppState>();
     final reason = await askReason(
       context,
-      title: 'Decline this request?',
-      body: '${b.clientName} gets the full ${money(b.advance)} advance back.',
-      confirm: 'Decline',
+      title: tr('Decline this request?'),
+      body: tr('{0} gets the full {1} advance back.', [b.clientName, money(b.advance)]),
+      confirm: tr('Decline'),
     );
     if (reason == null || !mounted) return;
-    await _run('decline', () => state.declineBooking(b, reason: reason.isEmpty ? null : reason), done: 'Declined. The client will be refunded.');
+    await _run('decline', () => state.declineBooking(b, reason: reason.isEmpty ? null : reason), done: tr('Declined. The client will be refunded.'));
   }
 
   Future<void> _sheet(Future<bool?> sheet, String done) async {
@@ -150,7 +151,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 children: [
                   const BackBtn(),
                   const SizedBox(width: 4),
-                  Expanded(child: Text('Booking ${b.code}', style: Txt.h3)),
+                  Expanded(child: Text(tr('Booking {0}', [b.code]), style: Txt.h3)),
                   StatusChip(b.status),
                 ],
               ),
@@ -173,7 +174,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                             children: [
                               Text(name, style: Txt.h2),
                               Text(
-                                [if (b.shootType.isNotEmpty) b.shootType, partner ? 'Client' : b.partnerType.label].join(' · '),
+                                [if (b.shootType.isNotEmpty) tr(b.shootType), partner ? tr('Client') : b.partnerType.label].join(' · '),
                                 style: Txt.small,
                               ),
                             ],
@@ -191,43 +192,43 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     const SizedBox(height: 18),
                     _Section(
                       rows: [
-                        (b.dates.length > 1 ? 'Dates' : 'Date', b.dates.map(dateLabel).join(', ')),
-                        (b.packageName != null ? 'Package' : 'Time', b.isHourly ? '${b.slotLabel} · ${b.hours} hr${b.hours == 1 ? '' : 's'}' : b.slotLabel),
-                        if (b.location.isNotEmpty) ('Location', b.location),
-                        if (b.notes.isNotEmpty) ('Notes', b.notes),
+                        (b.dates.length > 1 ? tr('Dates') : tr('Date'), b.dates.map(dateLabel).join(', ')),
+                        (b.packageName != null ? tr('Package') : tr('Time'), b.isHourly ? tr('{0} · {1} hr{2}', [b.slotLabel, b.hours, b.hours == 1 ? '' : 's']) : b.slotLabel),
+                        if (b.location.isNotEmpty) (tr('Location'), b.location),
+                        if (b.notes.isNotEmpty) (tr('Notes'), b.notes),
                       ],
                     ),
                     const SizedBox(height: 16),
                     _Section(
-                      title: 'Payment',
+                      title: tr('Payment'),
                       rows: [
                         for (final i in b.items)
                           if (i.amount > 0) (i.label, money(i.amount)),
-                        ('Total', money(b.total)),
-                        (b.paidAt == null ? 'Advance' : (partner ? 'Advance received' : 'Advance paid'), money(b.advance)),
+                        (tr('Total'), money(b.total)),
+                        (b.paidAt == null ? tr('Advance') : (partner ? tr('Advance received') : tr('Advance paid')), money(b.advance)),
                         if (b.isActive || b.status == BookingStatus.completed)
-                          (partner ? 'Client pays you directly' : 'Pay partner directly', money(b.balance)),
+                          (partner ? tr('Client pays you directly') : tr('Pay partner directly'), money(b.balance)),
                         for (final p in b.payments)
                           if (p.isRefund)
                             (
-                              'Refund',
+                              tr('Refund'),
                               '${money(p.amount)} · ${switch (p.status) {
-                                'processed' => 'sent',
-                                'failed' => 'delayed, our team is on it',
-                                _ => 'on its way',
+                                'processed' => tr('refund sent'),
+                                'failed' => tr('delayed, our team is on it'),
+                                _ => tr('on its way'),
                               }}',
                             ),
-                        if (b.refundAmount > 0 && !b.payments.any((p) => p.isRefund)) ('Refund', money(b.refundAmount)),
+                        if (b.refundAmount > 0 && !b.payments.any((p) => p.isRefund)) (tr('Refund'), money(b.refundAmount)),
                       ],
                     ),
                     if (partner && b.earnings != null && b.status != BookingStatus.cancelled) ...[
                       const SizedBox(height: 16),
                       _Section(
-                        title: 'Your earnings',
+                        title: tr('Your earnings'),
                         rows: [
-                          ('Art Crew fee (${b.earnings!.commissionPercent}%)', money(b.earnings!.commission)),
-                          ('Paid out by Art Crew', money(b.earnings!.payoutFromPlatform)),
-                          ('Collect from client', money(b.earnings!.balanceToCollect)),
+                          (tr('Art Crew fee ({0}%)', [b.earnings!.commissionPercent]), money(b.earnings!.commission)),
+                          (tr('Paid out by Art Crew'), money(b.earnings!.payoutFromPlatform)),
+                          (tr('Collect from client'), money(b.earnings!.balanceToCollect)),
                         ],
                       ),
                     ],
@@ -240,7 +241,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     if (b.paidAt != null || const [BookingStatus.pending, BookingStatus.confirmed, BookingStatus.completed].contains(b.status))
                       _LinkRow(
                         Icons.chat_bubble_outline_rounded,
-                        'Chat with ${partner ? b.clientName : b.partnerName}',
+                        tr('Chat with {0}', [partner ? b.clientName : b.partnerName]),
                         busy: _busy == 'chat',
                         badge: state.threadForBooking(b.id)?.unread ?? 0,
                         onTap: () async {
@@ -253,7 +254,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     if ((b.status == BookingStatus.pending || b.status == BookingStatus.confirmed) && state.callsAvailable)
                       _LinkRow(
                         Icons.call_outlined,
-                        'Call ${partner ? b.clientName : b.partnerName}',
+                        tr('Call {0}', [partner ? b.clientName : b.partnerName]),
                         onTap: () => startBookingCall(
                           context,
                           bookingId: b.id,
@@ -263,9 +264,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                         ),
                       ),
                     if (a.reschedule)
-                      _LinkRow(Icons.event_repeat_rounded, 'Move to another date', onTap: () => _sheet(showRescheduleSheet(context, b), 'Booking moved')),
+                      _LinkRow(Icons.event_repeat_rounded, tr('Move to another date'), onTap: () => _sheet(showRescheduleSheet(context, b), tr('Booking moved'))),
                     if (a.invoice)
-                      _LinkRow(Icons.receipt_long_outlined, 'Invoice', busy: _busy == 'invoice', onTap: () async {
+                      _LinkRow(Icons.receipt_long_outlined, tr('Invoice'), busy: _busy == 'invoice', onTap: () async {
                         if (_busy != null) return;
                         setState(() => _busy = 'invoice');
                         await openInvoice(context, b);
@@ -274,12 +275,12 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     if (!partner && b.paidAt != null)
                       _LinkRow(
                         Icons.payments_outlined,
-                        'Payments & receipts',
+                        tr('Payments & receipts'),
                         onTap: () => Navigator.of(context).push(fadeRoute(const ClientPaymentsScreen())),
                       ),
                     _LinkRow(
                       Icons.help_outline_rounded,
-                      'Help & support',
+                      tr('Help & support'),
                       onTap: () => Navigator.of(context).push(
                         fadeRoute(RaiseTicketScreen(initialBookingId: b.id, initialCategory: TicketCategory.booking)),
                       ),
@@ -288,20 +289,20 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                       if (state.openDisputeForBooking(b.id) case final existing?)
                         _LinkRow(
                           Icons.flag_outlined,
-                          'View dispute (${existing.code})',
+                          tr('View dispute ({0})', [existing.code]),
                           onTap: () => Navigator.of(context).push(fadeRoute(DisputeDetailScreen(disputeId: existing.id))),
                         )
                       else if (_withinDisputeWindow(b))
                         _LinkRow(
                           Icons.flag_outlined,
-                          'Report a problem',
+                          tr('Report a problem'),
                           onTap: () => Navigator.of(context).push(fadeRoute(RaiseDisputeScreen(booking: b))),
                         ),
                     ],
                     if (a.cancel)
                       _LinkRow(
                         Icons.close_rounded,
-                        b.status == BookingStatus.held ? 'Release this time' : 'Cancel booking',
+                        b.status == BookingStatus.held ? tr('Release this time') : tr('Cancel booking'),
                         color: AppColors.danger,
                         busy: _busy == 'cancel',
                         onTap: () => _cancel(b, partner),
@@ -320,29 +321,29 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 child: Row(
                   children: [
                     if (a.decline) ...[
-                      Expanded(child: OutlineBtn(label: 'Decline', height: 50, onTap: _busy != null ? null : () => _decline(b))),
+                      Expanded(child: OutlineBtn(label: tr('Decline'), height: 50, onTap: _busy != null ? null : () => _decline(b))),
                       const SizedBox(width: 10),
                     ],
                     if (a.accept)
                       Expanded(
                         child: GradientButton(
-                          label: 'Accept',
+                          label: tr('Accept'),
                           loading: _busy == 'accept',
-                          onTap: () => _run('accept', () => state.acceptBooking(b), done: 'Accepted. It\'s on your calendar.'),
+                          onTap: () => _run('accept', () => state.acceptBooking(b), done: tr('Accepted. It\'s on your calendar.')),
                         ),
                       ),
                     if (a.complete)
                       Expanded(
                         child: GradientButton(
-                          label: 'Mark shoot as done',
+                          label: tr('Mark shoot as done'),
                           loading: _busy == 'complete',
-                          onTap: () => _run('complete', () => state.completeBooking(b), done: 'Marked as done'),
+                          onTap: () => _run('complete', () => state.completeBooking(b), done: tr('Marked as done')),
                         ),
                       ),
                     if (a.pay)
                       Expanded(
                         child: GradientButton(
-                          label: 'Pay ${money(b.advance)}',
+                          label: tr('Pay {0}', [money(b.advance)]),
                           icon: Icons.lock_rounded,
                           loading: _busy == 'pay',
                           onTap: () => _pay(b),
@@ -350,7 +351,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                       ),
                     if (a.review)
                       Expanded(
-                        child: GradientButton(label: 'Leave a review', onTap: () => _sheet(showReviewSheet(context, b), 'Thanks for your review')),
+                        child: GradientButton(label: tr('Leave a review'), onTap: () => _sheet(showReviewSheet(context, b), tr('Thanks for your review'))),
                       ),
                   ],
                 ),
@@ -363,24 +364,24 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
 
   /// One line on where the booking stands.
   String? _note(Booking b, bool partner) {
-    final by = b.respondBy == null ? 'within 24 hours' : 'by ${timeLabel(b.respondBy!)}, ${relativeDay(b.respondBy!).toLowerCase()}';
+    final by = b.respondBy == null ? tr('within 24 hours') : tr('by {0}, {1}', [timeLabel(b.respondBy!), relativeDay(b.respondBy!).toLowerCase()]);
     switch (b.status) {
       case BookingStatus.pending:
-        return partner ? 'Answer $by, or the client is refunded automatically.' : '${b.partnerName} will answer $by. If they can\'t, you get a full refund.';
+        return partner ? tr('Answer {0}, or the client is refunded automatically.', [by]) : tr('{0} will answer {1}. If they can\'t, you get a full refund.', [b.partnerName, by]);
       case BookingStatus.completed:
-        return b.reviewed && !partner ? 'You reviewed this shoot. Thank you.' : null;
+        return b.reviewed && !partner ? tr('You reviewed this shoot. Thank you.') : null;
       case BookingStatus.cancelled:
         final who = switch (b.cancelledBy) {
-          'client' => partner ? 'Cancelled by the client' : 'You cancelled this booking',
+          'client' => partner ? tr('Cancelled by the client') : tr('You cancelled this booking'),
           // The server says the same for a declined request and a later cancellation.
-          'partner' => partner ? 'You couldn\'t take this booking' : '${b.partnerName} couldn\'t take this booking',
-          'system' => 'Cancelled automatically',
-          'admin' => 'Cancelled by Art Crew',
-          _ => 'Cancelled',
+          'partner' => partner ? tr('You couldn\'t take this booking') : tr('{0} couldn\'t take this booking', [b.partnerName]),
+          'system' => tr('Cancelled automatically'),
+          'admin' => tr('Cancelled by Art Crew'),
+          _ => tr('Cancelled'),
         };
         return b.cancelReason == null ? '$who.' : '$who: ${b.cancelReason}';
       case BookingStatus.expired:
-        return 'This hold ran out before it was paid. Nothing was charged.';
+        return tr('This hold ran out before it was paid. Nothing was charged.');
       case BookingStatus.held || BookingStatus.confirmed:
         return null;
     }
@@ -441,8 +442,8 @@ class _HoldCountdownState extends State<HoldCountdown> {
     final left = _left;
     return Text(
       left <= Duration.zero
-          ? 'This hold has run out.'
-          : 'Held for you. ${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')} left to pay.',
+          ? tr('This hold has run out.')
+          : tr('Held for you. {0}:{1} left to pay.', [left.inMinutes, (left.inSeconds % 60).toString().padLeft(2, '0')]),
       style: Txt.bodyMuted,
     );
   }

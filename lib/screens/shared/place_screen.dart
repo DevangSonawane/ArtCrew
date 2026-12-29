@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/discovery.dart';
 import '../../state/app_state.dart';
@@ -54,9 +55,9 @@ class _PlaceScreenState extends State<PlaceScreen> {
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
               children: [
                 if (first) ...[const Align(alignment: Alignment.centerLeft, child: ArtCrewWordmark(size: 26)), const SizedBox(height: 28)],
-                Text(state.canPickCity ? 'Language and city' : 'Choose your language', style: Txt.display),
+                Text(state.canPickCity ? tr('Language and city') : tr('Choose your language'), style: Txt.display),
                 const SizedBox(height: 8),
-                Text('Used for categories. The rest of the app is in English for now.', style: Txt.bodyMuted),
+                Text(tr('You can change this any time from Profile.'), style: Txt.bodyMuted),
                 const SizedBox(height: 24),
                 for (final l in AppLang.values)
                   _Option(
@@ -67,7 +68,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   ),
                 if (state.canPickCity) ...[
                   const SizedBox(height: 20),
-                  Text('YOUR CITY', style: Txt.tiny),
+                  Text(tr('YOUR CITY'), style: Txt.tiny),
                   const SizedBox(height: 10),
                   for (final c in state.cities)
                     _Option(title: c.name, subtitle: c.state, selected: c.slug == city, onTap: () => setState(() => _city = c)),
@@ -77,7 +78,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-            child: GradientButton(label: first ? 'Continue' : 'Save', height: 52, onTap: _save),
+            child: GradientButton(label: first ? tr('Continue') : tr('Save'), height: 52, onTap: _save),
           ),
         ]),
       ),
@@ -135,7 +136,7 @@ void showCitySheet(BuildContext context) => showModalBottomSheet(
           child: Flexible(
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Your city', style: Txt.h1),
+                Text(tr('Your city'), style: Txt.h1),
                 const SizedBox(height: 16),
                 for (final c in state.cities)
                   _Option(

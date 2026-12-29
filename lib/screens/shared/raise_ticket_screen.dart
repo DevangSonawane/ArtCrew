@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/models.dart';
@@ -67,7 +68,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
 
   Future<void> _addFile() async {
     if (_files.length >= supportMaxAttachments) {
-      showToast(context, 'You can attach up to $supportMaxAttachments files.', icon: Icons.info_outline_rounded);
+      showToast(context, tr('You can attach up to {0} files.', [supportMaxAttachments]), icon: Icons.info_outline_rounded);
       return;
     }
     final f = await pickSupportAttachment(context);
@@ -98,9 +99,9 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Which booking?', style: Txt.h2),
+              Text(tr('Which booking?'), style: Txt.h2),
               const SizedBox(height: 4),
-              Text('Link a booking so support has the full context (optional).', style: Txt.small),
+              Text(tr('Link a booking so support has the full context (optional).'), style: Txt.small),
               const SizedBox(height: 12),
               Flexible(
                 child: ListView(
@@ -109,14 +110,14 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.not_interested_rounded, color: AppColors.muted),
-                      title: Text('No booking', style: Txt.body),
+                      title: Text(tr('No booking'), style: Txt.body),
                       trailing: _bookingId == null ? Icon(Icons.check_rounded, color: AppColors.text) : null,
                       onTap: () => Navigator.pop(ctx, ''),
                     ),
                     if (bookings.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text('No bookings found.', style: Txt.bodyMuted, textAlign: TextAlign.center),
+                        child: Text(tr('No bookings found.'), style: Txt.bodyMuted, textAlign: TextAlign.center),
                       )
                     else
                       for (final b in bookings) ...[
@@ -160,10 +161,10 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
     final d = _description.text.trim();
     final localErrors = <String, String>{};
     if (s.length < supportSubjectMin || s.length > supportSubjectMax) {
-      localErrors['subject'] = 'Subject must be $supportSubjectMin–$supportSubjectMax characters.';
+      localErrors['subject'] = tr('Subject must be {0}–{1} characters.', [supportSubjectMin, supportSubjectMax]);
     }
     if (d.length < supportDescriptionMin || d.length > supportDescriptionMax) {
-      localErrors['description'] = 'Description must be $supportDescriptionMin–$supportDescriptionMax characters.';
+      localErrors['description'] = tr('Description must be {0}–{1} characters.', [supportDescriptionMin, supportDescriptionMax]);
     }
     if (localErrors.isNotEmpty) {
       setState(() => _errors = localErrors);
@@ -186,7 +187,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
             attachments: [for (final f in _files) (bytes: f.bytes, contentType: f.contentType)],
           );
       if (!mounted) return;
-      showToast(context, 'Ticket ${created.code} submitted');
+      showToast(context, tr('Ticket {0} submitted', [created.code]));
       if (widget.fromTicketsList) {
         Navigator.of(context).pop(created);
       } else {
@@ -235,7 +236,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                 child: Row(children: [
                   const BackBtn(),
                   const SizedBox(width: 4),
-                  Expanded(child: Text('Raise a ticket', style: Txt.h3)),
+                  Expanded(child: Text(tr('Raise a ticket'), style: Txt.h3)),
                 ]),
               ),
               Expanded(
@@ -254,16 +255,16 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  _tooManyOpenMsg ?? 'You already have 5 open tickets.',
+                                  _tooManyOpenMsg ?? tr('You already have 5 open tickets.'),
                                   style: Txt.body.copyWith(fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ]),
                             const SizedBox(height: 8),
-                            Text('Close a solved ticket before opening a new one.', style: Txt.small),
+                            Text(tr('Close a solved ticket before opening a new one.'), style: Txt.small),
                             const SizedBox(height: 10),
                             OutlineBtn(
-                              label: 'Go to My tickets',
+                              label: tr('Go to My tickets'),
                               icon: Icons.support_agent_rounded,
                               height: 40,
                               onTap: _openMyTickets,
@@ -273,7 +274,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                       ),
                       const SizedBox(height: 16),
                     ],
-                    const FieldLabel('Category'),
+                    FieldLabel(tr('Category')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -301,7 +302,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                       const SizedBox(height: 6),
                       Text(_errors['category']!, style: Txt.small.copyWith(color: AppColors.danger)),
                     ],
-                    const FieldLabel('Booking (optional)'),
+                    FieldLabel(tr('Booking (optional)')),
                     Card2(
                       onTap: _pickBooking,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -311,14 +312,14 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _bookingId == null
-                                ? Text('Which booking is this about?', style: Txt.bodyMuted)
+                                ? Text(tr('Which booking is this about?'), style: Txt.bodyMuted)
                                 : Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         linkedBooking != null
                                             ? '${linkedBooking.code} · ${isPartner ? linkedBooking.clientName : linkedBooking.partnerName}'
-                                            : 'Booking $_bookingId',
+                                            : tr('Booking {0}', [_bookingId]),
                                         style: Txt.body.copyWith(fontWeight: FontWeight.w600),
                                       ),
                                       if (linkedBooking != null)
@@ -328,7 +329,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                           ),
                           if (_bookingId != null)
                             IconButton(
-                              tooltip: 'Clear booking',
+                              tooltip: tr('Clear booking'),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                               icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted),
@@ -346,7 +347,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                       const SizedBox(height: 6),
                       Text(_errors['booking_id']!, style: Txt.small.copyWith(color: AppColors.danger)),
                     ],
-                    const FieldLabel('Subject'),
+                    FieldLabel(tr('Subject')),
                     TextField(
                       controller: _subject,
                       maxLength: supportSubjectMax,
@@ -354,12 +355,12 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                       style: Txt.body,
                       onChanged: (_) => setState(() => _errors.remove('subject')),
                       decoration: InputDecoration(
-                        hintText: 'Short summary (5–150 characters)',
+                        hintText: tr('Short summary (5–150 characters)'),
                         counterText: '',
                         errorText: _errors['subject'],
                       ),
                     ),
-                    const FieldLabel('Description'),
+                    FieldLabel(tr('Description')),
                     TextField(
                       controller: _description,
                       minLines: 4,
@@ -369,7 +370,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                       style: Txt.body,
                       onChanged: (_) => setState(() => _errors.remove('description')),
                       decoration: InputDecoration(
-                        hintText: 'Explain what happened, when it happened, and any details that help us check.',
+                        hintText: tr('Explain what happened, when it happened, and any details that help us check.'),
                         counterText: '',
                         errorText: _errors['description'],
                       ),
@@ -381,13 +382,13 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Screenshots or PDFs', style: Txt.h3),
-                              Text('Optional · up to $supportMaxAttachments files, 10 MB each', style: Txt.small),
+                              Text(tr('Screenshots or PDFs'), style: Txt.h3),
+                              Text(tr('Optional · up to {0} files, 10 MB each', [supportMaxAttachments]), style: Txt.small),
                             ],
                           ),
                         ),
                         OutlineBtn(
-                          label: 'Add',
+                          label: tr('Add'),
                           icon: Icons.attach_file_rounded,
                           height: 38,
                           onTap: _files.length < supportMaxAttachments && !_submitting ? _addFile : null,
@@ -411,7 +412,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: GradientButton(
-                  label: 'Submit ticket',
+                  label: tr('Submit ticket'),
                   height: 52,
                   loading: _submitting,
                   onTap: _canSubmit ? _submit : null,

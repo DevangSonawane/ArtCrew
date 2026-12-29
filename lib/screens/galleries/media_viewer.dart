@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/gallery.dart';
 import '../../state/gallery_state.dart';
@@ -47,7 +48,7 @@ class _MediaViewerState extends State<MediaViewer> {
 
   void _mark(GalleryMedia m, {bool? favourite, bool? forAlbum, bool? rejected}) {
     final ok = widget.picks!.mark([m], favourite: favourite, forAlbum: forAlbum, rejected: rejected);
-    if (!ok) showToast(context, 'You can pick ${widget.picks!.limit} photos for the album', icon: Icons.info_outline_rounded);
+    if (!ok) showToast(context, tr('You can pick {0} photos for the album', [widget.picks!.limit]), icon: Icons.info_outline_rounded);
   }
 
   @override
@@ -65,7 +66,7 @@ class _MediaViewerState extends State<MediaViewer> {
               SafeArea(
                 bottom: false,
                 child: Row(children: [
-                  IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded, color: Colors.white), onPressed: () => Navigator.pop(context)),
+                  IconButton(tooltip: tr('Close'), icon: const Icon(Icons.close_rounded, color: Colors.white), onPressed: () => Navigator.pop(context)),
                   Expanded(
                     child: Text(info ?? '', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: Txt.small.copyWith(color: Colors.white70)),
                   ),
@@ -99,9 +100,9 @@ class _MediaViewerState extends State<MediaViewer> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(children: [
                       if (p != null) ...[
-                        _Btn(p.favourite ? Icons.favorite_rounded : Icons.favorite_border_rounded, 'Favourite', p.favourite, () => _mark(m, favourite: !p.favourite)),
-                        _Btn(p.forAlbum ? Icons.auto_stories_rounded : Icons.auto_stories_outlined, 'Album', p.forAlbum, () => _mark(m, forAlbum: !p.forAlbum)),
-                        _Btn(Icons.block_rounded, 'Reject', p.rejected, () => _mark(m, rejected: !p.rejected)),
+                        _Btn(p.favourite ? Icons.favorite_rounded : Icons.favorite_border_rounded, tr('Favourite'), p.favourite, () => _mark(m, favourite: !p.favourite)),
+                        _Btn(p.forAlbum ? Icons.auto_stories_rounded : Icons.auto_stories_outlined, tr('Album'), p.forAlbum, () => _mark(m, forAlbum: !p.forAlbum)),
+                        _Btn(Icons.block_rounded, tr('Reject'), p.rejected, () => _mark(m, rejected: !p.rejected)),
                       ],
                       for (final a in widget.actions)
                         _Btn(a.icon, a.label, false, () async {
@@ -245,7 +246,7 @@ class _VideoState extends State<_Video> {
         child: TextButton.icon(
           onPressed: _again,
           icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-          label: Text('Couldn\'t play this video. Try again', style: Txt.body.copyWith(color: Colors.white)),
+          label: Text(tr('Couldn\'t play this video. Try again'), style: Txt.body.copyWith(color: Colors.white)),
         ),
       );
     }

@@ -6,6 +6,7 @@
 // alternative keys so small naming differences on the server don't break the app;
 // if a field still comes back empty, fix the key here, in one place.
 
+import '../../core/l10n.dart';
 import '../models.dart';
 
 // ───────────────────────── tolerant readers ─────────────────────────
@@ -84,7 +85,7 @@ String apiDate(DateTime d) =>
 
 AppUser userFromJson(Map<String, dynamic> j) => AppUser(
       id: _str(j, const ['id']),
-      name: _str(j, const ['name'], 'Art Crew member'),
+      name: _str(j, const ['name'], tr('Art Crew member')),
       email: _str(j, const ['email']),
       phone: _strOrNull(j, const ['phone']),
       role: _str(j, const ['role'], 'customer'),
@@ -318,7 +319,7 @@ Vendor vendorFromJson(Map<String, dynamic> j) {
   final phone = _strOrNull(j, const ['masked_number', 'masked_phone']);
   return Vendor(
     id: _str(j, const ['id']),
-    name: _str(j, const ['display_name', 'name', 'business_name'], 'Untitled partner'),
+    name: _str(j, const ['display_name', 'name', 'business_name'], tr('Untitled partner')),
     type: type,
     tagline: _str(j, const ['tagline']),
     area: _str(j, const ['area', 'locality', 'city_name'], 'Ludhiana'),

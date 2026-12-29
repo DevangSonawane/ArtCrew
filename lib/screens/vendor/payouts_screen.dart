@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -105,11 +106,10 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
               children: [
                 const Align(alignment: Alignment.centerLeft, child: BackBtn()),
                 const SizedBox(height: 12),
-                Text('Payouts', style: Txt.display),
+                Text(tr('Payouts'), style: Txt.display),
                 const SizedBox(height: 6),
                 Text(
-                  'Art Crew keeps the advance until the shoot is done, then sends you the advance minus refunds and our fee. '
-                  'You collect the balance from the client directly.',
+                  tr('Art Crew keeps the advance until the shoot is done, then sends you the advance minus refunds and our fee. You collect the balance from the client directly.'),
                   style: Txt.bodyMuted,
                 ),
                 const SizedBox(height: 16),
@@ -121,19 +121,19 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
                   Card2(
                     padding: const EdgeInsets.all(18),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Due to you', style: Txt.small),
+                      Text(tr('Due to you'), style: Txt.small),
                       const SizedBox(height: 2),
                       Text(money(d.dueAmount), style: Txt.h1.copyWith(fontSize: 28)),
                       const SizedBox(height: 4),
                       Text(
                         d.due.isEmpty
-                            ? 'Nothing due right now. Money is due once a shoot is marked as done.'
-                            : '${d.due.length} completed booking${d.due.length == 1 ? '' : 's'} waiting to be paid out',
+                            ? tr('Nothing due right now. Money is due once a shoot is marked as done.')
+                            : tr('{0} completed booking{1} waiting to be paid out', [d.due.length, d.due.length == 1 ? '' : 's']),
                         style: Txt.small,
                       ),
                       if (!verified && d.dueAmount > 0) ...[
                         const SizedBox(height: 10),
-                        Text('Finish verification (Profile → Verification & payouts) so we know where to send it.',
+                        Text(tr('Finish verification (Profile → Verification & payouts) so we know where to send it.'),
                             style: Txt.small.copyWith(color: AppColors.danger)),
                       ],
                     ]),
@@ -152,8 +152,8 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
                               child: Row(children: [
                                 Expanded(
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text('Booking ${b.code}', style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
-                                    if (b.completedAt != null) Text('Done ${relativeDay(b.completedAt!).toLowerCase()}', style: Txt.small),
+                                    Text(tr('Booking {0}', [b.code]), style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
+                                    if (b.completedAt != null) Text(tr('Done {0}', [relativeDay(b.completedAt!).toLowerCase()]), style: Txt.small),
                                   ]),
                                 ),
                                 Text(money(b.amountDue), style: Txt.h3),
@@ -165,13 +165,13 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  Text('Paid to you', style: Txt.h2),
+                  Text(tr('Paid to you'), style: Txt.h2),
                   const SizedBox(height: 10),
                   if (_payouts.isEmpty)
-                    const EmptyState(
+                    EmptyState(
                       icon: Icons.account_balance_outlined,
-                      title: 'No payouts yet',
-                      subtitle: 'Transfers from Art Crew show up here with their bank or UPI reference.',
+                      title: tr('No payouts yet'),
+                      subtitle: tr('Transfers from Art Crew show up here with their bank or UPI reference.'),
                     )
                   else
                     for (final p in _payouts)
@@ -216,7 +216,7 @@ class _PayoutTile extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.methodLabel, style: Txt.h3),
-                Text(p.paidAt == null ? 'Sent' : '${dateLabel(p.paidAt!)} ${p.paidAt!.year}', style: Txt.small),
+                Text(p.paidAt == null ? tr('Sent') : '${dateLabel(p.paidAt!)} ${p.paidAt!.year}', style: Txt.small),
               ]),
             ),
             Text(money(p.amount), style: Txt.h2),
@@ -226,10 +226,10 @@ class _PayoutTile extends StatelessWidget {
             GestureDetector(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: p.reference!));
-                showToast(context, 'Reference copied');
+                showToast(context, tr('Reference copied'));
               },
               child: Row(children: [
-                Text('Ref ', style: Txt.small),
+                Text(tr('Ref '), style: Txt.small),
                 Flexible(
                   child: Text(p.reference!, style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
                 ),
@@ -244,7 +244,7 @@ class _PayoutTile extends StatelessWidget {
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final (id, code) in p.bookings)
                 ActionChip(
-                  label: Text(code.isEmpty ? 'Booking' : code),
+                  label: Text(code.isEmpty ? tr('Booking') : code),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => onBooking(id),
                 ),

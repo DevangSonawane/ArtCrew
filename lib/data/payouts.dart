@@ -1,6 +1,7 @@
 // Partner Money: Earnings Summary, Transactions, Payouts & Monthly Statements
 // (PAYMENTS_APP_API.md Part B).
 
+import '../core/l10n.dart';
 import 'payments.dart' show toIst;
 
 String _s(dynamic v, [String fallback = '']) => v == null ? fallback : '$v';
@@ -23,9 +24,9 @@ List<Map<String, dynamic>> _maps(dynamic v) =>
     [for (final e in (v is List ? v : const [])) if (e is Map) e.map((k, v) => MapEntry('$k', v))];
 
 String payoutMethodLabel(String method) => switch (method) {
-      'bank' => 'Bank transfer',
+      'bank' => tr('Bank transfer'),
       'upi' => 'UPI',
-      _ => 'Transfer',
+      _ => tr('Transfer'),
     };
 
 /// A completed booking Art Crew hasn't paid out yet.
@@ -231,10 +232,10 @@ extension PartnerPayoutStatusX on PartnerPayoutStatus {
       };
 
   String get label => switch (this) {
-        PartnerPayoutStatus.upcoming => 'Upcoming',
-        PartnerPayoutStatus.due => 'Payout due',
-        PartnerPayoutStatus.paid => 'Paid',
-        PartnerPayoutStatus.none => 'Cancelled',
+        PartnerPayoutStatus.upcoming => tr('Upcoming'),
+        PartnerPayoutStatus.due => tr('Payout due'),
+        PartnerPayoutStatus.paid => tr('Paid'),
+        PartnerPayoutStatus.none => tr('Cancelled'),
       };
 
   static PartnerPayoutStatus parse(String? s) => switch (s) {
@@ -292,7 +293,7 @@ class PartnerTransaction {
 
   String get chipLabel {
     if (payoutStatus == PartnerPayoutStatus.paid && payout?.reference != null) {
-      return 'Paid · UTR ${payout!.reference}';
+      return tr('Paid · UTR {0}', [payout!.reference]);
     }
     return payoutStatus.label;
   }

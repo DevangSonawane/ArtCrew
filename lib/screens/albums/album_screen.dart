@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/gallery_api.dart';
@@ -89,9 +90,9 @@ class _AlbumScreenState extends State<AlbumScreen> {
 
   Future<void> _comment(int? page) => askText(
         context,
-        title: page == null ? 'About the whole album' : 'Comment on page $page',
-        hint: page == null ? 'e.g. Darker cover please' : 'e.g. Use the photo with Dadi',
-        confirm: 'Add comment',
+        title: page == null ? tr('About the whole album') : tr('Comment on page {0}', [page]),
+        hint: page == null ? tr('e.g. Darker cover please') : tr('e.g. Use the photo with Dadi'),
+        confirm: tr('Add comment'),
         maxLength: 1000,
         maxLines: 4,
         onSave: (t) async => setState(() => _draft.add((page: page, comment: t))),
@@ -100,21 +101,21 @@ class _AlbumScreenState extends State<AlbumScreen> {
   Future<void> _sendChanges() => _act(() async {
         await GalleryApi.albumFeedback(widget.albumId, List.of(_draft));
         _draft.clear();
-      }, 'Sent to your photographer');
+      }, tr('Sent to your photographer'));
 
   Future<void> _approve() async {
     final ok = await askReason(
       context,
-      title: 'Approve this album?',
-      body: 'It goes to print as it is. You can\'t ask for changes after this.${_draft.isEmpty ? '' : ' Your unsent comments won\'t be sent.'}',
-      confirm: 'Approve',
+      title: tr('Approve this album?'),
+      body: tr('It goes to print as it is. You can\'t ask for changes after this.{0}', [_draft.isEmpty ? '' : tr(' Your unsent comments won\'t be sent.')]),
+      confirm: tr('Approve'),
       withReason: false,
     );
     if (ok != null && mounted) {
       await _act(() async {
         await GalleryApi.approveAlbum(widget.albumId);
         _draft.clear();
-      }, 'Approved. Your album is final.');
+      }, tr('Approved. Your album is final.'));
     }
   }
 
@@ -132,7 +133,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
       }
       UploadQueue.instance.clearTarget(_target);
       _note.clear();
-    }, 'Sent to the client');
+    }, tr('Sent to the client'));
   }
 
   @override
@@ -143,11 +144,11 @@ class _AlbumScreenState extends State<AlbumScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          GalleryHeader(a?.title ?? 'Album', subtitle: a?.status.labelFor(partner: partner)),
+          GalleryHeader(a?.title ?? tr('Album'), subtitle: a?.status.labelFor(partner: partner)),
           if (a != null && (a.versions.length > 1 || a.feedback.isNotEmpty))
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-              child: SegmentedToggle(options: const ['Latest', 'History'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+              child: SegmentedToggle(options: [tr('Latest'), tr('History')], index: _tab, onChanged: (i) => setState(() => _tab = i)),
             ),
           Expanded(
             child: a == null
@@ -167,11 +168,11 @@ class _AlbumScreenState extends State<AlbumScreen> {
               BottomBar(
                 child: Row(children: [
                   if (_draft.isNotEmpty) ...[
-                    Expanded(child: OutlineBtn(label: 'Approve', height: 50, onTap: _busy ? null : _approve)),
+                    Expanded(child: OutlineBtn(label: tr('Approve'), height: 50, onTap: _busy ? null : _approve)),
                     const SizedBox(width: 10),
-                    Expanded(child: GradientButton(label: 'Send ${countLabel(_draft.length, 'change')}', loading: _busy, onTap: _sendChanges)),
+                    Expanded(child: GradientButton(label: tr('Send {0}', [countLabel(_draft.length, 'change')]), loading: _busy, onTap: _sendChanges)),
                   ] else
-                    Expanded(child: GradientButton(label: 'Approve album', loading: _busy, onTap: _approve)),
+                    Expanded(child: GradientButton(label: tr('Approve album'), loading: _busy, onTap: _approve)),
                 ]),
               )
             else if (partner && a.canSubmit)
@@ -182,7 +183,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
                     final pages = UploadQueue.instance.itemsFor(_target);
                     final ready = pages.isNotEmpty && pages.every((p) => p.state == UploadState.uploaded);
                     return GradientButton(
-                      label: pages.isEmpty ? 'Add pages' : 'Send version ${a.currentVersion + 1}',
+                      label: pages.isEmpty ? tr('Add pages') : tr('Send version {0}', [a.currentVersion + 1]),
                       loading: _busy,
                       onTap: pages.isEmpty ? () => addUploads(context, _target) : ready ? _submit : null,
                     );
@@ -199,24 +200,24 @@ class _AlbumScreenState extends State<AlbumScreen> {
   List<Widget> _client(Album a) {
     final v = a.versions.firstOrNull;
     if (v == null || v.pages.isEmpty) {
-      return const [EmptyState(icon: Icons.auto_stories_outlined, title: 'Nothing to review yet', subtitle: 'We\'ll let you know when the design is ready.')];
+      return [EmptyState(icon: Icons.auto_stories_outlined, title: tr('Nothing to review yet'), subtitle: tr('We\'ll let you know when the design is ready.'))];
     }
     return [
       FlipView(albumId: a.id, version: v, onExpired: _renew, onComment: a.canReview ? _comment : null),
       if (v.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 14), child: Text(v.note, style: Txt.bodyMuted)),
       if (a.canReview) ...[
         const SizedBox(height: 14),
-        OutlineBtn(label: 'Comment on the whole album', icon: Icons.mode_comment_outlined, onTap: () => _comment(null)),
+        OutlineBtn(label: tr('Comment on the whole album'), icon: Icons.mode_comment_outlined, onTap: () => _comment(null)),
         if (_draft.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Text('Your changes', style: Txt.h3),
+          Text(tr('Your changes'), style: Txt.h3),
           for (final c in _draft)
             _Comment(page: c.page, text: c.comment, onRemove: () => setState(() => _draft.remove(c))),
         ],
       ],
       if (a.feedbackFor(v.version).isNotEmpty) ...[
         const SizedBox(height: 20),
-        Text('Comments sent', style: Txt.h3),
+        Text(tr('Comments sent'), style: Txt.h3),
         for (final f in a.feedbackFor(v.version)) _Comment.of(f),
       ],
     ];
@@ -229,14 +230,14 @@ class _AlbumScreenState extends State<AlbumScreen> {
     final feedback = v == null ? const <AlbumFeedback>[] : a.feedbackFor(v.version);
     return [
       if (feedback.isNotEmpty) ...[
-        Text(a.status == AlbumStatus.changesRequested ? 'What the client wants changed' : 'Comments on version ${v!.version}', style: Txt.h3),
+        Text(a.status == AlbumStatus.changesRequested ? tr('What the client wants changed') : tr('Comments on version {0}', [v!.version]), style: Txt.h3),
         for (final f in feedback) _Comment.of(f),
         const SizedBox(height: 20),
       ],
       if (a.canSubmit) ...[
-        Text('Version ${a.currentVersion + 1}', style: Txt.h3),
+        Text(tr('Version {0}', [a.currentVersion + 1]), style: Txt.h3),
         const SizedBox(height: 4),
-        Text('Pages go out in this order. Hold and drag to move one.', style: Txt.bodyMuted),
+        Text(tr('Pages go out in this order. Hold and drag to move one.'), style: Txt.bodyMuted),
         const SizedBox(height: 10),
         _PageEditor(target: _target),
         const SizedBox(height: 12),
@@ -247,12 +248,12 @@ class _AlbumScreenState extends State<AlbumScreen> {
           maxLines: 3,
           style: Txt.body,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Note for the client (optional)', counterText: ''),
+          decoration: InputDecoration(hintText: tr('Note for the client (optional)'), counterText: ''),
         ),
         const SizedBox(height: 22),
       ],
       if (v != null && v.pages.isNotEmpty) ...[
-        Text('Version ${v.version}, as the client sees it', style: Txt.h3),
+        Text(tr('Version {0}, as the client sees it', [v.version]), style: Txt.h3),
         const SizedBox(height: 10),
         FlipView(albumId: a.id, version: v, onExpired: _renew),
       ],
@@ -263,7 +264,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
 
   List<Widget> _history(Album a) => [
         for (final v in a.versions) ...[
-          Text('Version ${v.version}', style: Txt.h2),
+          Text(tr('Version {0}', [v.version]), style: Txt.h2),
           Text([if (v.submittedAt != null) dayYear(v.submittedAt!), if (v.note.isNotEmpty) v.note].join(' · '), style: Txt.small),
           if (v.pages.isNotEmpty) ...[const SizedBox(height: 10), FlipView(albumId: a.id, version: v, onExpired: _renew)],
           for (final f in a.feedbackFor(v.version)) _Comment.of(f),
@@ -286,11 +287,11 @@ class _Comment extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text([page == null ? 'Whole album' : 'Page $page', if (by?.isNotEmpty ?? false) by!].join(' · '), style: Txt.small),
+              Text([page == null ? tr('Whole album') : tr('Page {0}', [page]), if (by?.isNotEmpty ?? false) by!].join(' · '), style: Txt.small),
               Text(text, style: Txt.body),
             ]),
           ),
-          if (onRemove != null) IconButton(tooltip: 'Remove comment', onPressed: onRemove, icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted)),
+          if (onRemove != null) IconButton(tooltip: tr('Remove comment'), onPressed: onRemove, icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted)),
         ]),
       );
 }
@@ -347,14 +348,14 @@ class _FlipViewState extends State<FlipView> {
                   );
                 },
                 child: Semantics(
-                  label: 'Page ${pages[n].page}. Tap to open.',
+                  label: tr('Page {0}. Tap to open.', [pages[n].page]),
                   button: true,
                   child: GestureDetector(
                     onTap: () => Navigator.of(context).push(fadeRoute(Scaffold(
                       backgroundColor: Colors.black,
                       body: SafeArea(
                         child: Column(children: [
-                          Align(alignment: Alignment.centerLeft, child: Builder(builder: (c) => IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded, color: Colors.white), onPressed: () => Navigator.pop(c)))),
+                          Align(alignment: Alignment.centerLeft, child: Builder(builder: (c) => IconButton(tooltip: tr('Close'), icon: const Icon(Icons.close_rounded, color: Colors.white), onPressed: () => Navigator.pop(c)))),
                           Expanded(child: InteractiveViewer(maxScale: 4, child: _image(pages[n], onBlack: true))),
                         ]),
                       ),
@@ -370,14 +371,14 @@ class _FlipViewState extends State<FlipView> {
       const SizedBox(height: 4),
       Row(children: [
         IconButton(
-          tooltip: 'Previous page',
+          tooltip: tr('Previous page'),
           onPressed: i == 0 ? null : () => _c.previousPage(duration: const Duration(milliseconds: 420), curve: Curves.easeInOut),
           icon: const Icon(Icons.chevron_left_rounded),
         ),
-        Expanded(child: Text('Page ${pages[i].page} of ${pages.length}', style: Txt.small, textAlign: TextAlign.center)),
-        if (widget.onComment != null) IconButton(tooltip: 'Comment on this page', onPressed: () => widget.onComment!(pages[i].page), icon: const Icon(Icons.add_comment_outlined, size: 20)),
+        Expanded(child: Text(tr('Page {0} of {1}', [pages[i].page, pages.length]), style: Txt.small, textAlign: TextAlign.center)),
+        if (widget.onComment != null) IconButton(tooltip: tr('Comment on this page'), onPressed: () => widget.onComment!(pages[i].page), icon: const Icon(Icons.add_comment_outlined, size: 20)),
         IconButton(
-          tooltip: 'Next page',
+          tooltip: tr('Next page'),
           onPressed: i == pages.length - 1 ? null : () => _c.nextPage(duration: const Duration(milliseconds: 420), curve: Curves.easeInOut),
           icon: const Icon(Icons.chevron_right_rounded),
         ),
@@ -423,7 +424,7 @@ class _PageEditor extends StatelessWidget {
                 ),
               ),
             ),
-            if (pages.isNotEmpty) ...[const SizedBox(height: 10), OutlineBtn(label: 'Add more pages', icon: Icons.add_rounded, onTap: () => addUploads(context, target))],
+            if (pages.isNotEmpty) ...[const SizedBox(height: 10), OutlineBtn(label: tr('Add more pages'), icon: Icons.add_rounded, onTap: () => addUploads(context, target))],
           ]);
         },
       );

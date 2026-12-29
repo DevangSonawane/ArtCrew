@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -72,14 +73,14 @@ class _ShortlistsScreenState extends State<ShortlistsScreen> {
                         TextButton.icon(
                           onPressed: _create,
                           icon: const Icon(Icons.add_rounded, size: 18),
-                          label: Text('New list', style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
+                          label: Text(tr('New list'), style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Text('Shortlists', style: Txt.display),
+                    Text(tr('Shortlists'), style: Txt.display),
                     const SizedBox(height: 4),
-                    Text('Group partners for your events, add private notes, and share with family to vote.', style: Txt.small),
+                    Text(tr('Group partners for your events, add private notes, and share with family to vote.'), style: Txt.small),
                     const SizedBox(height: 16),
                     if (!state.shortlistsLoaded && state.shortlistsError != null)
                       ErrorRetry(message: state.shortlistsError!, onRetry: _reload)
@@ -87,10 +88,10 @@ class _ShortlistsScreenState extends State<ShortlistsScreen> {
                       for (var i = 0; i < 3; i++)
                         const Padding(padding: EdgeInsets.only(bottom: 10), child: ShimmerBox(height: 92, radius: 14))
                     else if (lists.isEmpty)
-                      const EmptyState(
+                      EmptyState(
                         icon: Icons.playlist_add_check_rounded,
-                        title: 'No shortlists yet',
-                        subtitle: 'Create a list or tap "Save to list" on any partner profile to start planning.',
+                        title: tr('No shortlists yet'),
+                        subtitle: tr('Create a list or tap "Save to list" on any partner profile to start planning.'),
                       )
                     else
                       for (final s in lists)
@@ -108,7 +109,7 @@ class _ShortlistsScreenState extends State<ShortlistsScreen> {
             Container(
               padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
               decoration: BoxDecoration(color: AppColors.bg, border: Border(top: BorderSide(color: AppColors.border))),
-              child: GradientButton(label: 'Create shortlist', icon: Icons.add_rounded, height: 50, onTap: _create),
+              child: GradientButton(label: tr('Create shortlist'), icon: Icons.add_rounded, height: 50, onTap: _create),
             ),
           ],
         ),
@@ -126,7 +127,7 @@ class _ShortlistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = shortlist;
     final meta = [
-      '${s.partnerCount} partner${s.partnerCount == 1 ? '' : 's'}',
+      tr('{0} partner{1}', [s.partnerCount, s.partnerCount == 1 ? '' : 's']),
       if (s.eventDate != null) dateLabel(s.eventDate!),
       if (s.category != null) s.category!,
     ].join(' · ');
@@ -169,7 +170,7 @@ class _ShortlistCard extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(20)),
-                        child: Text('Shared', style: Txt.tiny.copyWith(color: AppColors.accent)),
+                        child: Text(tr('Shared'), style: Txt.tiny.copyWith(color: AppColors.accent)),
                       ),
                     ],
                   ],
@@ -252,11 +253,11 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Delete "${s.name}"?', style: Txt.h2),
-        content: Text('Notes, family votes and any share link will be removed.', style: Txt.bodyMuted),
+        title: Text(tr('Delete "{0}"?', [s.name]), style: Txt.h2),
+        content: Text(tr('Notes, family votes and any share link will be removed.'), style: Txt.bodyMuted),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: Txt.body)),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete', style: Txt.h3.copyWith(color: AppColors.danger))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'), style: Txt.body)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'), style: Txt.h3.copyWith(color: AppColors.danger))),
         ],
       ),
     );
@@ -265,7 +266,7 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
     try {
       await _state.deleteShortlist(s.id);
       if (mounted) {
-        showToast(context, 'Shortlist deleted');
+        showToast(context, tr('Shortlist deleted'));
         Navigator.pop(context);
       }
     } on ApiException catch (e) {
@@ -281,7 +282,7 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
     try {
       final share = await _state.shareShortlist(s.id);
       if (!mounted) return;
-      final text = 'Help me choose ${s.name} 📸\n${share.url}';
+      final text = tr('Help me choose {0} 📸\n{1}', [s.name, share.url]);
       await SharePlus.instance.share(ShareParams(text: text));
     } on ApiException catch (e) {
       if (mounted) showError(context, e);
@@ -295,7 +296,7 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
     setState(() => _busy = true);
     try {
       await _state.unshareShortlist(s.id);
-      if (mounted) showToast(context, 'Sharing stopped');
+      if (mounted) showToast(context, tr('Sharing stopped'));
     } on ApiException catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -315,7 +316,7 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Note for ${entry.partner.name}', style: Txt.h2),
+              Text(tr('Note for {0}', [entry.partner.name]), style: Txt.h2),
               const SizedBox(height: 12),
               TextField(
                 controller: ctrl,
@@ -324,24 +325,24 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
                 style: Txt.body,
-                decoration: const InputDecoration(hintText: 'e.g. Loved their candids, check 2-day price', counterText: ''),
+                decoration: InputDecoration(hintText: tr('e.g. Loved their candids, check 2-day price'), counterText: ''),
               ),
               const SizedBox(height: 14),
-              GradientButton(label: 'Save note', onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
+              GradientButton(label: tr('Save note'), onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
             ],
           ),
         ),
       ),
     );
     if (note == null || !mounted) return;
-    await runAction(context, () => _state.addPartnerToShortlist(s.id, entry.partner.id, note: note), done: 'Note saved');
+    await runAction(context, () => _state.addPartnerToShortlist(s.id, entry.partner.id, note: note), done: tr('Note saved'));
   }
 
   Future<void> _removePartner(Shortlist s, ShortlistPartner entry) async {
     await runAction(
       context,
       () => _state.removePartnerFromShortlist(s.id, entry.partner.id),
-      done: 'Removed ${entry.partner.name}',
+      done: tr('Removed {0}', [entry.partner.name]),
     );
   }
 
@@ -393,8 +394,8 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
                             if (v == 'delete') _deleteList(s);
                           },
                           itemBuilder: (_) => [
-                            PopupMenuItem(value: 'edit', child: Text('Edit list', style: Txt.body)),
-                            PopupMenuItem(value: 'delete', child: Text('Delete list', style: Txt.body.copyWith(color: AppColors.danger))),
+                            PopupMenuItem(value: 'edit', child: Text(tr('Edit list'), style: Txt.body)),
+                            PopupMenuItem(value: 'delete', child: Text(tr('Delete list'), style: Txt.body.copyWith(color: AppColors.danger))),
                           ],
                         ),
                       ],
@@ -404,7 +405,7 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
                     const SizedBox(height: 4),
                     Text(
                       [
-                        '${s.partnerCount} partner${s.partnerCount == 1 ? '' : 's'}',
+                        tr('{0} partner{1}', [s.partnerCount, s.partnerCount == 1 ? '' : 's']),
                         if (s.eventDate != null) dateLabel(s.eventDate!),
                         if (s.category != null) s.category!,
                       ].join(' · '),
@@ -420,17 +421,17 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
                               children: [
                                 Icon(Icons.link_rounded, size: 18, color: AppColors.accent),
                                 const SizedBox(width: 8),
-                                Expanded(child: Text('Family link active', style: Txt.h3)),
+                                Expanded(child: Text(tr('Family link active'), style: Txt.h3)),
                                 TextButton(
                                   onPressed: _busy ? null : () => _stopSharing(s),
-                                  child: Text('Stop sharing', style: Txt.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600)),
+                                  child: Text(tr('Stop sharing'), style: Txt.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600)),
                                 ),
                               ],
                             ),
                             GestureDetector(
                               onTap: () {
                                 Clipboard.setData(ClipboardData(text: s.share!.url));
-                                showToast(context, 'Link copied');
+                                showToast(context, tr('Link copied'));
                               },
                               child: Text(s.share!.url, style: Txt.small.copyWith(color: AppColors.accent), maxLines: 1, overflow: TextOverflow.ellipsis),
                             ),
@@ -442,10 +443,10 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
                     if (_loading && s.partners.isEmpty)
                       const ShimmerBox(height: 140, radius: 14)
                     else if (s.partners.isEmpty)
-                      const EmptyState(
+                      EmptyState(
                         icon: Icons.storefront_outlined,
-                        title: 'No partners in this list yet',
-                        subtitle: 'Open any photographer, studio or creator and tap "Save to list".',
+                        title: tr('No partners in this list yet'),
+                        subtitle: tr('Open any photographer, studio or creator and tap "Save to list".'),
                       )
                     else
                       for (final entry in s.partners)
@@ -467,7 +468,7 @@ class _ShortlistDetailScreenState extends State<ShortlistDetailScreen> {
               padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
               decoration: BoxDecoration(color: AppColors.bg, border: Border(top: BorderSide(color: AppColors.border))),
               child: GradientButton(
-                label: s.share == null ? 'Share with family' : 'Share link again',
+                label: s.share == null ? tr('Share with family') : tr('Share link again'),
                 icon: Icons.ios_share_rounded,
                 height: 50,
                 loading: _busy,
@@ -525,7 +526,7 @@ class _ShortlistPartnerCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Remove from list',
+                tooltip: tr('Remove from list'),
                 icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted),
                 onPressed: onRemove,
               ),
@@ -543,7 +544,7 @@ class _ShortlistPartnerCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onEditNote,
                 icon: const Icon(Icons.edit_outlined, size: 15),
-                label: Text(entry.note == null ? 'Add note' : 'Edit note', style: Txt.small.copyWith(fontWeight: FontWeight.w600)),
+                label: Text(entry.note == null ? tr('Add note') : tr('Edit note'), style: Txt.small.copyWith(fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -608,7 +609,7 @@ class _SaveToShortlistSheetState extends State<_SaveToShortlistSheet> {
       await _state.addPartnerToShortlist(s.id, widget.partner.id, note: n.isEmpty ? null : n);
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'Saved to ${s.name}');
+      showToast(context, tr('Saved to {0}', [s.name]));
     } on ApiException catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -641,11 +642,11 @@ class _SaveToShortlistSheetState extends State<_SaveToShortlistSheet> {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text('Save to shortlist', style: Txt.h2)),
+                  Expanded(child: Text(tr('Save to shortlist'), style: Txt.h2)),
                   TextButton.icon(
                     onPressed: _saving ? null : _createAndAdd,
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text('New list', style: Txt.small.copyWith(fontWeight: FontWeight.w700)),
+                    label: Text(tr('New list'), style: Txt.small.copyWith(fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -655,7 +656,7 @@ class _SaveToShortlistSheetState extends State<_SaveToShortlistSheet> {
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
                 style: Txt.body,
-                decoration: const InputDecoration(hintText: 'Add a note (optional)', counterText: ''),
+                decoration: InputDecoration(hintText: tr('Add a note (optional)'), counterText: ''),
               ),
               const SizedBox(height: 12),
               if (!state.shortlistsLoaded && state.shortlistsLoading)
@@ -664,7 +665,7 @@ class _SaveToShortlistSheetState extends State<_SaveToShortlistSheet> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: OutlineBtn(
-                    label: '+ New list',
+                    label: tr('+ New list'),
                     height: 46,
                     onTap: _saving ? null : _createAndAdd,
                   ),
@@ -682,7 +683,7 @@ class _SaveToShortlistSheetState extends State<_SaveToShortlistSheet> {
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(already ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded, color: AppColors.text),
                         title: Text(s.name, style: Txt.body.copyWith(fontWeight: FontWeight.w600)),
-                        subtitle: Text('${s.partnerCount} partner${s.partnerCount == 1 ? '' : 's'}', style: Txt.small),
+                        subtitle: Text(tr('{0} partner{1}', [s.partnerCount, s.partnerCount == 1 ? '' : 's']), style: Txt.small),
                         trailing: already ? Icon(Icons.check_rounded, color: AppColors.success) : null,
                         onTap: _saving ? null : () => _addTo(s),
                       );
@@ -783,7 +784,7 @@ class _ShortlistFormSheetState extends State<_ShortlistFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.existing == null ? 'New shortlist' : 'Edit shortlist', style: Txt.h1),
+            Text(widget.existing == null ? tr('New shortlist') : tr('Edit shortlist'), style: Txt.h1),
             const SizedBox(height: 12),
             TextField(
               controller: _name,
@@ -793,7 +794,7 @@ class _ShortlistFormSheetState extends State<_ShortlistFormSheet> {
               textCapitalization: TextCapitalization.sentences,
               style: Txt.body,
               decoration: InputDecoration(
-                hintText: 'List name (e.g. Wedding photographers)',
+                hintText: tr('List name (e.g. Wedding photographers)'),
                 counterText: '',
                 errorText: _error,
               ),
@@ -804,8 +805,8 @@ class _ShortlistFormSheetState extends State<_ShortlistFormSheet> {
               maxLength: 40,
               textCapitalization: TextCapitalization.words,
               style: Txt.body,
-              decoration: const InputDecoration(
-                hintText: 'Category / occasion (optional)',
+              decoration: InputDecoration(
+                hintText: tr('Category / occasion (optional)'),
                 counterText: '',
               ),
             ),
@@ -819,13 +820,13 @@ class _ShortlistFormSheetState extends State<_ShortlistFormSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      _date == null ? 'Event date (optional)' : apiDate(_date!),
+                      _date == null ? tr('Event date (optional)') : apiDate(_date!),
                       style: _date == null ? Txt.bodyMuted : Txt.body,
                     ),
                   ),
                   if (_date != null)
                     IconButton(
-                      tooltip: 'Clear date',
+                      tooltip: tr('Clear date'),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted),
@@ -839,7 +840,7 @@ class _ShortlistFormSheetState extends State<_ShortlistFormSheet> {
             ),
             const SizedBox(height: 16),
             GradientButton(
-              label: widget.existing == null ? 'Create list' : 'Save changes',
+              label: widget.existing == null ? tr('Create list') : tr('Save changes'),
               loading: _busy,
               onTap: _name.text.trim().isNotEmpty && !_busy ? _save : null,
             ),

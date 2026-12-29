@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'core/l10n.dart';
 import 'core/theme.dart';
 import 'data/api/api_client.dart';
+import 'data/discovery.dart';
 import 'data/push.dart';
 import 'data/transfers.dart';
 import 'screens/admin/admin_kyc_screens.dart';
@@ -41,7 +44,7 @@ class ArtCrewApp extends StatefulWidget {
 }
 
 class _ArtCrewAppState extends State<ArtCrewApp> {
-  bool? _dark;
+  (bool, AppLang)? _look;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -69,10 +72,10 @@ class _ArtCrewAppState extends State<ArtCrewApp> {
     if (nav == null) return;
     nav.pushAndRemoveUntil(fadeRoute(const AuthScreen()), (_) => false);
     final ctx = navKey.currentContext;
-    if (ctx != null) showToast(ctx, 'Your session ended. Please log in again.', icon: Icons.lock_outline_rounded);
+    if (ctx != null) showToast(ctx, tr('Your session ended. Please log in again.'), icon: Icons.lock_outline_rounded);
   }
 
-  /// Colours are read from static tokens, so on a theme flip every element is
+  /// Colours and texts are read from statics, so on a theme or language change every element is
   /// rebuilt in place (navigation stack and form state are kept).
   void _rebuildAll() {
     void visit(Element e) {
@@ -85,16 +88,20 @@ class _ArtCrewAppState extends State<ArtCrewApp> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.select<AppState, bool>((s) => s.dark);
-    if (_dark != null && _dark != dark) {
+    final look = context.select<AppState, (bool, AppLang)>((s) => (s.dark, s.lang));
+    if (_look != null && _look != look) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _rebuildAll());
     }
-    _dark = dark;
+    _look = look;
     return MaterialApp(
       title: 'Art Crew',
       debugShowCheckedModeBanner: false,
       navigatorKey: navKey,
       theme: buildTheme(),
+      // The system's own texts: date pickers, copy and paste.
+      locale: Locale(look.$2.code),
+      supportedLocales: [for (final l in AppLang.values) Locale(l.code)],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeAnimationDuration: Duration.zero,
       home: const StartGate(),
       builder: (context, child) => Stack(children: [child!, const BannerHost()]),

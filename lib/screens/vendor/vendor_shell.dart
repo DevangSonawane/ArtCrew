@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../state/app_state.dart';
 import '../../widgets/nav_bar.dart';
 import '../shared/chat_list_screen.dart';
@@ -85,24 +86,24 @@ class _VendorShellState extends State<VendorShell> {
           NavItem(
             Icons.space_dashboard_outlined,
             Icons.space_dashboard_rounded,
-            'Home',
+            tr('Home'),
             badge: state.requests.length + state.newEnquiries,
           ),
-          const NavItem(
+          NavItem(
             Icons.calendar_month_outlined,
             Icons.calendar_month_rounded,
-            'Calendar',
+            tr('Calendar'),
           ),
           NavItem(
             Icons.chat_bubble_outline_rounded,
             Icons.chat_bubble_rounded,
-            'Inbox',
+            tr('Inbox'),
             badge: state.unreadChats,
           ),
-          const NavItem(
+          NavItem(
             Icons.person_outline_rounded,
             Icons.person_rounded,
-            'Profile',
+            tr('Profile'),
           ),
         ],
       ),

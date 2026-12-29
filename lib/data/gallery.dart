@@ -1,5 +1,6 @@
 // Galleries, face search and albums (GALLERY_APP_API.md): models, JSON,
 // file-type detection and what to say for each error code.
+import '../core/l10n.dart';
 import '../core/format.dart';
 import 'api/api_client.dart' show ApiException;
 
@@ -16,7 +17,7 @@ List<Map<String, dynamic>> _l(Object? v) => v is List ? [for (final x in v) if (
 /// "20 Dec 2027"
 String dayYear(DateTime d) => '${d.day} ${monthShort(d.month)} ${d.year}';
 
-String countLabel(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
+String countLabel(int n, String one, [String? many]) => tr('{0} ${n == 1 ? one : many ?? '${one}s'}', [n]);
 
 /// "640 photos · 4 videos"
 String mediaCounts(int photos, int videos) => [
@@ -25,9 +26,9 @@ String mediaCounts(int photos, int videos) => [
     ].join(' · ');
 
 String fileSize(int bytes) {
-  if (bytes >= 1 << 30) return '${(bytes / (1 << 30)).toStringAsFixed(1)} GB';
-  if (bytes >= 1 << 20) return '${(bytes / (1 << 20)).toStringAsFixed(1)} MB';
-  return '${(bytes / 1024).ceil()} KB';
+  if (bytes >= 1 << 30) return tr('{0} GB', [(bytes / (1 << 30)).toStringAsFixed(1)]);
+  if (bytes >= 1 << 20) return tr('{0} MB', [(bytes / (1 << 20)).toStringAsFixed(1)]);
+  return tr('{0} KB', [(bytes / 1024).ceil()]);
 }
 
 // ───────────────────────── Delivery progress ─────────────────────────
@@ -288,10 +289,10 @@ class GalleryMedia {
 
   /// What to tell the partner about face search on this file.
   String? get faceLabel => switch (faceStatus) {
-        'pending' || 'processing' => 'Finding faces',
-        'indexed' => facesCount == null ? 'Faces ready' : facesCount == 0 ? 'No faces' : countLabel(facesCount!, 'face'),
-        'failed' => 'Faces not read',
-        'skipped' || 'unsupported' || 'not_supported' => 'Not searched for faces',
+        'pending' || 'processing' => tr('Finding faces'),
+        'indexed' => facesCount == null ? tr('Faces ready') : facesCount == 0 ? tr('No faces') : countLabel(facesCount!, 'face'),
+        'failed' => tr('Faces not read'),
+        'skipped' || 'unsupported' || 'not_supported' => tr('Not searched for faces'),
         _ => null,
       };
 }
@@ -309,9 +310,9 @@ enum PickFilter { favourites, album, rejected }
 
 extension PickFilterX on PickFilter {
   String get label => switch (this) {
-        PickFilter.favourites => 'Favourites',
-        PickFilter.album => 'Album',
-        PickFilter.rejected => 'Rejected',
+        PickFilter.favourites => tr('Favourites'),
+        PickFilter.album => tr('Album'),
+        PickFilter.rejected => tr('Rejected'),
       };
 
   bool matches(Picks p) => switch (this) {
@@ -436,10 +437,10 @@ extension AlbumStatusX on AlbumStatus {
       };
 
   String labelFor({required bool partner}) => switch (this) {
-        AlbumStatus.draft => partner ? 'Not sent yet' : 'Being designed',
-        AlbumStatus.inReview => partner ? 'With the client' : 'Ready to review',
-        AlbumStatus.changesRequested => 'Changes requested',
-        AlbumStatus.approved => 'Approved',
+        AlbumStatus.draft => partner ? tr('Not sent yet') : tr('Being designed'),
+        AlbumStatus.inReview => partner ? tr('With the client') : tr('Ready to review'),
+        AlbumStatus.changesRequested => tr('Changes requested'),
+        AlbumStatus.approved => tr('Approved'),
       };
 }
 
@@ -591,11 +592,11 @@ String? mediaTypeOf(List<int> b) {
 /// Why this file can't be uploaded, or null when it can.
 String? fileProblem(String? type, int size, {bool albumPage = false}) {
   if (type == null || (albumPage && !albumPageTypes.contains(type))) {
-    return albumPage ? 'Use JPEG, PNG or WebP pages' : 'Not a supported photo or video';
+    return albumPage ? tr('Use JPEG, PNG or WebP pages') : tr('Not a supported photo or video');
   }
-  if (size <= 0) return 'This file is empty';
-  if (type.startsWith('video/')) return size > videoMaxBytes ? 'Over 2 GB' : null;
-  return size > photoMaxBytes ? 'Over 50 MB' : null;
+  if (size <= 0) return tr('This file is empty');
+  if (type.startsWith('video/')) return size > videoMaxBytes ? tr('Over 2 GB') : null;
+  return size > photoMaxBytes ? tr('Over 50 MB') : null;
 }
 
 // ───────────────────────── Errors ─────────────────────────
@@ -603,35 +604,35 @@ String? fileProblem(String? type, int size, {bool albumPage = false}) {
 /// What to show for a gallery or album error. Branches on `code`, as the spec
 /// asks; anything else keeps the server's own message.
 String galleryError(Object e, {int? limit, bool album = false}) {
-  if (e is! ApiException) return 'Something went wrong. Please try again.';
+  if (e is! ApiException) return tr('Something went wrong. Please try again.');
   return switch (e.code) {
-    'GALLERY_EXISTS' => 'This booking already has a gallery.',
-    'ALBUM_EXISTS' => 'This booking already has an album.',
-    'INVALID_STATUS' when album => 'The album isn\'t open for this right now. Pull down to refresh.',
-    'INVALID_STATUS' => 'The booking has to be confirmed or completed first.',
-    'GALLERY_NOT_PUBLISHED' => 'Your photos are still being edited.',
-    'GALLERY_EXPIRED' => 'This gallery has closed. Ask your photographer to extend it.',
-    'GALLERY_EMPTY' => 'Add at least one photo or video first.',
-    'ALREADY_PUBLISHED' => 'This gallery is already delivered.',
-    'FOLDER_EXISTS' => 'There is already a folder with this name.',
-    'FOLDER_NOT_EMPTY' => 'Delete the files in this folder first.',
-    'LAST_FOLDER' => 'A gallery needs at least one folder.',
-    'INVALID_FILES' => e.errors.isNotEmpty && e.errors.first.message.isNotEmpty ? e.errors.first.message : 'Some files could not be added.',
-    'INVALID_PAGES' => e.errors.isNotEmpty && e.errors.first.message.isNotEmpty ? e.errors.first.message : 'Some pages could not be used. Upload them again.',
-    'ALREADY_ADDED' => 'This file is already in the gallery.',
-    'ALBUM_LIMIT' => limit == null ? 'You\'ve reached the album limit.' : 'You can pick $limit photos for the album',
-    'NOTHING_SELECTED' => 'Pick at least one photo first.',
-    'LINK_INVALID' => 'This link no longer works. Ask for a new one.',
-    'CONSENT_REQUIRED' => 'Please agree before we compare your selfie.',
-    'NO_FACE_DETECTED' => 'No face found. Try again in good light, facing the camera',
-    'INVALID_IMAGE' => 'That photo couldn\'t be read. Take another selfie.',
-    'TOO_MANY_SEARCHES' => 'You can search 20 times an hour. Try again later',
-    'FACE_SEARCH_DISABLED' => 'Find my photos isn\'t available right now.',
-    'FILE_TOO_LARGE' => 'That file is too big.',
+    'GALLERY_EXISTS' => tr('This booking already has a gallery.'),
+    'ALBUM_EXISTS' => tr('This booking already has an album.'),
+    'INVALID_STATUS' when album => tr('The album isn\'t open for this right now. Pull down to refresh.'),
+    'INVALID_STATUS' => tr('The booking has to be confirmed or completed first.'),
+    'GALLERY_NOT_PUBLISHED' => tr('Your photos are still being edited.'),
+    'GALLERY_EXPIRED' => tr('This gallery has closed. Ask your photographer to extend it.'),
+    'GALLERY_EMPTY' => tr('Add at least one photo or video first.'),
+    'ALREADY_PUBLISHED' => tr('This gallery is already delivered.'),
+    'FOLDER_EXISTS' => tr('There is already a folder with this name.'),
+    'FOLDER_NOT_EMPTY' => tr('Delete the files in this folder first.'),
+    'LAST_FOLDER' => tr('A gallery needs at least one folder.'),
+    'INVALID_FILES' => e.errors.isNotEmpty && e.errors.first.message.isNotEmpty ? e.errors.first.message : tr('Some files could not be added.'),
+    'INVALID_PAGES' => e.errors.isNotEmpty && e.errors.first.message.isNotEmpty ? e.errors.first.message : tr('Some pages could not be used. Upload them again.'),
+    'ALREADY_ADDED' => tr('This file is already in the gallery.'),
+    'ALBUM_LIMIT' => limit == null ? tr('You\'ve reached the album limit.') : tr('You can pick {0} photos for the album', [limit]),
+    'NOTHING_SELECTED' => tr('Pick at least one photo first.'),
+    'LINK_INVALID' => tr('This link no longer works. Ask for a new one.'),
+    'CONSENT_REQUIRED' => tr('Please agree before we compare your selfie.'),
+    'NO_FACE_DETECTED' => tr('No face found. Try again in good light, facing the camera'),
+    'INVALID_IMAGE' => tr('That photo couldn\'t be read. Take another selfie.'),
+    'TOO_MANY_SEARCHES' => tr('You can search 20 times an hour. Try again later'),
+    'FACE_SEARCH_DISABLED' => tr('Find my photos isn\'t available right now.'),
+    'FILE_TOO_LARGE' => tr('That file is too big.'),
     _ => e.userMessage,
   };
 }
 
 /// The same, worded for the photographer, who can reopen a closed gallery.
 String partnerError(Object e) =>
-    e is ApiException && e.code == 'GALLERY_EXPIRED' ? 'This gallery has closed. Move its closing date in settings.' : galleryError(e);
+    e is ApiException && e.code == 'GALLERY_EXPIRED' ? tr('This gallery has closed. Move its closing date in settings.') : galleryError(e);

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'l10n.dart';
+
 /// One set of colour tokens per theme. Art Crew: warm beige on charcoal.
 class Palette {
   final Color bg, surface, surface2, border, text, muted, primary, onPrimary, accent, accentSoft, chrome, onChrome;
@@ -91,27 +93,29 @@ class AppColors {
 
 /// Type scale: Fraunces only for screen titles, Inter for everything else.
 class Txt {
+  /// Letter spacing breaks the line that joins Hindi letters.
+  static double sp(double v) => L10n.hindi ? 0 : v;
   static TextStyle _t(double size, FontWeight w, [Color? c]) => GoogleFonts.inter(
         fontSize: size,
         fontWeight: w,
         color: c ?? AppColors.text,
-        height: 1.4,
+        height: L10n.hindi ? 1.5 : 1.4,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
   static TextStyle _serif(double size, FontWeight w) =>
-      GoogleFonts.fraunces(fontSize: size, fontWeight: w, color: AppColors.text, height: 1.15);
+      GoogleFonts.fraunces(fontSize: size, fontWeight: w, color: AppColors.text, height: L10n.hindi ? 1.35 : 1.15);
 
   /// Screen titles ("Welcome back", "What's your name?").
-  static TextStyle get display => _serif(26, FontWeight.w500).copyWith(letterSpacing: -0.5);
+  static TextStyle get display => _serif(26, FontWeight.w500).copyWith(letterSpacing: sp(-0.5));
   /// Section / card titles.
-  static TextStyle get h1 => _t(19, FontWeight.w600).copyWith(letterSpacing: -0.4, height: 1.25);
-  static TextStyle get h2 => _t(16, FontWeight.w600).copyWith(letterSpacing: -0.2);
-  static TextStyle get h3 => _t(14, FontWeight.w600).copyWith(letterSpacing: -0.1);
+  static TextStyle get h1 => _t(19, FontWeight.w600).copyWith(letterSpacing: sp(-0.4), height: L10n.hindi ? 1.4 : 1.25);
+  static TextStyle get h2 => _t(16, FontWeight.w600).copyWith(letterSpacing: sp(-0.2));
+  static TextStyle get h3 => _t(14, FontWeight.w600).copyWith(letterSpacing: sp(-0.1));
   static TextStyle get body => _t(14, FontWeight.w400);
   static TextStyle get bodyMuted => _t(13.5, FontWeight.w400, AppColors.muted).copyWith(height: 1.5);
   static TextStyle get small => _t(12, FontWeight.w500, AppColors.muted);
-  static TextStyle get tiny => _t(10.5, FontWeight.w600, AppColors.muted).copyWith(letterSpacing: 0.9);
-  static TextStyle get button => _t(14.5, FontWeight.w600, AppColors.onPrimary).copyWith(letterSpacing: 0.1);
+  static TextStyle get tiny => _t(10.5, FontWeight.w600, AppColors.muted).copyWith(letterSpacing: sp(0.9));
+  static TextStyle get button => _t(14.5, FontWeight.w600, AppColors.onPrimary).copyWith(letterSpacing: sp(0.1));
 }
 
 void applySystemBars() {

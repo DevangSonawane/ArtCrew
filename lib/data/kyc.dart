@@ -1,5 +1,6 @@
 // Phase 4: KYC (partner verification). Models, JSON parsing and the
 // client-side checks that mirror the server's rules.
+import '../core/l10n.dart';
 import 'api/api_client.dart' show ApiException;
 import 'api/mappers.dart' show partnerTypeFromApi;
 import 'models.dart';
@@ -24,10 +25,10 @@ extension KycStateX on KycState {
       };
 
   String get label => switch (this) {
-        KycState.notSubmitted => 'Not verified',
-        KycState.pending => 'Under review',
-        KycState.approved => 'Verified',
-        KycState.rejected => 'Needs changes',
+        KycState.notSubmitted => tr('Not verified'),
+        KycState.pending => tr('Under review'),
+        KycState.approved => tr('Verified'),
+        KycState.rejected => tr('Needs changes'),
       };
 }
 
@@ -43,11 +44,11 @@ extension KycDocTypeX on KycDocType {
       };
 
   String get label => switch (this) {
-        KycDocType.aadhaarFront => 'Aadhaar (front)',
-        KycDocType.aadhaarBack => 'Aadhaar (back)',
-        KycDocType.pan => 'PAN card',
-        KycDocType.gstCertificate => 'GST certificate',
-        KycDocType.bankProof => 'Cancelled cheque or bank statement',
+        KycDocType.aadhaarFront => tr('Aadhaar (front)'),
+        KycDocType.aadhaarBack => tr('Aadhaar (back)'),
+        KycDocType.pan => tr('PAN card'),
+        KycDocType.gstCertificate => tr('GST certificate'),
+        KycDocType.bankProof => tr('Cancelled cheque or bank statement'),
       };
 
   static KycDocType? parse(String? s) {
@@ -322,7 +323,7 @@ KycDocument kycDocumentFromJson(Map<String, dynamic> j) {
   return KycDocument(
     type: type,
     docType: _s(j['doc_type']) ?? '',
-    label: _s(j['label']) ?? type?.label ?? '${j['doc_type'] ?? 'Document'}',
+    label: _s(j['label']) ?? type?.label ?? '${j['doc_type'] ?? tr('Document')}',
     contentType: _s(j['content_type']) ?? '',
     uploadedAt: _date(j['uploaded_at']),
     key: _s(j['key']),

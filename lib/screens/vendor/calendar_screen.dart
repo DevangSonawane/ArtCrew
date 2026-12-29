@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -47,19 +48,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: SheetContainer(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Take ${dateLabel(_selected)} off?', style: Txt.h1),
+            Text(tr('Take {0} off?', [dateLabel(_selected)]), style: Txt.h1),
             const SizedBox(height: 4),
-            Text('Clients won\'t be able to book you on this day.', style: Txt.bodyMuted),
+            Text(tr('Clients won\'t be able to book you on this day.'), style: Txt.bodyMuted),
             const SizedBox(height: 14),
             TextField(
               controller: reason,
               maxLength: 120,
               style: Txt.body,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Reason (only you see this)', counterText: ''),
+              decoration: InputDecoration(hintText: tr('Reason (only you see this)'), counterText: ''),
             ),
             const SizedBox(height: 14),
-            GradientButton(label: 'Mark as day off', height: 50, onTap: () => Navigator.pop(ctx, true)),
+            GradientButton(label: tr('Mark as day off'), height: 50, onTap: () => Navigator.pop(ctx, true)),
           ]),
         ),
       ),
@@ -68,13 +69,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     setState(() => _busy = true);
     final r = reason.text.trim();
     await runAction(context, () => context.read<AppState>().blockDays([_selected], reason: r.isEmpty ? null : r),
-        done: 'Day off saved');
+        done: tr('Day off saved'));
     if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _unblock() async {
     setState(() => _busy = true);
-    await runAction(context, () => context.read<AppState>().unblockDay(_selected), done: 'You\'re open on this day again');
+    await runAction(context, () => context.read<AppState>().unblockDay(_selected), done: tr('You\'re open on this day again'));
     if (mounted) setState(() => _busy = false);
   }
 
@@ -107,8 +108,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
             Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Calendar', style: Txt.h1),
-                  Text(offThisMonth == 0 ? 'No days off this month' : '$offThisMonth day${offThisMonth == 1 ? '' : 's'} off this month',
+                  Text(tr('Calendar'), style: Txt.h1),
+                  Text(offThisMonth == 0 ? tr('No days off this month') : tr('{0} day{1} off this month', [offThisMonth, offThisMonth == 1 ? '' : 's']),
                       style: Txt.small),
                 ]),
               ),
@@ -124,17 +125,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Working hours', style: Txt.h3),
+                    Text(tr('Working hours'), style: Txt.h3),
                     Text(
                       workDays.isEmpty
-                          ? 'Not set yet'
-                          : '${(workDays.toList()..sort()).map((d) => _wd[d - 1]).join(', ')} · ${hourLabel(v.openHour)}–${hourLabel(v.closeHour)}',
+                          ? tr('Not set yet')
+                          : '${(workDays.toList()..sort()).map((d) => tr(_wd[d - 1])).join(', ')} · ${hourLabel(v.openHour)}–${hourLabel(v.closeHour)}',
                       style: Txt.small,
                       maxLines: 2,
                     ),
                   ]),
                 ),
-                Text('Edit', style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+                Text(tr('Edit'), style: Txt.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
               ]),
             ),
             const SizedBox(height: 14),
@@ -223,9 +224,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
                 const SizedBox(height: 10),
                 Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 4, children: [
-                  _legend(AppColors.success, 'Booked'),
-                  _legend(AppColors.secondary, 'Request'),
-                  _legend(AppColors.danger, 'Day off'),
+                  _legend(AppColors.success, tr('Booked')),
+                  _legend(AppColors.secondary, tr('Request')),
+                  _legend(AppColors.danger, tr('Day off')),
                 ]),
               ]),
             ).animate().fadeIn().slideY(begin: 0.1),
@@ -245,10 +246,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Expanded(
                     child: Text(
                       selBlocked
-                          ? 'Day off${state.blocks[dayOnly(_selected)] == null ? '' : ' · ${state.blocks[dayOnly(_selected)]}'}'
+                          ? tr('Day off{0}', [state.blocks[dayOnly(_selected)] == null ? '' : ' · ${state.blocks[dayOnly(_selected)]}'])
                           : selWorking
-                              ? 'Open ${hourLabel(v.openHour)}–${hourLabel(v.closeHour)}'
-                              : 'Not one of your working days',
+                              ? tr('Open {0}–{1}', [hourLabel(v.openHour), hourLabel(v.closeHour)])
+                              : tr('Not one of your working days'),
                       style: Txt.body,
                     ),
                   ),
@@ -256,8 +257,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 if (!past && (selBlocked || selWorking)) ...[
                   const SizedBox(height: 14),
                   selBlocked
-                      ? OutlineBtn(label: 'Open this day again', icon: Icons.undo_rounded, height: 44, onTap: _busy ? null : _unblock)
-                      : OutlineBtn(label: 'Take this day off', icon: Icons.block_rounded, height: 44, onTap: _busy ? null : _block),
+                      ? OutlineBtn(label: tr('Open this day again'), icon: Icons.undo_rounded, height: 44, onTap: _busy ? null : _unblock)
+                      : OutlineBtn(label: tr('Take this day off'), icon: Icons.block_rounded, height: 44, onTap: _busy ? null : _block),
                 ],
               ]),
             ),

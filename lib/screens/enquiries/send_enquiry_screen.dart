@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
@@ -67,14 +68,14 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
 
   /// The first problem to fix, or null when it can be sent.
   String? get _problem {
-    if (_partners.isEmpty) return 'Pick at least one partner';
+    if (_partners.isEmpty) return tr('Pick at least one partner');
     final t = _shootType.text.trim().length;
-    if (t < 2 || t > 80) return 'Say what kind of shoot it is';
-    if (_dates.isEmpty) return 'Add at least one date';
-    if (_details.text.trim().length < 10) return 'Tell them a little more (10+ characters)';
+    if (t < 2 || t > 80) return tr('Say what kind of shoot it is');
+    if (_dates.isEmpty) return tr('Add at least one date');
+    if (_details.text.trim().length < 10) return tr('Tell them a little more (10+ characters)');
     final lo = _num(_budgetMin), hi = _num(_budgetMax);
-    if (lo != null && hi != null && hi < lo) return 'The maximum budget must be at least the minimum';
-    if (_photos.any((p) => p.url == null && !p.failed)) return 'Photos are still uploading';
+    if (lo != null && hi != null && hi < lo) return tr('The maximum budget must be at least the minimum');
+    if (_photos.any((p) => p.url == null && !p.failed)) return tr('Photos are still uploading');
     return null;
   }
 
@@ -85,7 +86,7 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
       firstDate: today,
       lastDate: DateTime(today.year + 2, today.month, today.day),
       initialDate: _dates.isEmpty ? today.add(const Duration(days: 7)) : _dates.last.add(const Duration(days: 1)),
-      helpText: 'Shoot date',
+      helpText: tr('Shoot date'),
     );
     if (d == null || !mounted) return;
     setState(() {
@@ -169,7 +170,7 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
   void _handle(ApiException e) {
     String names(List<String> ids) {
       final hit = _partners.where((v) => ids.contains(v.id)).map((v) => v.name).toList();
-      return hit.isEmpty ? 'one of these partners' : hit.join(', ');
+      return hit.isEmpty ? tr('one of these partners') : hit.join(', ');
     }
 
     switch (e.code) {
@@ -177,15 +178,15 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
         final ids = e.partnerIds;
         final who = names(ids);
         final msg = e.code == 'ENQUIRY_EXISTS'
-            ? 'You already asked $who. We took them off this request.'
-            : '$who ${ids.length == 1 ? 'isn\'t' : 'aren\'t'} taking enquiries right now. We took them off this request.';
+            ? tr('You already asked {0}. We took them off this request.', [who])
+            : tr('{0} {1} taking enquiries right now. We took them off this request.', [who, ids.length == 1 ? tr('isn\'t') : tr('aren\'t')]);
         setState(() => _partners.removeWhere((v) => ids.contains(v.id)));
-        showToast(context, _partners.isEmpty ? msg : '$msg Send it to the rest?', icon: Icons.info_outline_rounded);
+        showToast(context, _partners.isEmpty ? msg : tr('{0} Send it to the rest?', [msg]), icon: Icons.info_outline_rounded);
       case 'FOREIGN_IMAGE':
         setState(_photos.clear);
-        showToast(context, 'Please add your reference photos again.', icon: Icons.photo_library_outlined);
+        showToast(context, tr('Please add your reference photos again.'), icon: Icons.photo_library_outlined);
       case 'ENQUIRY_LIMIT':
-        showToast(context, 'You\'ve sent a lot of requests today. Please try again tomorrow.', icon: Icons.schedule_rounded);
+        showToast(context, tr('You\'ve sent a lot of requests today. Please try again tomorrow.'), icon: Icons.schedule_rounded);
       case 'VALIDATION_ERROR':
         setState(() => _error = e);
         showToast(context, e.userMessage, icon: Icons.error_outline_rounded);
@@ -202,18 +203,18 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          const ScreenHeader('Get quotes'),
+          ScreenHeader(tr('Get quotes')),
           Expanded(
             child: ListView(
               physics: const BouncingScrollPhysics(),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               children: [
-                Text('Tell partners about your shoot', style: Txt.display),
+                Text(tr('Tell partners about your shoot'), style: Txt.display),
                 const SizedBox(height: 6),
-                Text('Each one replies with a quotation made for you. Compare them, then book the one you like.', style: Txt.bodyMuted),
+                Text(tr('Each one replies with a quotation made for you. Compare them, then book the one you like.'), style: Txt.bodyMuted),
                 const SizedBox(height: 22),
-                _label('Partners', '${_partners.length}/$maxEnquiryPartners'),
+                _label(tr('Partners'), '${_partners.length}/$maxEnquiryPartners'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final v in _partners)
                     InputChip(
@@ -222,18 +223,18 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                       onDeleted: () => setState(() => _partners.remove(v)),
                     ),
                   if (_partners.length < maxEnquiryPartners)
-                    ActionChip(avatar: const Icon(Icons.add_rounded, size: 18), label: const Text('Add partners'), onPressed: _addPartners),
+                    ActionChip(avatar: const Icon(Icons.add_rounded, size: 18), label: Text(tr('Add partners')), onPressed: _addPartners),
                 ]),
                 if (_fe('partner_ids') != null) _err(_fe('partner_ids')!),
                 const SizedBox(height: 22),
-                _label('Kind of shoot'),
+                _label(tr('Kind of shoot')),
                 TextField(
                   controller: _shootType,
                   maxLength: 80,
                   onChanged: (_) => setState(() {}),
                   style: Txt.body,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(counterText: '', hintText: 'Wedding, birthday, product shoot…', errorText: _fe('shoot_type')),
+                  decoration: InputDecoration(counterText: '', hintText: tr('Wedding, birthday, product shoot…'), errorText: _fe('shoot_type')),
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
@@ -243,7 +244,7 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                     itemCount: _shootTypes.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (_, i) => ChoiceChip(
-                      label: Text(_shootTypes[i]),
+                      label: Text(tr(_shootTypes[i])),
                       showCheckmark: false,
                       selected: _shootType.text.trim() == _shootTypes[i],
                       onSelected: (_) => setState(() => _shootType.text = _shootTypes[i]),
@@ -251,23 +252,23 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                _label('Dates', '${_dates.length}/10'),
+                _label(tr('Dates'), '${_dates.length}/10'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final d in _dates) InputChip(label: Text(dateLabel(d)), onDeleted: () => setState(() => _dates.remove(d))),
                   if (_dates.length < 10)
-                    ActionChip(avatar: const Icon(Icons.event_rounded, size: 18), label: const Text('Add date'), onPressed: _addDate),
+                    ActionChip(avatar: const Icon(Icons.event_rounded, size: 18), label: Text(tr('Add date')), onPressed: _addDate),
                 ]),
                 if (_fe('dates') != null) _err(_fe('dates')!),
                 if (_anyStudio) ...[
                   const SizedBox(height: 22),
-                  _label('Studio time (optional)'),
+                  _label(tr('Studio time (optional)')),
                   Row(children: [
                     Expanded(
                       child: DropdownButtonFormField<int?>(
                         initialValue: _startHour,
-                        decoration: const InputDecoration(hintText: 'Start'),
+                        decoration: InputDecoration(hintText: tr('Start')),
                         items: [
-                          const DropdownMenuItem(value: null, child: Text('Any time')),
+                          DropdownMenuItem(value: null, child: Text(tr('Any time'))),
                           for (var h = 6; h <= 22; h++) DropdownMenuItem(value: h, child: Text(hourLabel(h))),
                         ],
                         onChanged: (v) => setState(() => _startHour = v),
@@ -277,10 +278,10 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                     Expanded(
                       child: DropdownButtonFormField<int?>(
                         initialValue: _hours,
-                        decoration: const InputDecoration(hintText: 'Hours'),
+                        decoration: InputDecoration(hintText: tr('Hours')),
                         items: [
-                          const DropdownMenuItem(value: null, child: Text('Not sure')),
-                          for (var h = 1; h <= 12; h++) DropdownMenuItem(value: h, child: Text('$h hr${h == 1 ? '' : 's'}')),
+                          DropdownMenuItem(value: null, child: Text(tr('Not sure'))),
+                          for (var h = 1; h <= 12; h++) DropdownMenuItem(value: h, child: Text(tr('{0} hr{1}', [h, h == 1 ? '' : 's']))),
                         ],
                         onChanged: (v) => setState(() => _hours = v),
                       ),
@@ -288,7 +289,7 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                   ]),
                 ],
                 const SizedBox(height: 22),
-                _label('Where (optional)'),
+                _label(tr('Where (optional)')),
                 TextField(
                   controller: _location,
                   maxLength: 300,
@@ -297,7 +298,7 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                   decoration: InputDecoration(
                     counterText: '',
                     prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.accent),
-                    hintText: 'Venue or address',
+                    hintText: tr('Venue or address'),
                     errorText: _fe('location'),
                   ),
                 ),
@@ -309,7 +310,7 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                       maxLength: 80,
                       style: Txt.body,
                       textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(counterText: '', hintText: 'Area', errorText: _fe('area')),
+                      decoration: InputDecoration(counterText: '', hintText: tr('Area'), errorText: _fe('area')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -319,19 +320,19 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
                       style: Txt.body,
-                      decoration: InputDecoration(hintText: 'Guests', errorText: _fe('guests')),
+                      decoration: InputDecoration(hintText: tr('Guests'), errorText: _fe('guests')),
                     ),
                   ),
                 ]),
                 const SizedBox(height: 22),
-                _label('Budget (optional)'),
+                _label(tr('Budget (optional)')),
                 Row(children: [
-                  Expanded(child: _moneyField(_budgetMin, 'Min', _fe('budget_min'))),
+                  Expanded(child: _moneyField(_budgetMin, tr('Min'), _fe('budget_min'))),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('–', style: Txt.bodyMuted)),
-                  Expanded(child: _moneyField(_budgetMax, 'Max', _fe('budget_max'))),
+                  Expanded(child: _moneyField(_budgetMax, tr('Max'), _fe('budget_max'))),
                 ]),
                 const SizedBox(height: 22),
-                _label('Details', '${_details.text.trim().length}/2000'),
+                _label(tr('Details'), '${_details.text.trim().length}/2000'),
                 TextField(
                   controller: _details,
                   minLines: 4,
@@ -342,12 +343,12 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
                     counterText: '',
-                    hintText: 'Functions and timings, style (candid, traditional), what you need delivered…',
+                    hintText: tr('Functions and timings, style (candid, traditional), what you need delivered…'),
                     errorText: _fe('details'),
                   ),
                 ),
                 const SizedBox(height: 22),
-                _label('Reference photos (optional)', '${_photos.length}/10'),
+                _label(tr('Reference photos (optional)'), '${_photos.length}/10'),
                 SizedBox(
                   height: 84,
                   child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -373,7 +374,7 @@ class _SendEnquiryScreenState extends State<SendEnquiryScreen> {
           ),
           BottomBar(children: [
             GradientButton(
-              label: _partners.length > 1 ? 'Send to ${_partners.length} partners' : 'Send request',
+              label: _partners.length > 1 ? tr('Send to {0} partners', [_partners.length]) : tr('Send request'),
               icon: Icons.send_rounded,
               loading: _sending,
               onTap: _problem == null ? _send : () => showToast(context, _problem!, icon: Icons.info_outline_rounded),
@@ -463,8 +464,8 @@ class _PartnerPickerState extends State<_PartnerPicker> {
     final others = [for (final v in state.vendors) if (seen.add(v.id)) v];
     bool match(Vendor v) => _q.isEmpty || '${v.name} ${v.area} ${v.typeLabel}'.toLowerCase().contains(_q.toLowerCase());
     final list = [
-      if (saved.any(match)) ('Saved', saved.where(match).toList()),
-      if (others.any(match)) ('All partners', others.where(match).toList()),
+      if (saved.any(match)) (tr('Saved'), saved.where(match).toList()),
+      if (others.any(match)) (tr('All partners'), others.where(match).toList()),
     ];
 
     return DraggableScrollableSheet(
@@ -480,14 +481,14 @@ class _PartnerPickerState extends State<_PartnerPicker> {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('Ask up to $maxEnquiryPartners partners', style: Txt.h1)),
+                Expanded(child: Text(tr('Ask up to {0} partners', [maxEnquiryPartners]), style: Txt.h1)),
                 Text('${_picked.length}/$maxEnquiryPartners', style: Txt.small),
               ]),
               const SizedBox(height: 12),
               TextField(
                 onChanged: (v) => setState(() => _q = v.trim()),
                 style: Txt.body,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Search by name or area'),
+                decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: tr('Search by name or area')),
               ),
             ]),
           ),
@@ -495,7 +496,7 @@ class _PartnerPickerState extends State<_PartnerPicker> {
             child: list.isEmpty && state.loadingVendors
                 ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                 : list.isEmpty
-                ? const EmptyState(icon: Icons.search_off_rounded, title: 'No partners found', subtitle: 'Try another name, or save partners you like.')
+                ? EmptyState(icon: Icons.search_off_rounded, title: tr('No partners found'), subtitle: tr('Try another name, or save partners you like.'))
                 : ListView(
                     controller: scroll,
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -509,7 +510,7 @@ class _PartnerPickerState extends State<_PartnerPicker> {
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(context).padding.bottom),
-            child: GradientButton(label: 'Done', onTap: () => Navigator.pop(context, _picked)),
+            child: GradientButton(label: tr('Done'), onTap: () => Navigator.pop(context, _picked)),
           ),
         ]),
       ),
@@ -555,12 +556,12 @@ class _SentScreen extends StatelessWidget {
               child: const Icon(Icons.mark_email_read_rounded, color: Color(0xFFE9C46A), size: 34),
             ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
             const SizedBox(height: 24),
-            Text('Request sent', style: Txt.h1).animate().fadeIn(delay: 200.ms),
+            Text(tr('Request sent'), style: Txt.h1).animate().fadeIn(delay: 200.ms),
             const SizedBox(height: 8),
             Text(
               n == 1
-                  ? '${partners.first.name} will reply with a quotation. We\'ll let you know when it arrives.'
-                  : 'We sent it to $n partners. Each will reply with a quotation, and you can compare them side by side.',
+                  ? tr('{0} will reply with a quotation. We\'ll let you know when it arrives.', [partners.first.name])
+                  : tr('We sent it to {0} partners. Each will reply with a quotation, and you can compare them side by side.', [n]),
               textAlign: TextAlign.center,
               style: Txt.bodyMuted,
             ).animate().fadeIn(delay: 300.ms),
@@ -573,18 +574,18 @@ class _SentScreen extends StatelessWidget {
                     Avatar(url: v.avatar.isEmpty ? null : v.avatar, name: v.name, size: 34),
                     const SizedBox(width: 10),
                     Expanded(child: Text(v.name, style: Txt.h3)),
-                    Pill('Waiting for quote', AppColors.secondary),
+                    Pill(tr('Waiting for quote'), AppColors.secondary),
                   ]),
                 ],
               ]),
             ).animate().fadeIn(delay: 400.ms),
             const Spacer(),
             GradientButton(
-              label: 'See my requests',
+              label: tr('See my requests'),
               onTap: () => Navigator.of(context).pushReplacement(fadeRoute(const MyEnquiriesScreen())),
             ),
             const SizedBox(height: 10),
-            OutlineBtn(label: 'Done', onTap: () => Navigator.of(context).pop()),
+            OutlineBtn(label: tr('Done'), onTap: () => Navigator.of(context).pop()),
           ]),
         ),
       ),

@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../core/l10n.dart';
 import 'api/api_client.dart';
 import 'api/gallery_api.dart';
 import 'gallery.dart';
@@ -125,7 +126,7 @@ class UploadQueue extends ChangeNotifier {
           good.add(UploadItem(_newId(), f.path, f.name, type!, size));
         }
       } on FileSystemException {
-        refused.add('${f.name}: Couldn\'t be opened');
+        refused.add(tr('{0}: Couldn\'t be opened', [f.name]));
       }
     }
     if (gen != _gen || good.isEmpty) return refused;
@@ -261,7 +262,7 @@ class UploadQueue extends ChangeNotifier {
     for (var n = 1; n <= 3; n++) {
       if (gen != _gen || !itemsFor(t).contains(i)) return;
       if (!File(i.path).existsSync()) {
-        _fail(i, 'No longer on this phone. Pick it again.');
+        _fail(i, tr('No longer on this phone. Pick it again.'));
         return _changed();
       }
       try {
@@ -299,12 +300,12 @@ class UploadQueue extends ChangeNotifier {
           if (n < 3) await Future<void>.delayed(retryDelay * n);
         case TransferEnd.canceled:
           // Removed here, or stopped from the notification.
-          if (itemsFor(t).contains(i)) _fail(i, 'Stopped');
+          if (itemsFor(t).contains(i)) _fail(i, tr('Stopped'));
           return _changed();
       }
     }
     if (gen != _gen) return;
-    _fail(i, 'Upload failed', offline: offline);
+    _fail(i, tr('Upload failed'), offline: offline);
     _changed();
   }
 
@@ -363,7 +364,7 @@ class UploadQueue extends ChangeNotifier {
     final out = <UploadItem, String>{};
     for (final x in (e.body['errors'] as List? ?? const [])) {
       if (x is! Map) continue;
-      final why = '${x['message'] ?? x['reason'] ?? 'Not a valid photo or video'}';
+      final why = '${x['message'] ?? x['reason'] ?? tr('Not a valid photo or video')}';
       final byKey = batch.where((i) => i.key == x['key'] || i.key == x['field']).firstOrNull;
       final n = x['index'] is num ? (x['index'] as num).toInt() : int.tryParse(RegExp(r'\d+').firstMatch('${x['field']}')?.group(0) ?? '');
       final hit = byKey ?? (n != null && n >= 0 && n < batch.length ? batch[n] : null);

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/api/api_client.dart';
 import '../../data/api/gallery_api.dart';
@@ -113,9 +114,9 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
     if (source is! OwnGallery) return;
     final ok = await askReason(
       context,
-      title: 'Withdraw consent?',
-      body: 'We won\'t compare your selfie with this gallery again unless you agree again.',
-      confirm: 'Withdraw',
+      title: tr('Withdraw consent?'),
+      body: tr('We won\'t compare your selfie with this gallery again unless you agree again.'),
+      confirm: tr('Withdraw'),
       withReason: false,
     );
     if (ok == null || !mounted) return;
@@ -124,7 +125,7 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
       if (!mounted) return;
       await FaceConsent.set(_user, source, false);
       if (!mounted) return;
-      showToast(context, 'Consent withdrawn');
+      showToast(context, tr('Consent withdrawn'));
       Navigator.pop(context);
     } catch (e) {
       if (mounted) showToast(context, galleryError(e), icon: Icons.error_outline_rounded);
@@ -136,7 +137,7 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
     try {
       shot = await FindPhotosScreen.takeSelfie();
     } catch (_) {
-      if (mounted) setState(() => _error = 'The camera couldn\'t be opened. Allow it in your phone\'s settings.');
+      if (mounted) setState(() => _error = tr('The camera couldn\'t be opened. Allow it in your phone\'s settings.'));
       return;
     }
     if (shot == null || !mounted) return;
@@ -189,7 +190,7 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
       return Navigator.pop(context, true);
     }
     if (e.status == 403) {
-      showToast(context, 'Find my photos is turned off for this gallery.', icon: Icons.info_outline_rounded);
+      showToast(context, tr('Find my photos is turned off for this gallery.'), icon: Icons.info_outline_rounded);
       return Navigator.pop(context, true);
     }
     setState(() {
@@ -205,14 +206,14 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
         body: SafeArea(
           bottom: false,
           child: Column(children: [
-            GalleryHeader('Find my photos', actions: [
+            GalleryHeader(tr('Find my photos'), actions: [
               if (widget.source is OwnGallery && (_step == _Step.selfie || _step == _Step.results))
                 PopupMenuButton<int>(
-                  tooltip: 'More',
+                  tooltip: tr('More'),
                   icon: Icon(Icons.more_horiz_rounded, color: AppColors.text),
                   color: AppColors.surface,
                   onSelected: (_) => _withdraw(),
-                  itemBuilder: (_) => [PopupMenuItem(value: 0, child: Text('Withdraw consent', style: Txt.body))],
+                  itemBuilder: (_) => [PopupMenuItem(value: 0, child: Text(tr('Withdraw consent'), style: Txt.body))],
                 ),
             ]),
             Expanded(
@@ -221,13 +222,13 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
                 _Step.searching => Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const CenterSpinner(),
                     const SizedBox(height: 18),
-                    Text('Looking for you', style: Txt.bodyMuted),
+                    Text(tr('Looking for you'), style: Txt.bodyMuted),
                   ]),
                 _Step.consent => _page(
-                    'Before we look',
-                    'We\'ll compare your selfie with the photos in this gallery to find the ones you\'re in. Your selfie is not saved. Face data for this gallery is deleted when the gallery expires.',
+                    tr('Before we look'),
+                    tr('We\'ll compare your selfie with the photos in this gallery to find the ones you\'re in. Your selfie is not saved. Face data for this gallery is deleted when the gallery expires.'),
                   ),
-                _Step.selfie => _page('Take a selfie', 'Face the camera in good light, without sunglasses. We\'ll find the photos you\'re in.'),
+                _Step.selfie => _page(tr('Take a selfie'), tr('Face the camera in good light, without sunglasses. We\'ll find the photos you\'re in.')),
                 _Step.results => _results(),
               },
             ),
@@ -235,19 +236,19 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
             if (_step == _Step.consent)
               BottomBar(
                 child: Row(children: [
-                  Expanded(child: OutlineBtn(label: 'Cancel', height: 50, onTap: () => Navigator.pop(context))),
+                  Expanded(child: OutlineBtn(label: tr('Cancel'), height: 50, onTap: () => Navigator.pop(context))),
                   const SizedBox(width: 10),
-                  Expanded(child: GradientButton(label: 'Agree', loading: _busy, onTap: _agree)),
+                  Expanded(child: GradientButton(label: tr('Agree'), loading: _busy, onTap: _agree)),
                 ]),
               ),
-            if (_step == _Step.selfie) BottomBar(child: GradientButton(label: 'Open camera', onTap: _take)),
+            if (_step == _Step.selfie) BottomBar(child: GradientButton(label: tr('Open camera'), onTap: _take)),
             if (_step == _Step.results)
               BottomBar(
                 child: Row(children: [
-                  Expanded(child: OutlineBtn(label: 'New selfie', height: 50, onTap: _take)),
+                  Expanded(child: OutlineBtn(label: tr('New selfie'), height: 50, onTap: _take)),
                   if (widget.canDownload && _found!.media.isNotEmpty) ...[
                     const SizedBox(width: 10),
-                    Expanded(child: GradientButton(label: 'Save all', onTap: () => _save([for (final m in _found!.media) m.id]))),
+                    Expanded(child: GradientButton(label: tr('Save all'), onTap: () => _save([for (final m in _found!.media) m.id]))),
                   ],
                 ]),
               ),
@@ -274,10 +275,10 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.matches == 0 ? 'No photos of you yet' : '${countLabel(r.matches, 'photo')} of you', style: Txt.display),
+            Text(r.matches == 0 ? tr('No photos of you yet') : tr('{0} of you', [countLabel(r.matches, 'photo')]), style: Txt.display),
             if (r.pending > 0) ...[
               const SizedBox(height: 6),
-              Text('Some photos are still being processed. Try again in a few minutes', style: Txt.bodyMuted),
+              Text(tr('Some photos are still being processed. Try again in a few minutes'), style: Txt.bodyMuted),
             ],
             if (_error != null) Text(_error!, style: Txt.small.copyWith(color: AppColors.danger)),
           ]),
@@ -286,13 +287,13 @@ class _FindPhotosScreenState extends State<FindPhotosScreen> {
       MediaGrid(
         pager: _pager!,
         picks: widget.picks,
-        empty: ('Nothing matched', 'Try another selfie, in good light and facing the camera.'),
+        empty: (tr('Nothing matched'), tr('Try another selfie, in good light and facing the camera.')),
         onTap: (m) => Navigator.of(context).push(fadeRoute(MediaViewer(
           pager: _pager!,
           startId: m.id,
           picks: widget.picks,
-          info: (m) => m.similarity == null ? null : '${m.similarity!.round()}% match',
-          actions: [if (widget.canDownload) ViewerAction(Icons.download_rounded, 'Save', (_, m) async { await _save([m.id]); return false; })],
+          info: (m) => m.similarity == null ? null : tr('{0}% match', [m.similarity!.round()]),
+          actions: [if (widget.canDownload) ViewerAction(Icons.download_rounded, tr('Save'), (_, m) async { await _save([m.id]); return false; })],
         ))),
       ),
       const SliverToBoxAdapter(child: SizedBox(height: 24)),

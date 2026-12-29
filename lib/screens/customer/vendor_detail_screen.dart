@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -60,7 +61,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
   /// Chats belong to a booking, so there is nothing to open before one is paid.
   void _openChat(BuildContext context) => showToast(
         context,
-        'Chat opens once you pay the advance. To ask something first, tap Get quotes.',
+        tr('Chat opens once you pay the advance. To ask something first, tap Get quotes.'),
         icon: Icons.info_outline_rounded,
       );
 
@@ -71,7 +72,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     Navigator.of(context).push(fadeRoute(SendEnquiryScreen(
       partners: [v],
       shootType: package?.occasion,
-      details: package == null ? null : 'I\'m interested in your "${package.name}" package. ',
+      details: package == null ? null : tr('I\'m interested in your "{0}" package. ', [package.name]),
     )));
   }
 
@@ -109,7 +110,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                 actions: [
                   if (state.role != Role.vendor) ...[
                     Semantics(
-                      label: 'Save to list',
+                      label: tr('Save to list'),
                       button: true,
                       child: GlassButton(
                         icon: Icons.playlist_add_rounded,
@@ -172,7 +173,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                               v.typeLabel.toUpperCase(),
                               style: Txt.tiny.copyWith(
                                 color: AppColors.accent,
-                                letterSpacing: 1,
+                                letterSpacing: Txt.sp(1),
                               ),
                             ),
                           ),
@@ -187,10 +188,10 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                'NEW ON ART CREW',
+                                tr('NEW ON ART CREW'),
                                 style: Txt.tiny.copyWith(
                                   color: AppColors.success,
-                                  letterSpacing: 1,
+                                  letterSpacing: Txt.sp(1),
                                 ),
                               ),
                             )
@@ -225,7 +226,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                             ]),
                           ),
                           const SizedBox(width: 8),
-                          Flexible(child: Text('${v.followers} followers · ${v.shootsDone} ${v.shootsDone == 1 ? 'collab' : 'collabs'}', style: Txt.small, overflow: TextOverflow.ellipsis)),
+                          Flexible(child: Text(tr('{0} followers · {1} {2}', [v.followers, v.shootsDone, v.shootsDone == 1 ? tr('collab') : tr('collabs')]), style: Txt.small, overflow: TextOverflow.ellipsis)),
                         ]),
                       ],
                       const SizedBox(height: 4),
@@ -254,20 +255,20 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           children: [
                             _Stat(
                               v.isStudio
-                                  ? '${v.experienceYears} yrs'
-                                  : '${v.experienceYears} yrs',
-                              v.isStudio ? 'Operating' : 'Experience',
+                                  ? tr('{0} yrs', [v.experienceYears])
+                                  : tr('{0} yrs', [v.experienceYears]),
+                              v.isStudio ? tr('Operating') : tr('Experience'),
                               Icons.workspace_premium_rounded,
                             ),
                             _Stat(
                               '${v.shootsDone}',
-                              'Shoots done',
+                              tr('Shoots done'),
                               Icons.camera_rounded,
                             ),
                             if (v.responseTime.isNotEmpty)
                               _Stat(
                                 v.responseTime,
-                              'Responds',
+                              tr('Responds'),
                               Icons.bolt_rounded,
                             ),
                           ],
@@ -278,7 +279,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           children: [
                             Expanded(
                               child: OutlineBtn(
-                                label: 'Message',
+                                label: tr('Message'),
                                 icon: Icons.chat_bubble_outline_rounded,
                                 onTap: () => _openChat(context),
                               ),
@@ -286,16 +287,16 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: OutlineBtn(
-                                label: 'Call',
+                                label: tr('Call'),
                                 icon: Icons.call_rounded,
                                 color: AppColors.success,
-                                onTap: () => showComingSoon(context, 'Calling'),
+                                onTap: () => showComingSoon(context, tr('Calling')),
                               ),
                             ),
                           ],
                         ).animate().fadeIn(delay: 160.ms),
                         const SizedBox(height: 26),
-                        Text(v.bio.isEmpty ? (v.isStudio ? 'Best suited for' : 'Specialties') : 'About', style: Txt.h2),
+                        Text(v.bio.isEmpty ? (v.isStudio ? tr('Best suited for') : tr('Specialties')) : tr('About'), style: Txt.h2),
                         const SizedBox(height: 8),
                         if (v.bio.isNotEmpty) ...[
                           Text(
@@ -315,7 +316,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                       ],
                       if (v.isStudio && v.sizeSqft != null) ...[
                         const SizedBox(height: 26),
-                        Text('The space', style: Txt.h2),
+                        Text(tr('The space'), style: Txt.h2),
                         const SizedBox(height: 12),
                         Card2(
                           child: Column(
@@ -324,23 +325,23 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                 children: [
                                   _SpaceFact(
                                     Icons.square_foot_rounded,
-                                    '${money(v.sizeSqft!).substring(1)} ft²',
-                                    'Floor area',
+                                    tr('{0} ft²', [money(v.sizeSqft!).substring(1)]),
+                                    tr('Floor area'),
                                   ),
                                   _SpaceFact(
                                     Icons.view_quilt_rounded,
                                     '${v.sets ?? 1}',
-                                    (v.sets ?? 1) > 1 ? 'Sets' : 'Set',
+                                    (v.sets ?? 1) > 1 ? tr('Sets') : tr('Set'),
                                   ),
                                   _SpaceFact(
                                     Icons.groups_rounded,
                                     '${v.capacity ?? '-'}',
-                                    'Max people',
+                                    tr('Max people'),
                                   ),
                                   _SpaceFact(
                                     Icons.timelapse_rounded,
-                                    '${v.minHours} hr',
-                                    'Minimum',
+                                    tr('{0} hr', [v.minHours]),
+                                    tr('Minimum'),
                                   ),
                                 ],
                               ),
@@ -362,11 +363,11 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Hosted by ${v.ownerName}',
+                                            tr('Hosted by {0}', [v.ownerName]),
                                             style: Txt.h3,
                                           ),
                                           Text(
-                                            'Studio owner',
+                                            tr('Studio owner'),
                                             style: Txt.small,
                                           ),
                                         ],
@@ -381,7 +382,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                       ],
                       if (v.isStudio && v.studioTypes.isNotEmpty) ...[
                         const SizedBox(height: 26),
-                        Text('Studio type', style: Txt.h2),
+                        Text(tr('Studio type'), style: Txt.h2),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
@@ -394,7 +395,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                       ],
                       if (v.amenities.isNotEmpty) ...[
                         const SizedBox(height: 26),
-                        Text('Amenities', style: Txt.h2),
+                        Text(tr('Amenities'), style: Txt.h2),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
@@ -407,7 +408,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                       ],
                       if (v.isStudio && v.equipment.isNotEmpty) ...[
                         const SizedBox(height: 26),
-                        Text('Equipment included', style: Txt.h2),
+                        Text(tr('Equipment included'), style: Txt.h2),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
@@ -420,8 +421,8 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                       ],
                       const SizedBox(height: 26),
                       SectionTitle(
-                        'Portfolio',
-                        action: '${v.portfolio.length} photos',
+                        tr('Portfolio'),
+                        action: tr('{0} photos', [v.portfolio.length]),
                       ),
                       const SizedBox(height: 12),
                       _PortfolioGrid(v.portfolio),
@@ -436,18 +437,18 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           children: [
                             Expanded(
                               child: _PriceCard(
-                                'Hourly',
+                                tr('Hourly'),
                                 money(v.hourlyRate),
-                                'per hour · min ${v.minHours} hr',
+                                tr('per hour · min {0} hr', [v.minHours]),
                                 Icons.schedule_rounded,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: _PriceCard(
-                                'Full day',
+                                tr('Full day'),
                                 money(v.dayRate),
-                                '10 hrs · best value',
+                                tr('10 hrs · best value'),
                                 Icons.wb_sunny_rounded,
                                 highlight: true,
                               ),
@@ -457,12 +458,12 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         if (addOns.isNotEmpty) ...[
                           const SizedBox(height: 18),
                           SectionTitle(
-                            'Add-ons',
+                            tr('Add-ons'),
                             action: '${addOns.length} ${addOns.length == 1 ? 'extra' : 'extras'}',
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Pick these while booking. Charged once per booking.',
+                            tr('Pick these while booking. Charged once per booking.'),
                             style: Txt.small,
                           ),
                           const SizedBox(height: 10),
@@ -513,9 +514,9 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           Pressable(
                             onTap: () => book(),
                             child: _PriceCard(
-                              'Custom coverage',
+                              tr('Custom coverage'),
                               money(v.dayRate),
-                              'Whole-day coverage · pick any free date',
+                              tr('Whole-day coverage · pick any free date'),
                               Icons.wb_sunny_rounded,
                               highlight: true,
                               horizontal: true,
@@ -523,12 +524,12 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           ),
                         if (packages.isNotEmpty) ...[
                           SectionTitle(
-                            'Packages',
-                            action: '${packages.length} on offer',
+                            tr('Packages'),
+                            action: tr('{0} on offer', [packages.length]),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Choose a complete package or book only the services you need.',
+                            tr('Choose a complete package or book only the services you need.'),
                             style: Txt.small,
                           ),
                           const SizedBox(height: 12),
@@ -551,9 +552,9 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                         p,
                                         flat: true,
                                         collapsible: true,
-                                        actionLabel: 'Book',
+                                        actionLabel: tr('Book'),
                                         onAction: () => book(p),
-                                        secondaryLabel: 'Enquire',
+                                        secondaryLabel: tr('Enquire'),
                                         onSecondary: () => _getQuotes(context, v, package: p),
                                       )
                                       .animate()
@@ -571,7 +572,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           children: [
                             Expanded(
                               child: OutlineBtn(
-                                label: 'Message',
+                                label: tr('Message'),
                                 icon: Icons.chat_bubble_outline_rounded,
                                 onTap: () => _openChat(context),
                               ),
@@ -579,10 +580,10 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: OutlineBtn(
-                                label: 'Call',
+                                label: tr('Call'),
                                 icon: Icons.call_rounded,
                                 color: AppColors.success,
-                                onTap: () => showComingSoon(context, 'Calling'),
+                                onTap: () => showComingSoon(context, tr('Calling')),
                               ),
                             ),
                           ],
@@ -593,19 +594,19 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         Row(
                           children: [
                             _Stat(
-                              '${v.experienceYears} yrs',
-                              'Experience',
+                              tr('{0} yrs', [v.experienceYears]),
+                              tr('Experience'),
                               Icons.workspace_premium_rounded,
                             ),
                             _Stat(
                               '${v.shootsDone}',
-                              'Shoots done',
+                              tr('Shoots done'),
                               Icons.camera_rounded,
                             ),
                             if (v.responseTime.isNotEmpty)
                               _Stat(
                                 v.responseTime,
-                              'Responds',
+                              tr('Responds'),
                               Icons.bolt_rounded,
                             ),
                           ],
@@ -613,7 +614,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         const SizedBox(height: 22),
                         Divider(height: 1, color: AppColors.border),
                         const SizedBox(height: 26),
-                        Text(v.bio.isEmpty ? (v.isStudio ? 'Best suited for' : 'Specialties') : 'About', style: Txt.h2),
+                        Text(v.bio.isEmpty ? (v.isStudio ? tr('Best suited for') : tr('Specialties')) : tr('About'), style: Txt.h2),
                         const SizedBox(height: 8),
                         if (v.bio.isNotEmpty) ...[
                           Text(
@@ -653,7 +654,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Pay 30% to book and the rest to them directly. Full refund up to 7 days before the shoot.',
+                                tr('Pay 30% to book and the rest to them directly. Full refund up to 7 days before the shoot.'),
                                 style: Txt.small.copyWith(
                                   color: AppColors.text,
                                 ),
@@ -664,20 +665,20 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                       ),
                       const SizedBox(height: 26),
                       if (_days != null && _days!.isNotEmpty) ...[
-                        SectionTitle('Availability'),
+                        SectionTitle(tr('Availability')),
                         const SizedBox(height: 12),
                         _AvailabilityStrip(_days!),
                         const SizedBox(height: 26),
                       ],
                       SectionTitle(
-                        'Reviews',
-                        action: v.reviewCount == 0 ? null : 'See all ${v.reviewCount}',
+                        tr('Reviews'),
+                        action: v.reviewCount == 0 ? null : tr('See all {0}', [v.reviewCount]),
                         onAction: () => Navigator.of(context).push(fadeRoute(ReviewsScreen(vendor: v))),
                       ),
                       const SizedBox(height: 12),
                       if (v.reviews.isEmpty)
                         Text(
-                          v.reviewCount == 0 ? 'No reviews yet. Reviews appear after completed bookings.' : 'Tap See all to read them.',
+                          v.reviewCount == 0 ? tr('No reviews yet. Reviews appear after completed bookings.') : tr('Tap See all to read them.'),
                           style: Txt.bodyMuted,
                         ),
                       for (final r in v.reviews) ...[
@@ -725,7 +726,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Starting from', style: Txt.small),
+                          Text(tr('Starting from'), style: Txt.small),
                           Text.rich(
                             TextSpan(
                               children: [
@@ -734,7 +735,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                   style: Txt.h2,
                                 ),
                                 if (v.isStudio)
-                                  TextSpan(text: ' /hr', style: Txt.small),
+                                  TextSpan(text: tr(' /hr'), style: Txt.small),
                               ],
                             ),
                           ),
@@ -745,7 +746,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         child: Row(children: [
                           Expanded(
                             child: OutlineBtn(
-                              label: 'Get quotes',
+                              label: tr('Get quotes'),
                               height: 50,
                               onTap: () => _getQuotes(context, v),
                             ),
@@ -753,7 +754,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: GradientButton(
-                              label: 'Book now',
+                              label: tr('Book now'),
                               onTap: loaded ? () => book() : null,
                             ),
                           ),
@@ -1039,7 +1040,7 @@ class _AvailabilityStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final open = days.where((d) => d.available).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('$open of ${days.length} days open in the next month', style: Txt.small),
+      Text(tr('{0} of {1} days open in the next month', [open, days.length]), style: Txt.small),
       const SizedBox(height: 10),
       SizedBox(
         height: 66,
@@ -1052,7 +1053,7 @@ class _AvailabilityStrip extends StatelessWidget {
             final d = days[i];
             final partly = d.available && d.busyHours.isNotEmpty;
             return Tooltip(
-              message: d.available ? (partly ? 'Some hours booked' : 'Open') : (d.reason ?? 'Not available'),
+              message: d.available ? (partly ? tr('Some hours booked') : trIn('status', 'Open')) : (d.reason ?? tr('Not available')),
               child: Container(
                 width: 48,
                 decoration: BoxDecoration(
@@ -1061,7 +1062,7 @@ class _AvailabilityStrip extends StatelessWidget {
                   border: Border.all(color: d.available ? AppColors.border : Colors.transparent),
                 ),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(_wd[d.date.weekday - 1], style: Txt.tiny.copyWith(color: AppColors.muted)),
+                  Text(tr(_wd[d.date.weekday - 1]), style: Txt.tiny.copyWith(color: AppColors.muted)),
                   const SizedBox(height: 2),
                   Text('${d.date.day}',
                       style: Txt.h3.copyWith(
