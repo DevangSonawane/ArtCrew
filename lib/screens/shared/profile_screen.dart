@@ -177,6 +177,12 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Center(child: Text(tr('Art Crew v2.1.0'), style: Txt.small.copyWith(fontSize: 11))),
+          const SizedBox(height: 6),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('Developed by Asynk', style: Txt.small.copyWith(fontSize: 9.5)),
+            const SizedBox(width: 4),
+            const Icon(Icons.favorite_rounded, size: 10, color: Color(0xFFE0394A)),
+          ]),
         ],
       ),
     );
