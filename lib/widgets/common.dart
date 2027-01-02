@@ -963,3 +963,19 @@ Future<bool> runAction(BuildContext context, Future<void> Function() action, {St
     return false;
   }
 }
+
+/// Asks before something that can't be undone. True when they go ahead.
+Future<bool> confirmDialog(BuildContext context, {required String title, required String body, required String action}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+      ],
+    ),
+  );
+  return ok == true;
+}

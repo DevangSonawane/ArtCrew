@@ -20,6 +20,7 @@ import '../vendor/partner_transactions_screen.dart';
 import '../vendor/payouts_screen.dart';
 import '../vendor/kyc_screen.dart';
 import '../vendor/packages_screen.dart';
+import '../vendor/portfolio_albums_screen.dart';
 import 'my_bookings_screen.dart';
 import '../enquiries/client_enquiries_screens.dart';
 import '../enquiries/partner_enquiries_screens.dart';
@@ -56,7 +57,7 @@ class ProfileScreen extends StatelessWidget {
       (Icons.person_outline_rounded, tr('Edit profile'), () => push(const EditProfileScreen()), 0),
       if (isVendor) ...[
         (Icons.storefront_outlined, tr('Business profile'), () => push(const CreatorSignupScreen()), 0),
-        (Icons.photo_library_outlined, tr('Portfolio'), () => push(const CreatorSignupScreen(startAt: 'work')), 0),
+        (Icons.photo_library_outlined, tr('Portfolio'), () => push(const PortfolioAlbumsScreen()), 0),
         (Icons.sell_outlined, tr('Packages & add-ons'), () => push(const PackagesScreen()), 0),
         (Icons.verified_user_outlined, tr('Verification & payouts'), () => push(const KycScreen()), 0),
         (Icons.event_busy_outlined, tr('Working hours'), () => push(const CreatorSignupScreen(startAt: 'availability')), 0),

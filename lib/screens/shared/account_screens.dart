@@ -367,7 +367,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   }
 
   Future<void> _signOutEverywhere() async {
-    final ok = await _confirm(
+    final ok = await confirmDialog(
       context,
       title: tr('Sign out of all devices?'),
       body: tr('You\'ll need to log in again on every phone, including this one.'),
@@ -489,20 +489,6 @@ class _SecurityScreenState extends State<SecurityScreen> {
   }
 }
 
-Future<bool> _confirm(BuildContext context, {required String title, required String body, required String action}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
-      ],
-    ),
-  );
-  return ok == true;
-}
 
 // ───────────────────────── Change password ─────────────────────────
 class ChangePasswordScreen extends StatefulWidget {
@@ -656,7 +642,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
                     tooltip: tr('Delete'),
                     icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.muted),
                     onPressed: () async {
-                      final ok = await _confirm(context, title: tr('Delete this address?'), body: a.oneLine, action: tr('Delete'));
+                      final ok = await confirmDialog(context, title: tr('Delete this address?'), body: a.oneLine, action: tr('Delete'));
                       if (ok && context.mounted) {
                         await runAction(context, () => context.read<AppState>().deleteAddress(a.id), done: tr('Address deleted'));
                       }

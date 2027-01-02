@@ -72,7 +72,8 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
   bool _confirming = false;
 
   bool get _wholePackage => _package == null || !_package!.hasParts || _partIds.length == _package!.parts.length;
-  List<SubPackage> get _parts => _package?.parts.where((e) => _partIds.contains(e.id)).toList() ?? const [];
+  /// Empty for a combo: it's booked whole.
+  List<SubPackage> get _parts => [for (final e in _package?.parts ?? const <SubPackage>[]) if (_package!.hasParts && _partIds.contains(e.id)) e];
 
   Vendor get v => widget.vendor;
   bool get _byDate => !v.isStudio;
@@ -88,7 +89,7 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
     _availability = AvailabilityCache(state, v.id)..addListener(_onAvailability);
     if (_hours < v.minHours) _hours = v.minHours;
     if (_byDate) {
-      final packages = state.packagesFor(v.id);
+      final packages = _ordered(state.catalogueFor(v.id));
       // Start with a real offering; the day rate is only for partners who
       // have no packages.
       _package = widget.initialPackage ?? packages.firstOrNull;
@@ -111,12 +112,16 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
     super.dispose();
   }
 
+  /// As listed: each main package's sub packages, then the rest.
+  static List<Package> _ordered(Catalogue c) => [for (final g in c.groups) ...c.packagesIn(g.id), ...c.loosePackages];
+
   void _onAvailability() {
     if (mounted) setState(() {});
   }
 
   // ── pricing (an estimate while choosing; the quote on step 2 is the server's) ──
-  List<AddOn> get _allAddOns => context.read<AppState>().addOnsFor(v.id);
+  /// What can go with the chosen package: its own add-ons, its main package's, and general ones.
+  List<AddOn> get _allAddOns => context.read<AppState>().catalogueFor(v.id).addOnsFor(_byDate ? _package : null);
   int get _addOnsTotal => _allAddOns.where((a) => _addOnIds.contains(a.id)).fold(0, (s, a) => s + a.price);
   int get _base => _byDate
       ? (_package == null ? v.dayRate * (_dates.isEmpty ? 1 : _dates.length) : _package!.priceFor(_parts))
@@ -346,8 +351,10 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
 
   Widget _dateSchedule() {
     final state = context.watch<AppState>();
-    final packages = state.packagesFor(v.id);
+    final catalogue = state.catalogueFor(v.id);
+    final packages = _ordered(catalogue);
     final visiblePackages = widget.initialPackage == null ? packages : packages.where((p) => p.id == widget.initialPackage!.id).toList();
+    String? groupName(Package? p) => catalogue.groups.where((g) => g.id == p?.groupId).firstOrNull?.name;
 
     void choose(Package p) => setState(() {
           if (_package?.id != p.id) {
@@ -357,6 +364,9 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
           }
           _package = p;
           _shootType = p.occasion;
+          // Add-ons of another package can't be booked with this one.
+          final fit = {for (final a in _allAddOns) a.id};
+          _addOnIds.retainWhere(fit.contains);
         });
 
     return ListView(
@@ -371,11 +381,17 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
         if (packages.isEmpty)
           _FullDayOption(price: v.dayRate, selected: true, onTap: () {})
         else
-          for (final p in visiblePackages)
+          for (final (i, p) in visiblePackages.indexed) ...[
+            if (catalogue.groups.isNotEmpty && (i == 0 || groupName(p) != groupName(visiblePackages[i - 1])))
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 6 : 20),
+                child: Text(groupName(p) ?? tr('Other packages'), style: Txt.small.copyWith(fontWeight: FontWeight.w600)),
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: _PackagePickerTile(p, selected: _package?.id == p.id, onTap: () => choose(p)),
             ),
+          ],
         if (_package != null && _package!.hasParts) ...[
           const SizedBox(height: 22),
           Row(
@@ -818,7 +834,9 @@ class _PackagePickerTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final serviceLabel = package.hasParts
         ? tr('{0} bookable services', [package.parts.length])
-        : tr(package.duration);
+        : package.combo
+            ? package.parts.map((p) => tr(p.name)).join(' + ')
+            : tr(package.duration);
     return Pressable(
       onTap: onTap,
       child: AnimatedContainer(
@@ -850,7 +868,8 @@ class _PackagePickerTile extends StatelessWidget {
                 children: [
                   Text(package.name, style: Txt.h3),
                   const SizedBox(height: 2),
-                  Text(serviceLabel, style: Txt.small),
+                  if (serviceLabel.isNotEmpty) Text(serviceLabel, style: Txt.small),
+                  if (package.badge != null) ...[const SizedBox(height: 6), PackageBadge(package.badge!)],
                 ],
               ),
             ),
@@ -860,7 +879,7 @@ class _PackagePickerTile extends StatelessWidget {
               children: [
                 Text(money(package.price), style: Txt.h3),
                 Text(
-                  package.hasParts ? tr('all services') : tr('per package'),
+                  package.hasParts ? tr('all services') : package.combo ? tr('combo price') : tr('per package'),
                   style: Txt.small.copyWith(fontSize: 10),
                 ),
               ],

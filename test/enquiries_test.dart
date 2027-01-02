@@ -79,7 +79,7 @@ void main() {
         'id': 'e1',
         'status': 'open',
         'crm_status': 'follow_up',
-        'client': {'id': 'u1', 'name': 'Simran', 'avatar': null, 'phone': null},
+        'client': {'id': 'u1', 'name': 'Simran', 'avatar': null},
         'notes': [
           {'id': 'n1', 'note': 'Bring 2nd shooter', 'created_at': '2026-12-17T10:00:00Z'},
         ],
@@ -93,7 +93,7 @@ void main() {
         ],
       });
       expect(e.crmStatus, CrmStatus.followUp);
-      expect(e.client!.phone, isNull);
+      expect((e.client!.id, e.client!.name), ('u1', 'Simran'));
       expect(e.notes.single.note, 'Bring 2nd shooter');
       expect(e.openFollowups.single.id, 'f1');
       expect(e.quotation!.id, 'q2', reason: 'latest quotation falls back to the newest in the list');

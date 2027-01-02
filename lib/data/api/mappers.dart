@@ -6,6 +6,8 @@
 // alternative keys so small naming differences on the server don't break the app;
 // if a field still comes back empty, fix the key here, in one place.
 
+import 'dart:convert';
+
 import '../../core/l10n.dart';
 import '../models.dart';
 
@@ -195,8 +197,8 @@ List<String> _gallery(Map j) {
 }
 
 Deliverable _deliverableFromJson(dynamic d) {
-  if (d is Map) return Deliverable(_int(d, const ['count', 'qty', 'quantity'], 1), _str(d, const ['label', 'name']));
-  return Deliverable(1, '$d');
+  if (d is Map) return Deliverable(_intOrNull(d, const ['count', 'qty', 'quantity']), _str(d, const ['label', 'name']));
+  return Deliverable(null, '$d');
 }
 
 List<Deliverable> _deliverables(Map j) {
@@ -207,21 +209,30 @@ List<Deliverable> _deliverables(Map j) {
 SubPackage subPackageFromJson(Map<String, dynamic> j) => SubPackage(
       id: _str(j, const ['id']),
       name: _str(j, const ['name']),
-      price: _int(j, const ['price', 'display_price']),
+      price: _intOrNull(j, const ['price', 'display_price']),
       duration: _str(j, const ['duration']),
       deliverables: _deliverables(j),
       inclusions: _strings(j, const ['inclusions']),
     );
 
+/// Packages made elsewhere may have only a category.
+String _occasionOf(String? category) =>
+    Package.occasions.where((o) => o.toLowerCase().replaceAll(' ', '-') == category).firstOrNull ?? (category == 'baby-kids' ? 'Newborn' : 'Other');
+
 Package packageFromJson(Map<String, dynamic> j) {
+  final category = _strOrNull(j, const ['category']);
   final parts = [
     for (final p in (_pick(j, const ['parts', 'events']) as List? ?? const []))
-      if (p is Map<String, dynamic>) subPackageFromJson(p),
+      if (p is Map<String, dynamic>) j['combo'] == true ? subPackageFromJson(p).withoutPrice : subPackageFromJson(p),
   ];
   return Package(
     id: _str(j, const ['id']),
     name: _str(j, const ['name']),
-    occasion: _str(j, const ['occasion'], 'Other'),
+    occasion: _strOrNull(j, const ['occasion']) ?? _occasionOf(category),
+    groupId: _strOrNull(j, const ['group_id']),
+    category: category,
+    badge: _strOrNull(j, const ['badge']),
+    description: _str(j, const ['description']),
     price: _int(j, const ['price', 'fixed_price']),
     duration: _str(j, const ['duration']),
     deliverables: _deliverables(j),
@@ -232,15 +243,29 @@ Package packageFromJson(Map<String, dynamic> j) {
 }
 
 Map<String, dynamic> _deliverablesJson(List<Deliverable> ds) => {
-      'deliverables': [for (final d in ds) {'count': d.count, 'label': d.label}],
+      'deliverables': [for (final d in ds) {'count': ?d.count, 'label': d.label}],
     };
 
-Map<String, dynamic> packageToJson(Package p) => {
+/// A cleared optional field is sent as null only when [old] had one.
+Map<String, dynamic> _cleared(Map<String, (Object?, Object?)> fields) => {
+      for (final MapEntry(:key, value: (now, before)) in fields.entries)
+        if (now != null) key: now else if (before != null) key: null,
+    };
+
+String? _orNull(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
+
+Map<String, dynamic> packageToJson(Package p, {Package? old}) => {
       'name': p.name,
       'occasion': p.occasion,
-      // Fixed price only without events; with events the server sums them.
+      ..._cleared({
+        'group_id': (p.groupId, old?.groupId),
+        'category': (p.category, old?.category),
+        'badge': (_orNull(p.badge), _orNull(old?.badge)),
+        'description': (_orNull(p.description), _orNull(old?.description)),
+      }),
+      // Own price for plain packages and combos; priced events are summed by the server.
       if (!p.hasParts) 'price': p.fixedPrice,
-      'duration': p.duration,
+      if (p.duration.isNotEmpty) 'duration': p.duration,
       ..._deliverablesJson(p.deliverables),
       'inclusions': p.inclusions,
       'bonuses': p.bonuses,
@@ -248,20 +273,15 @@ Map<String, dynamic> packageToJson(Package p) => {
         for (final x in p.parts)
           {
             'name': x.name,
-            'price': x.price,
-            'duration': x.duration,
+            'price': ?x.ownPrice,
+            if (x.duration.isNotEmpty) 'duration': x.duration,
             ..._deliverablesJson(x.deliverables),
             'inclusions': x.inclusions,
           },
       ],
     };
 
-AddOnKind _addOnKind(String? k) => switch (k) {
-      'lighting' => AddOnKind.lighting,
-      'props' => AddOnKind.props,
-      'wallpaper' => AddOnKind.wallpaper,
-      _ => AddOnKind.other,
-    };
+AddOnKind _addOnKind(String? k) => AddOnKind.values.where((x) => x.name == k).firstOrNull ?? AddOnKind.other;
 
 AddOn addOnFromJson(Map<String, dynamic> j) => AddOn(
       id: _str(j, const ['id']),
@@ -269,16 +289,70 @@ AddOn addOnFromJson(Map<String, dynamic> j) => AddOn(
       description: _str(j, const ['description']),
       price: _int(j, const ['price']),
       kind: _addOnKind(_strOrNull(j, const ['kind'])),
+      groupId: _strOrNull(j, const ['group_id']),
+      packageId: _strOrNull(j, const ['package_id']),
     );
 
 /// The description is optional: a blank one is left out rather than
 /// sent as an empty string. [clearDescription] sends null to remove a saved one.
-Map<String, dynamic> addOnToJson(AddOn a, {bool clearDescription = false}) => {
+/// `group_id` and `package_id` never go together: setting one clears the other
+/// on the server, and back to "every package" sends null for the one [old] had.
+Map<String, dynamic> addOnToJson(AddOn a, {bool clearDescription = false, AddOn? old}) => {
       'name': a.name,
       if (a.description.trim().isNotEmpty) 'description': a.description.trim() else if (clearDescription) 'description': null,
       'price': a.price,
       'kind': a.kind.name,
+      if (a.packageId != null)
+        'package_id': a.packageId
+      else if (a.groupId != null)
+        'group_id': a.groupId
+      else if (old?.packageId != null)
+        'package_id': null
+      else if (old?.groupId != null)
+        'group_id': null,
     };
+
+PackageGroup packageGroupFromJson(Map<String, dynamic> j) => PackageGroup(
+      id: _str(j, const ['id']),
+      name: _str(j, const ['name']),
+      category: _strOrNull(j, const ['category']),
+      description: _str(j, const ['description']),
+      coverUrl: _strOrNull(j, const ['cover_url']),
+      facilities: [
+        for (final f in (j['facilities'] as List? ?? const []))
+          if (f is Map) Facility(_str(f, const ['name']), description: _str(f, const ['description']), optional: _bool(f, const ['optional'])),
+      ],
+      terms: [
+        for (final t in (j['terms'] as List? ?? const []))
+          if (t is Map) TermsSection(_str(t, const ['title']), _strings(t, const ['points'])),
+      ],
+      bookingAmount: _intOrNull(j, const ['booking_amount']),
+      active: _bool(j, const ['active'], true),
+      sortOrder: _int(j, const ['sort_order']),
+    );
+
+Map<String, dynamic> _groupFields(PackageGroup g) => {
+      'name': g.name,
+      'category': g.category,
+      'description': _orNull(g.description),
+      'cover_url': g.coverUrl,
+      'booking_amount': g.bookingAmount,
+      'facilities': [
+        for (final f in g.facilities) {'name': f.name, 'description': ?_orNull(f.description), if (f.optional) 'optional': true},
+      ],
+      'terms': [for (final t in g.terms) {'title': t.title, 'points': t.points}],
+      'active': g.active,
+      'sort_order': g.sortOrder,
+    };
+
+/// To create: everything set. To edit ([old] given): only what changed.
+Map<String, dynamic> packageGroupToJson(PackageGroup g, {PackageGroup? old}) {
+  final before = old == null ? null : _groupFields(old);
+  return {
+    for (final e in _groupFields(g).entries)
+      if (before == null ? e.value != null : jsonEncode(e.value) != jsonEncode(before[e.key])) e.key: e.value,
+  };
+}
 
 ReviewReply? reviewReplyFromJson(dynamic v) {
   if (v is! Map) return null;
@@ -310,7 +384,12 @@ Review reviewFromJson(Map<String, dynamic> j) {
 Vendor vendorFromJson(Map<String, dynamic> j) {
   final type = partnerTypeFromApi(_strOrNull(j, const ['type', 'partner_type']));
   final schedule = _map(j['schedule']);
-  final portfolio = _gallery(j);
+  final albums = [
+    for (final a in (j['portfolio_albums'] as List? ?? const []))
+      if (a is Map) PortfolioAlbum(_str(a, const ['name']), _gallery(a)),
+  ].where((a) => a.photos.isNotEmpty).toList();
+  final flat = _gallery(j);
+  final portfolio = flat.isEmpty ? [for (final a in albums) ...a.photos] : flat;
   final cover = _imageUrl(_pick(j, const ['cover_url', 'cover', 'cover_image'])) ?? (portfolio.isNotEmpty ? portfolio.first : '');
   final avatar = _imageUrl(_pick(j, const ['avatar_url', 'avatar', 'logo_url'])) ?? cover;
   final workDays = _pick(schedule.isEmpty ? j : schedule, const ['work_days', 'workDays']);
@@ -330,6 +409,7 @@ Vendor vendorFromJson(Map<String, dynamic> j) {
     cover: cover,
     avatar: avatar,
     portfolio: portfolio.isEmpty && cover.isNotEmpty ? [cover] : portfolio,
+    albums: albums,
     specialties: type == VendorType.creator && niches.isNotEmpty ? niches : _strings(j, const ['specialties', 'niches']),
     amenities: _strings(j, const ['amenities']),
     experienceYears: _int(j, const ['experience_years']),
@@ -362,15 +442,38 @@ Vendor vendorFromJson(Map<String, dynamic> j) {
   );
 }
 
-List<Package> packagesIn(Map<String, dynamic> j) => [
-      for (final p in (j['packages'] as List? ?? const []))
-        if (p is Map<String, dynamic>) packageFromJson(p),
-    ];
+List<Map<String, dynamic>> _rows(dynamic l) => [if (l is List) for (final e in l) if (e is Map<String, dynamic>) e];
 
-List<AddOn> addOnsIn(Map<String, dynamic> j) => [
-      for (final a in (_pick(j, const ['addons', 'add_ons']) as List? ?? const []))
-        if (a is Map<String, dynamic>) addOnFromJson(a),
-    ];
+/// Main packages with their nested sub packages and add-ons, folded together
+/// with the flat `packages` and `addons` of everything.
+Catalogue catalogueFromJson(Map<String, dynamic> j) => catalogueFrom(
+      _rows(j['package_groups']),
+      packages: _rows(j['packages']),
+      addOns: _rows(_pick(j, const ['addons', 'add_ons'])),
+    );
+
+Catalogue catalogueFrom(List<Map<String, dynamic>> groups, {List<Map<String, dynamic>> packages = const [], List<Map<String, dynamic>> addOns = const []}) {
+  final pkgs = {for (final p in packages) _str(p, const ['id']): p};
+  final extras = {for (final a in addOns) _str(a, const ['id']): a};
+  for (final g in groups) {
+    final gid = g['id'];
+    for (final p in _rows(g['packages'])) {
+      pkgs[_str(p, const ['id'])] = {...p, 'group_id': gid};
+      for (final a in _rows(p['addons'])) {
+        extras[_str(a, const ['id'])] = {...a, 'package_id': p['id']};
+      }
+    }
+    for (final a in _rows(g['addons'])) {
+      // Tolerates a server that also lists the sub packages' own add-ons here.
+      extras[_str(a, const ['id'])] = {...a, if (a['package_id'] == null) 'group_id': gid};
+    }
+  }
+  return Catalogue(
+    groups: [for (final g in groups) packageGroupFromJson(g)],
+    packages: [for (final p in pkgs.values) packageFromJson(p)],
+    addOns: [for (final a in extras.values) addOnFromJson(a)],
+  );
+}
 
 String? _handle(String? h) => h == null ? null : (h.startsWith('@') ? h : '@$h');
 

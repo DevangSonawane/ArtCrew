@@ -8,10 +8,12 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/cards.dart';
+import '../../widgets/catalogue_widgets.dart';
 import '../../widgets/common.dart';
 import '../enquiries/send_enquiry_screen.dart';
 import '../../widgets/package_widgets.dart';
 import 'booking_flow_screen.dart';
+import 'package_group_screen.dart';
 import 'reviews_screen.dart';
 import 'shortlists_screen.dart';
 import '../../data/api/api_client.dart';
@@ -82,8 +84,9 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     final own = vendor.id == state.myVendorId && state.myVendor != null;
     final v = own ? state.myVendor! : (state.detailFor(vendor.id) ?? vendor);
     final loaded = own || state.detailFor(vendor.id) != null;
-    final addOns = state.addOnsFor(v.id);
-    final packages = v.isStudio ? const <Package>[] : state.packagesFor(v.id);
+    final catalogue = state.catalogueFor(v.id);
+    final addOns = catalogue.addOns;
+    final packages = v.isStudio ? const <Package>[] : catalogue.packages;
     void book([Package? p]) {
       // Packages, hours and add-ons come with the full profile.
       if (loaded) Navigator.of(context).push(fadeRoute(BookingFlowScreen(vendor: v, initialPackage: p)));
@@ -425,7 +428,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         action: tr('{0} photos', [v.portfolio.length]),
                       ),
                       const SizedBox(height: 12),
-                      _PortfolioGrid(v.portfolio),
+                      _Portfolio(v),
                       if (!v.isStudio) ...[
                         const SizedBox(height: 22),
                         Divider(height: 1, color: AppColors.border),
@@ -533,11 +536,26 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                             style: Txt.small,
                           ),
                           const SizedBox(height: 12),
-                          Card2(
+                          for (final g in catalogue.groups)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: GroupCard(
+                                g,
+                                catalogue: catalogue,
+                                fallbackCover: v.cover,
+                                onTap: () => Navigator.of(context).push(fadeRoute(PackageGroupScreen(
+                                  vendor: v,
+                                  groupId: g.id,
+                                  onBook: state.role == Role.vendor ? null : book,
+                                  onEnquire: state.role == Role.vendor ? null : (p) => _getQuotes(context, v, package: p),
+                                ))),
+                              ),
+                            ),
+                          if (catalogue.loosePackages.isNotEmpty) Card2(
                             padding: const EdgeInsets.all(14),
                             child: Column(
                               children: [
-                                for (final (i, p) in packages.indexed) ...[
+                                for (final (i, p) in catalogue.loosePackages.indexed) ...[
                                   if (i > 0)
                                     Padding(
                                       padding: EdgeInsets.symmetric(
@@ -552,6 +570,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                         p,
                                         flat: true,
                                         collapsible: true,
+                                        addOns: [for (final a in addOns) if (a.packageId == p.id) a],
                                         actionLabel: tr('Book'),
                                         onAction: () => book(p),
                                         secondaryLabel: tr('Enquire'),
@@ -892,9 +911,54 @@ class _PriceCard extends StatelessWidget {
   }
 }
 
+/// The portfolio, with a chip per album when the partner made some.
+class _Portfolio extends StatefulWidget {
+  final Vendor v;
+  const _Portfolio(this.v);
+
+  @override
+  State<_Portfolio> createState() => _PortfolioState();
+}
+
+class _PortfolioState extends State<_Portfolio> {
+  String? _album;
+
+  @override
+  Widget build(BuildContext context) {
+    final albums = widget.v.albums;
+    final open = albums.where((a) => a.name == _album).firstOrNull;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (albums.isNotEmpty) ...[
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            children: [
+              for (final a in [null, ...albums])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(a == null ? tr('All photos') : '${a.name} ${a.photos.length}'),
+                    showCheckmark: false,
+                    labelStyle: Txt.small.copyWith(color: open == a ? AppColors.onPrimary : AppColors.text, fontWeight: FontWeight.w600),
+                    selected: open == a,
+                    onSelected: (_) => setState(() => _album = a?.name),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      _PortfolioGrid(open?.photos ?? widget.v.portfolio, key: ValueKey(open?.name)),
+    ]);
+  }
+}
+
 class _PortfolioGrid extends StatelessWidget {
   final List<String> photos;
-  const _PortfolioGrid(this.photos);
+  const _PortfolioGrid(this.photos, {super.key});
 
   @override
   Widget build(BuildContext context) {

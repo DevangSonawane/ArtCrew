@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
@@ -386,16 +385,7 @@ class _PartnerEnquiryScreenState extends State<PartnerEnquiryScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(name, style: Txt.h2),
-                        if (c?.phone != null)
-                          GestureDetector(
-                            onTap: () {
-                              Clipboard.setData(ClipboardData(text: c.phone!));
-                              showToast(context, tr('Number copied'));
-                            },
-                            child: Text(c!.phone!, style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
-                          )
-                        else
-                          Text(tr('Their number shows once they book you'), style: Txt.small),
+                        Text(tr('Once they book, chat or call them from the booking'), style: Txt.small),
                       ]),
                     ),
                   ]),
@@ -839,17 +829,6 @@ class _CustomerTile extends StatelessWidget {
               [countLabel(c.enquiries, 'enquiry', 'enquiries'), countLabel(c.bookings, 'booking'), if (c.completed > 0) tr('{0} done', [c.completed])].join(' · '),
               style: Txt.small,
             ),
-            if (c.phone != null)
-              GestureDetector(
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: c.phone!));
-                  showToast(context, tr('Number copied'));
-                },
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(c.phone!, style: Txt.small.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600)),
-                ),
-              ),
           ]),
         ),
         if (c.lastActivityAt != null) Text(timeAgo(c.lastActivityAt!), style: Txt.small.copyWith(fontSize: 11)),

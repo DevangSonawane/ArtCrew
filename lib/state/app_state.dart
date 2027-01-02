@@ -335,6 +335,7 @@ class AppState extends ChangeNotifier {
     _partnerType = null;
     partnerStatus = PartnerStatus.draft;
     myVendor = null;
+    myGroups = const [];
     myPackages = const [];
     myAddOns = const [];
     blocks = {};
@@ -368,10 +369,12 @@ class AppState extends ChangeNotifier {
     required AppUser user,
     required Role role,
     Vendor? myVendor,
+    List<PackageGroup> myGroups = const [],
     List<Package> myPackages = const [],
     List<AddOn> myAddOns = const [],
     List<Vendor> vendors = const [],
     Map<String, List<Package>> packages = const {},
+    Map<String, Catalogue> catalogues = const {},
     PartnerStatus status = PartnerStatus.draft,
     Map<DateTime, String?> blocks = const {},
     List<Booking> bookings = const [],
@@ -386,11 +389,14 @@ class AppState extends ChangeNotifier {
     partnerId = myVendor?.id;
     _partnerType = myVendor?.type;
     partnerStatus = status;
+    this.myGroups = myGroups;
     this.myPackages = myPackages;
     this.myAddOns = myAddOns;
     this.blocks = {...blocks};
     this.vendors = [...vendors];
-    _packages.addAll(packages);
+    _catalogues
+      ..addAll({for (final e in packages.entries) e.key: Catalogue(packages: e.value)})
+      ..addAll(catalogues);
     loadingVendors = false;
     this.home = home;
     _bookings = [...bookings];
@@ -480,6 +486,8 @@ class AppState extends ChangeNotifier {
 
   // ───────────────────────── Partner: own profile ─────────────────────────
   Vendor? myVendor;
+  /// Main packages, hidden ones too. [myPackages] and [myAddOns] hold everything in them.
+  List<PackageGroup> myGroups = const [];
   List<Package> myPackages = const [];
   List<AddOn> myAddOns = const [];
 
@@ -521,10 +529,10 @@ class AppState extends ChangeNotifier {
     loadingMyPartner = true;
     notifyListeners();
     try {
-      final (v, pkgs, addOns) = await ArtCrewApi.myPartner();
+      final (v, all) = await ArtCrewApi.myPartner();
       _setMine(v);
-      myPackages = pkgs;
-      myAddOns = addOns;
+      _setCatalogue(all);
+      if (!v.isStudio) await _loadMyGroups();
       blocks = await ArtCrewApi.blocks().catchError((_) => blocks);
     } on ApiException catch (e) {
       // A Google partner sign-up may have no profile yet: create one.
@@ -536,6 +544,29 @@ class AppState extends ChangeNotifier {
     } finally {
       loadingMyPartner = false;
       notifyListeners();
+    }
+  }
+
+  Catalogue get myCatalogue => Catalogue(groups: myGroups, packages: myPackages, addOns: myAddOns);
+
+  void _setCatalogue(Catalogue c) {
+    myGroups = c.groups;
+    myPackages = c.packages;
+    myAddOns = c.addOns;
+  }
+
+  /// The profile leaves hidden main packages out; this adds them and their contents.
+  Future<void> _loadMyGroups() async {
+    try {
+      final g = await ArtCrewApi.myPackageGroups();
+      final pkgs = {for (final p in g.packages) p.id}, extras = {for (final a in g.addOns) a.id};
+      _setCatalogue(Catalogue(
+        groups: g.groups,
+        packages: [...myPackages.where((p) => !pkgs.contains(p.id)), ...g.packages],
+        addOns: [...myAddOns.where((a) => !extras.contains(a.id)), ...g.addOns],
+      ));
+    } on ApiException catch (_) {
+      // What came with the profile is enough to go on.
     }
   }
 
@@ -565,7 +596,7 @@ class AppState extends ChangeNotifier {
   Future<void> saveSchedule(Set<int> days, int open, int close) async {
     await ArtCrewApi.saveSchedule(days, open, close);
     if (myVendor != null) {
-      final (v, _, _) = await ArtCrewApi.myPartner();
+      final (v, _) = await ArtCrewApi.myPartner();
       _setMine(v);
     }
     notifyListeners();
@@ -637,9 +668,44 @@ class AppState extends ChangeNotifier {
 
   bool _isMine(String id, Iterable<dynamic> list) => list.any((x) => x.id == id);
 
+  /// Creates the main package, or sends what changed.
+  Future<PackageGroup> saveGroup(PackageGroup g) async {
+    final i = myGroups.indexWhere((x) => x.id == g.id);
+    final last = myGroups.fold(-1, (m, x) => max(m, x.sortOrder));
+    final saved = i >= 0
+        ? await ArtCrewApi.updatePackageGroup(g, myGroups[i])
+        : await ArtCrewApi.createPackageGroup(g.copyWith(sortOrder: min(last + 1, 1000)));
+    myGroups = i >= 0 ? [for (final x in myGroups) x.id == g.id ? saved : x] : [...myGroups, saved];
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> removeGroup(String id) async {
+    await ArtCrewApi.deletePackageGroup(id);
+    myGroups = myGroups.where((g) => g.id != id).toList();
+    notifyListeners();
+  }
+
+  /// Moves a main package one place up (-1) or down (1) for clients.
+  Future<void> moveGroup(String id, int by) async {
+    final from = myGroups.indexWhere((g) => g.id == id), to = from + by;
+    if (from < 0 || to < 0 || to >= myGroups.length) return;
+    final order = [...myGroups];
+    order.insert(to, order.removeAt(from));
+    for (final (i, g) in order.indexed) {
+      if (g.sortOrder == i) continue;
+      final saved = order[i] = await ArtCrewApi.updatePackageGroup(g.copyWith(sortOrder: i), g);
+      // Kept even if a later one fails, so the next try starts from the truth.
+      myGroups = [for (final x in myGroups) x.id == g.id ? saved : x];
+    }
+    myGroups = order;
+    notifyListeners();
+  }
+
   /// Creates the package, or updates it when it already exists on the server.
   Future<Package> savePackage(Package p) async {
-    final saved = _isMine(p.id, myPackages) ? await ArtCrewApi.updatePackage(p) : await ArtCrewApi.createPackage(p);
+    final old = myPackages.where((x) => x.id == p.id).firstOrNull;
+    final saved = old != null ? await ArtCrewApi.updatePackage(p, old: old) : await ArtCrewApi.createPackage(p);
     final list = [...myPackages];
     final i = list.indexWhere((x) => x.id == p.id);
     i >= 0 ? list[i] = saved : list.add(saved);
@@ -651,13 +717,17 @@ class AppState extends ChangeNotifier {
   Future<void> removePackage(String id) async {
     await ArtCrewApi.deletePackage(id);
     myPackages = myPackages.where((p) => p.id != id).toList();
+    // Its own add-ons may have gone with it, or now be for every package.
+    if (myAddOns.any((a) => a.packageId == id)) {
+      myAddOns = await ArtCrewApi.myAddOns().catchError((_) => myAddOns.where((a) => a.packageId != id).toList());
+    }
     notifyListeners();
   }
 
   Future<AddOn> saveAddOn(AddOn a) async {
     final old = myAddOns.where((x) => x.id == a.id).firstOrNull;
     final saved = _isMine(a.id, myAddOns)
-        ? await ArtCrewApi.updateAddOn(a, clearDescription: a.description.isEmpty && (old?.description.isNotEmpty ?? false))
+        ? await ArtCrewApi.updateAddOn(a, clearDescription: a.description.isEmpty && (old?.description.isNotEmpty ?? false), old: old)
         : await ArtCrewApi.createAddOn(a);
     final list = [...myAddOns];
     final i = list.indexWhere((x) => x.id == a.id);
@@ -838,8 +908,7 @@ class AppState extends ChangeNotifier {
 
   /// Full profiles fetched with GET /partners/{id}, by id.
   final Map<String, Vendor> _details = {};
-  final Map<String, List<Package>> _packages = {};
-  final Map<String, List<AddOn>> _addOns = {};
+  final Map<String, Catalogue> _catalogues = {};
 
   int _vendorsSeq = 0;
 
@@ -865,10 +934,9 @@ class AppState extends ChangeNotifier {
 
   /// Fetches the full profile (gallery, packages, add-ons, schedule).
   Future<Vendor> loadPartner(String id) async {
-    final (v, pkgs, addOns) = await ArtCrewApi.partner(id);
+    final (v, catalogue) = await ArtCrewApi.partner(id);
     _details[id] = v;
-    _packages[id] = pkgs;
-    _addOns[id] = addOns;
+    _catalogues[id] = catalogue;
     notifyListeners();
     return v;
   }
@@ -892,10 +960,11 @@ class AppState extends ChangeNotifier {
         );
   }
 
-  List<Package> packagesFor(String vendorId) =>
-      vendorId == myVendorId && myVendor != null ? myPackages : List.unmodifiable(_packages[vendorId] ?? const []);
-  List<AddOn> addOnsFor(String vendorId) =>
-      vendorId == myVendorId && myVendor != null ? myAddOns : List.unmodifiable(_addOns[vendorId] ?? const []);
+  /// What clients can book from this partner.
+  Catalogue catalogueFor(String vendorId) =>
+      (vendorId == myVendorId && myVendor != null ? myCatalogue : _catalogues[vendorId] ?? const Catalogue()).visible;
+  List<Package> packagesFor(String vendorId) => catalogueFor(vendorId).packages;
+  List<AddOn> addOnsFor(String vendorId) => catalogueFor(vendorId).addOns;
 
   /// Lowest price a client can book this partner for.
   int startingPrice(Vendor v) {
@@ -2278,7 +2347,7 @@ class PackageHit {
   final SubPackage? part;
   final int? displayPrice;
   const PackageHit(this.vendor, this.package, this.part, [this.displayPrice]);
-  int get price => displayPrice ?? part?.price ?? package.price;
+  int get price => displayPrice ?? part?.ownPrice ?? package.price;
   String get title => part == null ? package.name : '${part!.name} · ${package.name}';
 }
 

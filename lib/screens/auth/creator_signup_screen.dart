@@ -21,7 +21,8 @@ import '../../widgets/auth_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/package_widgets.dart';
 import '../vendor/kyc_screen.dart';
-import '../vendor/packages_screen.dart' show showAddOnEditor;
+import '../vendor/packages_screen.dart' show categoryChoices, showAddOnEditor;
+import '../vendor/portfolio_albums_screen.dart';
 import '../vendor/vendor_shell.dart';
 
 enum _Step { account, contact, kyc, studio, work, packages, pricing, availability, review }
@@ -208,6 +209,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
   bool get _phoneOk => _phoneDigits.isNotEmpty;
   bool get _isStudio => _type == VendorType.studio;
   bool get _isCreator => _type == VendorType.creator;
+  bool get _hasAlbums => _app.myVendor?.albums.isNotEmpty ?? false;
   bool get _otpRequired => _app.authConfig.otpRequired;
 
   bool _valid(_Step s) => switch (s) {
@@ -256,9 +258,12 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
             'equipment': _equipment.toList(),
           },
         _Step.work => {
-            'portfolio': _portfolio,
-            if (_portfolio.isNotEmpty) 'cover_url': _portfolio.first,
-            if (_portfolio.isNotEmpty) 'avatar_url': _portfolio.first,
+            // The flat list would wipe the albums; those are saved on their own screen.
+            if (!_hasAlbums) ...{
+              'portfolio': _portfolio,
+              if (_portfolio.isNotEmpty) 'cover_url': _portfolio.first,
+              if (_portfolio.isNotEmpty) 'avatar_url': _portfolio.first,
+            },
             if (_isCreator) 'niches': _specialties.toList() else 'specialties': _specialties.toList(),
             'experience_years': _experience,
             'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
@@ -383,6 +388,14 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
         _fieldErrors = {'otp': e.userMessage};
       });
     }
+  }
+
+  Future<void> _editAlbums() async {
+    await Navigator.of(context).push(fadeRoute(const PortfolioAlbumsScreen()));
+    if (!mounted) return;
+    setState(() => _portfolio
+      ..clear()
+      ..addAll(_app.myVendor?.portfolio ?? const []));
   }
 
   /// Picks photos from the gallery and uploads each through POST /uploads.
@@ -839,7 +852,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                       child: Text(tr('COVER'), style: Txt.tiny.copyWith(color: Colors.white, fontSize: 9)),
                     ),
                   ),
-                Positioned(
+                if (!_hasAlbums) Positioned(
                   top: 4,
                   right: 4,
                   child: GestureDetector(
@@ -858,7 +871,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
                 decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
                 child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent))),
               ),
-            if (_portfolio.length + _uploading < 30)
+            if (!_hasAlbums && _portfolio.length + _uploading < 30)
               Pressable(
                 onTap: _pickPhotos,
                 child: Container(
@@ -878,6 +891,10 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
         ),
         const SizedBox(height: 6),
         Text(tr('{0} added{1}', [_portfolio.length, _portfolio.length < 3 ? tr(' · {0} more needed', [3 - _portfolio.length]) : '']), style: Txt.small),
+        if (_hasAlbums) ...[
+          const SizedBox(height: 10),
+          OutlineBtn(label: tr('Edit albums'), icon: Icons.photo_library_outlined, onTap: _editAlbums),
+        ],
         _label(_isStudio ? tr('Best suited for') : _isCreator ? tr('Your niches') : tr('What do you shoot?'), trailing: tr('{0} selected', [_specialties.length])),
         Wrap(spacing: 8, runSpacing: 8, children: [
           // The categories clients browse by, so partners are found under them.
@@ -945,7 +962,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
               icon: Icon(Icons.more_vert_rounded, size: 20, color: AppColors.muted),
               onSelected: (k) async {
                 if (k == 'edit') {
-                  final e = await showPackageEditor(context, existing: p);
+                  final e = await showPackageEditor(context, existing: p, groups: _app.myGroups, categories: categoryChoices(_app));
                   if (e != null) await _savePackage(e);
                 } else {
                   try {
@@ -967,7 +984,7 @@ class _CreatorSignupScreenState extends State<CreatorSignupScreen> {
         label: packages.isEmpty ? tr('Create your first package') : tr('Add another package'),
         icon: Icons.add_rounded,
         onTap: () async {
-          final p = await showPackageEditor(context);
+          final p = await showPackageEditor(context, groups: _app.myGroups, categories: categoryChoices(_app));
           if (p != null) await _savePackage(p);
         },
       ),

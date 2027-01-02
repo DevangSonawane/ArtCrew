@@ -60,7 +60,7 @@ class FakeEnquiriesApi {
         'reference_images': <String>[],
         'quotation': null,
         'partner': p,
-        'client': {'id': 'u1', 'name': 'Simran Kaur Gill Dhaliwal', 'avatar': null, 'phone': null},
+        'client': {'id': 'u1', 'name': 'Simran Kaur Gill Dhaliwal', 'avatar': null},
         'crm_status': 'new',
         'notes': <Map<String, dynamic>>[],
         'followups': <Map<String, dynamic>>[],
@@ -225,7 +225,7 @@ class FakeEnquiriesApi {
     }
     if (path == '/partners/me/customers') {
       return _ok([
-        {'id': 'u1', 'name': 'Simran Kaur Gill Dhaliwal', 'avatar': null, 'phone': '+919876543210', 'enquiries': 2, 'bookings': 2, 'completed': 1, 'repeat_customer': true, 'last_activity_at': DateTime.now().toUtc().toIso8601String()},
+        {'id': 'u1', 'name': 'Simran Kaur Gill Dhaliwal', 'avatar': null, 'enquiries': 2, 'bookings': 2, 'completed': 1, 'repeat_customer': true, 'last_activity_at': DateTime.now().toUtc().toIso8601String()},
         {'id': 'u2', 'name': 'Harman Gill', 'enquiries': 1, 'bookings': 0, 'completed': 0, 'repeat_customer': false},
       ], meta: {'page': 1, 'total_pages': 1});
     }

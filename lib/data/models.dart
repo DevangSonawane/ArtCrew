@@ -92,7 +92,11 @@ class Vendor {
   final int dayRate;
   final String cover;
   final String avatar;
+
+
+  /// Every photo, in order; [albums] groups the same photos when the partner did.
   final List<String> portfolio;
+  final List<PortfolioAlbum> albums;
   final List<String> specialties;
   final List<String> amenities;
   final int experienceYears;
@@ -141,6 +145,7 @@ class Vendor {
     required this.cover,
     required this.avatar,
     required this.portfolio,
+    this.albums = const [],
     required this.specialties,
     this.amenities = const [],
     required this.experienceYears,
@@ -176,7 +181,15 @@ class Vendor {
   String get typeLabel => type.label;
 }
 
-enum AddOnKind { lighting, props, wallpaper, other }
+/// Portfolio photos under one name, e.g. "Maternity".
+class PortfolioAlbum {
+  static const maxAlbums = 20, maxPhotos = 50, maxTotal = 100;
+  final String name;
+  final List<String> photos;
+  const PortfolioAlbum(this.name, this.photos);
+}
+
+enum AddOnKind { lighting, props, wallpaper, makeup, reel, album, travel, delivery, other }
 
 /// An optional extra a studio or photographer charges for on top of the base rate
 /// (lighting, props, extra wallpaper/backdrop…). Flat price per booking.
@@ -187,13 +200,25 @@ class AddOn {
   final int price;
   final AddOnKind kind;
 
+  /// Only for the sub packages of this main package, or only for one package.
+  /// Neither set: for every package. Never both.
+  final String? groupId;
+  final String? packageId;
+
   const AddOn({
     required this.id,
     required this.name,
     this.description = '',
     required this.price,
     required this.kind,
+    this.groupId,
+    this.packageId,
   });
+
+  bool get isGeneral => groupId == null && packageId == null;
+
+  /// Whether it can be booked with [p] (null: the day rate, or a studio).
+  bool fits(Package? p) => isGeneral || (p != null && (packageId != null ? packageId == p.id : groupId == p.groupId));
 
   AddOn copyWith({
     String? name,
@@ -206,12 +231,19 @@ class AddOn {
     description: description ?? this.description,
     price: price ?? this.price,
     kind: kind ?? this.kind,
+    groupId: groupId,
+    packageId: packageId,
   );
 
   static String kindLabel(AddOnKind k) => switch (k) {
     AddOnKind.lighting => tr('Lighting'),
     AddOnKind.props => tr('Props'),
     AddOnKind.wallpaper => tr('Wallpaper'),
+    AddOnKind.makeup => tr('Makeup'),
+    AddOnKind.reel => tr('Reel'),
+    AddOnKind.album => tr('Album'),
+    AddOnKind.travel => tr('Travel'),
+    AddOnKind.delivery => tr('Delivery'),
     AddOnKind.other => tr('Other'),
   };
 
@@ -219,6 +251,11 @@ class AddOn {
     AddOnKind.lighting => Icons.light_rounded,
     AddOnKind.props => Icons.chair_rounded,
     AddOnKind.wallpaper => Icons.wallpaper_rounded,
+    AddOnKind.makeup => Icons.brush_rounded,
+    AddOnKind.reel => Icons.movie_outlined,
+    AddOnKind.album => Icons.photo_album_outlined,
+    AddOnKind.travel => Icons.directions_car_outlined,
+    AddOnKind.delivery => Icons.local_shipping_outlined,
     AddOnKind.other => Icons.add_circle_outline_rounded,
   };
 
@@ -226,30 +263,32 @@ class AddOn {
   String get kindName => kindLabel(kind);
 }
 
-/// One countable deliverable inside a package, e.g. 10 reels.
+/// One deliverable inside a package: counted (10 reels), or plain text
+/// ("20–25 edited HD photos") when [count] is null.
 class Deliverable {
-  final int count;
+  final int? count;
   final String label;
   const Deliverable(this.count, this.label);
 
   /// "1 reel", "10 reels", "3 photo albums".
   @override
-  String toString() => '$count $displayLabel';
+  String toString() => count == null ? label : '$count $displayLabel';
   String get displayLabel {
     if (count == 1 && label.endsWith('s')) {
       return tr(label.substring(0, label.length - 1));
     }
-    if (count > 1 && !label.endsWith('s')) return tr('${label}s');
+    if (count != null && count! > 1 && !label.endsWith('s')) return tr('${label}s');
     return tr(label);
   }
 }
 
 /// One event inside a multi-event package, e.g. Haldi inside a Wedding package.
 /// Clients can book any mix of events; each has its own price and deliverables.
+/// Parts of a combo have no price of their own.
 class SubPackage {
   final String id;
   final String name;
-  final int price;
+  final int? ownPrice;
   final String duration;
   final List<Deliverable> deliverables;
   final List<String> inclusions;
@@ -257,11 +296,17 @@ class SubPackage {
   const SubPackage({
     required this.id,
     required this.name,
-    required this.price,
+    required int? price,
     required this.duration,
     this.deliverables = const [],
     this.inclusions = const [],
-  });
+  }) : ownPrice = price;
+
+  int get price => ownPrice ?? 0;
+  bool get hasPrice => ownPrice != null;
+
+  SubPackage get withoutPrice =>
+      SubPackage(id: id, name: name, price: null, duration: duration, deliverables: deliverables, inclusions: inclusions);
 
   String get deliverablesLine =>
       deliverables.map((d) => d.toString()).join(' · ');
@@ -273,7 +318,18 @@ class Package {
   final String id;
   final String name;
   final String occasion;
-  /// Price used only when the package has no services.
+
+  /// The main package this belongs to, if any.
+  final String? groupId;
+
+  /// A category slug from `GET /categories`.
+  final String? category;
+
+  /// Short highlight, e.g. "Best seller".
+  final String? badge;
+  final String description;
+
+  /// The package's own price; priced services replace it with their sum.
   final int fixedPrice;
   final String duration;
   final List<Deliverable> deliverables;
@@ -285,12 +341,17 @@ class Package {
   /// Optional bookable services inside this package (Haldi, Mehendi,
   /// Reception…). When present, the package price is always the sum of its
   /// services: Haldi 3 + Mehendi 5 + Reception 2 = Wedding 10.
+  /// When none has a price this is a [combo]: one price, booked whole.
   final List<SubPackage> parts;
 
   const Package({
     required this.id,
     required this.name,
     required this.occasion,
+    this.groupId,
+    this.category,
+    this.badge,
+    this.description = '',
     required int price,
     required this.duration,
     this.deliverables = const [],
@@ -299,7 +360,10 @@ class Package {
     this.parts = const [],
   }) : fixedPrice = price;
 
-  bool get hasParts => parts.isNotEmpty;
+  bool get combo => parts.isNotEmpty && parts.every((p) => !p.hasPrice);
+
+  /// Has services a client can pick from. False for a combo.
+  bool get hasParts => parts.isNotEmpty && !combo;
   int get partsTotal => parts.fold(0, (s, p) => s + p.price);
 
   /// Complete package price: the sum of all services, or the fixed price
@@ -345,6 +409,94 @@ class Package {
   IconData get icon => occasionIcon(occasion);
   String get deliverablesLine =>
       deliverables.map((d) => d.toString()).join(' · ');
+}
+
+/// Something a main package comes with. [optional] ones cost extra.
+class Facility {
+  final String name;
+  final String description;
+  final bool optional;
+  const Facility(this.name, {this.description = '', this.optional = false});
+}
+
+/// One titled section of a main package's terms & conditions.
+class TermsSection {
+  final String title;
+  final List<String> points;
+  const TermsSection(this.title, this.points);
+}
+
+/// A main package ("Maternity Shoots"). Its sub packages are the [Package]s
+/// with this id as their `groupId`, and add-ons can belong to it the same way.
+class PackageGroup {
+  static const maxGroups = 20, maxFacilities = 30, maxTerms = 20, maxPoints = 15;
+  final String id;
+  final String name;
+  final String? category;
+  final String description;
+  final String? coverUrl;
+  final List<Facility> facilities;
+  final List<TermsSection> terms;
+
+  /// The partner's own stated amount. Only shown: checkout charges the app's advance.
+  final int? bookingAmount;
+  final bool active;
+  final int sortOrder;
+
+  const PackageGroup({
+    required this.id,
+    required this.name,
+    this.category,
+    this.description = '',
+    this.coverUrl,
+    this.facilities = const [],
+    this.terms = const [],
+    this.bookingAmount,
+    this.active = true,
+    this.sortOrder = 0,
+  });
+
+  PackageGroup copyWith({bool? active, int? sortOrder}) => PackageGroup(
+        id: id,
+        name: name,
+        category: category,
+        description: description,
+        coverUrl: coverUrl,
+        facilities: facilities,
+        terms: terms,
+        bookingAmount: bookingAmount,
+        active: active ?? this.active,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+}
+
+/// What a partner sells: main packages, and flat lists of every package and add-on.
+class Catalogue {
+  final List<PackageGroup> groups;
+  final List<Package> packages;
+  final List<AddOn> addOns;
+  const Catalogue({this.groups = const [], this.packages = const [], this.addOns = const []});
+
+  List<Package> packagesIn(String groupId) => [for (final p in packages) if (p.groupId == groupId) p];
+
+  /// Packages to list on their own: in no main package we know of.
+  List<Package> get loosePackages => [for (final p in packages) if (!groups.any((g) => g.id == p.groupId)) p];
+
+  /// What clients see: no hidden or empty main packages.
+  Catalogue get visible {
+    final hidden = {for (final g in groups) if (!g.active) g.id};
+    final shown = [for (final p in packages) if (!hidden.contains(p.groupId)) p];
+    return Catalogue(
+      groups: [for (final g in groups) if (g.active && shown.any((p) => p.groupId == g.id)) g],
+      packages: shown,
+      addOns: addOns,
+    );
+  }
+
+  List<AddOn> addOnsFor(Package? p) => [for (final a in addOns) if (a.fits(p)) a];
+
+  int? startingPrice(String groupId) =>
+      packagesIn(groupId).map((p) => p.price).fold<int?>(null, (m, x) => m == null || x < m ? x : m);
 }
 
 /// One priced line of a quote or booking (package, event, add-on, hours…).

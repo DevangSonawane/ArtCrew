@@ -146,20 +146,18 @@ QuotePartner quotePartnerFromJson(Map<String, dynamic> j) => QuotePartner(
       verified: j['verified'] == true,
     );
 
-/// The client block (partner side). [phone] is null until they book you.
+/// The client block (partner side). The server never sends contact details.
 class QuoteClient {
   final String id;
   final String name;
   final String? avatar;
-  final String? phone;
-  const QuoteClient({required this.id, required this.name, this.avatar, this.phone});
+  const QuoteClient({required this.id, required this.name, this.avatar});
 }
 
 QuoteClient quoteClientFromJson(Map<String, dynamic> j) => QuoteClient(
       id: _s(j['id']),
       name: _s(j['name'], 'Client'),
       avatar: _sn(j['avatar']),
-      phone: _sn(j['phone']),
     );
 
 // ───────────────────────── enquiry ─────────────────────────
@@ -670,9 +668,6 @@ class PartnerCustomer {
   final String id;
   final String name;
   final String? avatar;
-
-  /// Only for customers who booked you.
-  final String? phone;
   final int enquiries;
   final int bookings;
   final int completed;
@@ -682,7 +677,6 @@ class PartnerCustomer {
     required this.id,
     required this.name,
     this.avatar,
-    this.phone,
     this.enquiries = 0,
     this.bookings = 0,
     this.completed = 0,
@@ -695,7 +689,6 @@ PartnerCustomer partnerCustomerFromJson(Map<String, dynamic> j) => PartnerCustom
       id: _s(j['id']),
       name: _s(j['name'], 'Client'),
       avatar: _sn(j['avatar']),
-      phone: _sn(j['phone']),
       enquiries: _i(j['enquiries']),
       bookings: _i(j['bookings']),
       completed: _i(j['completed']),

@@ -294,10 +294,10 @@ class ArtCrewApi {
   // ───────────────────────── Partner (own profile) ─────────────────────────
 
   /// Throws ApiException 404 PARTNER_NOT_FOUND when there is no profile yet.
-  static Future<(Vendor, List<Package>, List<AddOn>)> myPartner() async {
+  static Future<(Vendor, Catalogue)> myPartner() async {
     final r = await _c.get('/partners/me');
     final m = _unwrapPartner(r.map);
-    return (vendorFromJson(m), packagesIn(m), addOnsIn(m));
+    return (vendorFromJson(m), catalogueFromJson(m));
   }
 
   /// Creates a partner profile when none exists (e.g. after Google sign-up).
@@ -343,6 +343,25 @@ class ArtCrewApi {
 
   static Future<void> removeBlock(DateTime day) => _c.delete('/partners/me/blocks/${apiDate(day)}');
 
+  /// My main packages with what's in them, hidden ones too.
+  static Future<Catalogue> myPackageGroups() async {
+    final r = await _c.get('/partners/me/package-groups');
+    return catalogueFrom([for (final g in r.list) if (g is Map<String, dynamic>) g]);
+  }
+
+  static Future<PackageGroup> createPackageGroup(PackageGroup g) async =>
+      packageGroupFromJson((await _c.post('/partners/me/package-groups', body: packageGroupToJson(g))).map);
+
+  /// Sends only what changed since [old].
+  static Future<PackageGroup> updatePackageGroup(PackageGroup g, PackageGroup old) async {
+    final body = packageGroupToJson(g, old: old);
+    if (body.isEmpty) return old;
+    return packageGroupFromJson((await _c.patch('/partners/me/package-groups/${g.id}', body: body)).map);
+  }
+
+  /// 409 GROUP_NOT_EMPTY while sub packages or add-ons are still in it.
+  static Future<void> deletePackageGroup(String id) => _c.delete('/partners/me/package-groups/$id');
+
   static Future<List<Package>> myPackages() async {
     final r = await _c.get('/partners/me/packages');
     return [for (final p in r.list) if (p is Map<String, dynamic>) packageFromJson(p)];
@@ -351,8 +370,8 @@ class ArtCrewApi {
   static Future<Package> createPackage(Package p) async =>
       packageFromJson((await _c.post('/partners/me/packages', body: packageToJson(p))).map);
 
-  static Future<Package> updatePackage(Package p) async =>
-      packageFromJson((await _c.patch('/partners/me/packages/${p.id}', body: packageToJson(p))).map);
+  static Future<Package> updatePackage(Package p, {Package? old}) async =>
+      packageFromJson((await _c.patch('/partners/me/packages/${p.id}', body: packageToJson(p, old: old))).map);
 
   static Future<void> deletePackage(String id) => _c.delete('/partners/me/packages/$id');
 
@@ -364,8 +383,8 @@ class ArtCrewApi {
   static Future<AddOn> createAddOn(AddOn a) async =>
       addOnFromJson((await _c.post('/partners/me/addons', body: addOnToJson(a))).map);
 
-  static Future<AddOn> updateAddOn(AddOn a, {bool clearDescription = false}) async => addOnFromJson(
-      (await _c.patch('/partners/me/addons/${a.id}', body: addOnToJson(a, clearDescription: clearDescription))).map);
+  static Future<AddOn> updateAddOn(AddOn a, {bool clearDescription = false, AddOn? old}) async => addOnFromJson(
+      (await _c.patch('/partners/me/addons/${a.id}', body: addOnToJson(a, clearDescription: clearDescription, old: old))).map);
 
   static Future<void> deleteAddOn(String id) => _c.delete('/partners/me/addons/$id');
 
@@ -417,10 +436,10 @@ class ArtCrewApi {
     return out;
   }
 
-  static Future<(Vendor, List<Package>, List<AddOn>)> partner(String id) async {
+  static Future<(Vendor, Catalogue)> partner(String id) async {
     final r = await _c.get('/partners/$id', auth: false);
     final m = _unwrapPartner(r.map);
-    return (vendorFromJson(m), packagesIn(m), addOnsIn(m));
+    return (vendorFromJson(m), catalogueFromJson(m));
   }
 
   /// Bookable days (and free hours for studios), up to 92 days.
@@ -1211,7 +1230,7 @@ class ArtCrewApi {
   static Map<String, dynamic> _unwrapPartner(Map<String, dynamic> m) {
     final p = m['partner'];
     if (p is Map<String, dynamic>) {
-      return {...p, if (m['packages'] != null) 'packages': m['packages'], if (m['addons'] != null) 'addons': m['addons'], if (m['checklist'] != null) 'checklist': m['checklist']};
+      return {...p, if (m['packages'] != null) 'packages': m['packages'], if (m['addons'] != null) 'addons': m['addons'], if (m['package_groups'] != null) 'package_groups': m['package_groups'], if (m['portfolio_albums'] != null) 'portfolio_albums': m['portfolio_albums'], if (m['checklist'] != null) 'checklist': m['checklist']};
     }
     return m;
   }
